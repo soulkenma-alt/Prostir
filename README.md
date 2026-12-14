@@ -8,8 +8,11 @@
 
 ## Как открыть
 
-- **Онлайн** — страница проекта на GitHub Pages: `https://<имя-пользователя>.github.io/<репозиторий>/`.
-- **Без интернета** — скачайте `index.html` из последней сборки (или соберите сами, см. ниже) и откройте двойным кликом в Chrome.
+- **Онлайн** — `https://<имя-пользователя>.github.io/<репозиторий>/`.
+- **Без интернета** — скачайте [docs/index.html](docs/index.html) и откройте двойным кликом в Chrome.
+
+Готовая программа — один файл `docs/index.html`. Чтобы сайт заработал, один раз в репозитории:
+**Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main`, папка `/docs` → Save**.
 
 ## Разработка
 
@@ -23,13 +26,11 @@ npm run typecheck  # проверка типов
 npm run build      # один файл: dist/index.html и копия «Планировка.html» в корне
 ```
 
+Корневой `index.html` — только для `npm run dev`, сам по себе он не откроется.
+После правок соберите программу и замените `docs/index.html` файлом `dist/index.html`.
+
 Стек: Vite + React + TypeScript, Konva (план), Three.js (3D), Zustand (состояние), idb-keyval (автосохранение).
 
 Устройство кода — `src/`: `model/` (данные, всё в мм), `geometry/` (чистые функции), `commands/` (изменения с отменой),
 `tools/` (инструменты), `render/` (отрисовка), `io/` (файлы и автосохранение), `store/`, `ui/`.
 Что умеет программа — [docs/ФУНКЦИОНАЛ.md](docs/ФУНКЦИОНАЛ.md).
-
-## Публикация на GitHub Pages
-
-Сборка и публикация — `.github/workflows/pages.yml`, запускается при каждом push в `main`.
-Один раз включите: **Settings → Pages → Source: GitHub Actions**.
