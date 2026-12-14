@@ -1,0 +1,67 @@
+import { nearestEdge } from './countertop';
+import type { Id, Point, Variant } from '../model/types';
+import { boxPolygon } from './boxes';
+import { inFurniture } from './furnitureShape';
+import { doorDrawing } from './doors';
+import { allOpenings } from './openings';
+import { midpoint } from './vec';
+import type { WallGeometry } from './joints';
+import { pointInPolygon } from './polygon';
+import { projectOnSegment } from './segment';
+import { dist } from './vec';
+
+export function hitNode(v: Variant, p: Point, tol: number, only?: Set<Id>): Id | null {
+  let best: Id | null = null;
+  let bestD = tol;
+  for (const n of Object.values(v.nodes)) {
+    if (only && !only.has(n.id)) continue;
+    const d = dist(p, n);
+    if (d <= bestD) {
+      bestD = d;
+      best = n.id;
+    }
+  }
+  return best;
+}
+
+export function hitWall(g: WallGeometry, p: Point, tol: number): Id | null {
+  let best: Id | null = null;
+  let bestD = Infinity;
+  for (const gw of g.walls.values()) {
+    if (pointInPolygon(p, gw.polygon)) return gw.wall.id;
+    const d = projectOnSegment(p, gw.a, gw.b).dist - gw.wall.thickness / 2;
+    if (d <= tol && d < bestD) {
+      bestD = d;
+      best = gw.wall.id;
+    }
+  }
+  return best;
+}
+
+/** Проём под точкой: вырез в стене или сектор открывания двери. */
+export function hitOpening(v: Variant, g: WallGeometry, p: Point, tol: number): Id | null {
+  for (const og of allOpenings(v, g)) {
+    if (pointInPolygon(p, og.cut)) return og.opening.id;
+    const c = midpoint(og.cut[0], og.cut[2]);
+    if (dist(p, c) < tol) return og.opening.id;
+    for (const part of og.parts) {
+      if (part.kind === 'door' && doorDrawing(og, part).zones.some((z) => pointInPolygon(p, z))) return og.opening.id;
+    }
+  }
+  return null;
+}
+
+/** Короб под точкой. */
+/** Короб под точкой: внутри контура или у его границы (tol). */
+export function hitBox(v: Variant, p: Point, tol = 0): Id | null {
+  for (const b of Object.values(v.boxes ?? {})) if (pointInPolygon(p, boxPolygon(b))) return b.id;
+  if (tol > 0) for (const b of Object.values(v.boxes ?? {})) if (nearestEdge({ points: boxPolygon(b) }, p).d <= tol) return b.id;
+  return null;
+}
+
+/** Верхний предмет мебели под точкой (верхние шкафы — поверх нижних). */
+export function hitFurniture(v: Variant, p: Point): Id | null {
+  const items = Object.values(v.furniture).sort((a, b) => b.elevation - a.elevation);
+  for (const f of items) if (inFurniture(f, p)) return f.id;
+  return null;
+}
