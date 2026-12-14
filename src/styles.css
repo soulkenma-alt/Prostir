@@ -1,0 +1,6615 @@
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --border: #dfe2e7;
+  --text: #22252a;
+  --muted: #6b7280;
+  --accent: #1e6fff;
+  --accent-soft: #e6efff;
+  --danger: #d33a2c;
+  --radius: 8px;
+  --tb-h: 48px;
+  --sb-h: 28px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 6px;
+  padding: 6px 10px;
+  line-height: 1.2;
+}
+button:hover:not(:disabled) {
+  border-color: #b9c0ca;
+  background: #fafbfc;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+button.primary:hover:not(:disabled) {
+  background: #155ee0;
+}
+button.danger {
+  color: var(--danger);
+}
+
+select,
+input:not([type='checkbox']):not([type='range']) {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: #fff;
+  min-width: 0;
+}
+input:focus,
+select:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+
+kbd {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: auto;
+  padding-left: 12px;
+  font-family: inherit;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ───── Тулбар ───── */
+.toolbar {
+  height: var(--tb-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.tb-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+  flex: none;
+}
+.tb-btn {
+  border-color: transparent;
+  background: transparent;
+  min-width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+}
+.tb-btn.active {
+  background: var(--accent-soft);
+  border-color: #b8cffc;
+  color: var(--accent);
+}
+.tb-btn.toggle {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.tool-icon {
+  font-size: 16px;
+  width: 16px;
+  text-align: center;
+}
+.tb-spacer {
+  flex: 1;
+}
+.thickness {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.thickness input {
+  width: 64px;
+}
+.thickness em,
+.input-with-unit em {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 12px;
+}
+.menu-wrap {
+  position: relative;
+  flex: none;
+}
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.menu {
+  position: fixed;
+  top: calc(var(--tb-h) - 4px);
+  left: 8px;
+  z-index: 41;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  padding: 4px;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+}
+.menu button {
+  border: none;
+  text-align: left;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+}
+.menu hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+}
+
+/* ───── Основная область ───── */
+.main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  position: relative;
+  /* спрятанная выдвижная панель не должна прокручивать страницу */
+  overflow: hidden;
+}
+.canvas-area {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+.canvas-wrap {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.length-input {
+  position: absolute;
+  pointer-events: none;
+  background: #fff;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  white-space: pre;
+}
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: var(--accent);
+  vertical-align: -2px;
+  margin-left: 1px;
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.floating-actions {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 8px;
+  z-index: 5;
+}
+.fab {
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 22px;
+  padding: 9px 14px;
+  font-weight: 600;
+}
+.fab span {
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+/* ───── Боковая панель ───── */
+.side-panel {
+  width: 300px;
+  flex: none;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+}
+.sheet-handle {
+  display: none;
+}
+.section {
+  border-bottom: 1px solid var(--border);
+}
+.section summary {
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+.section-body {
+  padding: 0 14px 14px;
+}
+.props {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.props-title {
+  font-weight: 600;
+  color: var(--accent);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.field-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.input-with-unit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.input-with-unit input {
+  flex: 1;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.check input {
+  width: 16px;
+  height: 16px;
+}
+.btn-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.btn-row button {
+  flex: 1;
+}
+.segmented {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.segmented button {
+  flex: 1;
+  border: none;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+}
+.segmented button:last-child {
+  border-right: none;
+}
+.segmented button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.move-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fafbfc;
+}
+.shift-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.shift-row .field {
+  flex: 1;
+}
+.arrows {
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  grid-template-rows: repeat(3, 26px);
+  gap: 2px;
+}
+.arrows button {
+  padding: 0;
+}
+.arrows button:nth-child(1) {
+  grid-column: 2;
+  grid-row: 1;
+}
+.arrows button:nth-child(2) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.arrows button:nth-child(3) {
+  grid-column: 3;
+  grid-row: 2;
+}
+.arrows button:nth-child(4) {
+  grid-column: 2;
+  grid-row: 3;
+}
+.muted {
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.small {
+  font-size: 12px;
+}
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kv.total {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rooms li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.rooms li:hover {
+  background: #f3f5f8;
+}
+.rooms li.active {
+  background: var(--accent-soft);
+}
+.layers {
+  width: 100%;
+  border-collapse: collapse;
+}
+.layers td {
+  padding: 3px 0;
+}
+.layers td:not(:first-child) {
+  width: 40px;
+  text-align: right;
+}
+button.icon {
+  padding: 3px 8px;
+  border-color: transparent;
+  opacity: 0.55;
+}
+button.icon.on {
+  opacity: 1;
+}
+
+/* ───── Статус ───── */
+.statusbar {
+  height: var(--sb-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 10px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.statusbar .hint {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.statusbar .flash {
+  color: var(--accent);
+}
+.statusbar .total {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ───── Диалоги ───── */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 24, 30, 0.35);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.dialog {
+  background: #fff;
+  border-radius: 12px;
+  padding: 18px;
+  width: min(360px, 100%);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dialog h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.dialog p {
+  margin: 0;
+}
+.dialog-input {
+  width: 100%;
+  padding: 10px 12px !important;
+  font-size: 16px !important;
+}
+.dialog-input.big {
+  font-size: 22px !important;
+  font-weight: 600;
+  text-align: right;
+}
+.dialog-input.focus {
+  border-color: var(--accent) !important;
+}
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.dialog-actions button {
+  min-width: 90px;
+  padding: 9px 14px;
+}
+.keypad {
+  display: none;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.keypad button {
+  font-size: 20px;
+  padding: 12px 0;
+}
+.keypad .wide {
+  grid-column: span 3;
+  font-size: 15px;
+}
+
+.show-sm {
+  display: none !important;
+}
+
+/* ───── Сенсорные экраны: крупнее ───── */
+@media (pointer: coarse) {
+  .keypad {
+    display: grid;
+  }
+  .tb-btn {
+    min-width: 42px;
+    height: 42px;
+  }
+  .menu button {
+    padding: 13px 14px;
+  }
+  .fab {
+    padding: 13px 18px;
+    font-size: 16px;
+  }
+}
+
+/* ───── Телефон ───── */
+@media (max-width: 760px) {
+  :root {
+    --tb-h: 54px;
+  }
+  .hide-sm {
+    display: none !important;
+  }
+  .show-sm {
+    display: inline-flex !important;
+  }
+  .tool-name {
+    display: none;
+  }
+  .tb-group {
+    padding-left: 4px;
+  }
+  .thickness input {
+    width: 54px;
+  }
+  .side-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 62%;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.15);
+    transform: translateY(105%);
+    transition: transform 0.2s ease;
+    z-index: 20;
+  }
+  .side-panel.open {
+    transform: none;
+  }
+  .sheet-handle {
+    display: flex;
+    justify-content: center;
+    padding: 8px 0 4px;
+    position: sticky;
+    top: 0;
+    background: #fff;
+    z-index: 1;
+  }
+  .sheet-handle span {
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: #cfd4db;
+  }
+  .section summary {
+    padding: 13px 16px;
+  }
+  .field input,
+  .field select {
+    padding: 9px 10px;
+    font-size: 16px;
+  }
+  .btn-row button {
+    padding: 10px;
+  }
+}
+
+/* ───── Этап 2: библиотека, кухня, проверки ───── */
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.grid3 .input-with-unit em {
+  display: none;
+}
+.segmented.wrap {
+  flex-wrap: wrap;
+}
+.segmented.wrap button {
+  flex: 1 0 30%;
+  border-bottom: 1px solid var(--border);
+}
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lib-kitchen {
+  text-align: left;
+  margin-bottom: 4px;
+}
+.lib-kitchen.active,
+.lib-items button.active {
+  background: var(--accent-soft);
+  border-color: #b8cffc;
+  color: var(--accent);
+}
+.lib-cat-title {
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-weight: 600;
+  padding: 6px 2px;
+}
+.lib-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 8px;
+}
+.lib-items button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+.lib-items em {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 12px;
+}
+.width-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.width-buttons button {
+  padding: 9px 0;
+  font-weight: 600;
+}
+.width-buttons button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.small-btn {
+  font-size: 12px;
+}
+.warnings {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.warnings li {
+  padding: 6px 8px;
+  border-left: 3px solid #e0322b;
+  background: #fdf0ef;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+}
+@media (pointer: coarse) {
+  .lib-items button {
+    padding: 11px 10px;
+  }
+}
+
+.muted-inline {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* ───── Новая раскладка: инструменты слева, свойства справа ───── */
+:root {
+  --palette-w: 124px;
+  --panel-w: 300px;
+}
+.toolbar {
+  gap: 6px;
+  border-bottom-color: #e8eaee;
+}
+.tb-group {
+  border-left: none;
+  padding-left: 6px;
+}
+.tb-caption {
+  font-size: 12px;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.tb-select {
+  margin-left: 6px;
+}
+.warn-btn.has {
+  color: #c2410c;
+  font-weight: 700;
+}
+
+.tool-palette {
+  width: var(--palette-w);
+  flex: none;
+  background: var(--panel);
+  border-right: 1px solid #e8eaee;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tp-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tp-title {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9aa0a8;
+  padding: 4px 6px 2px;
+}
+.tp-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 5px 8px;
+  border-radius: 7px;
+  text-align: left;
+  white-space: nowrap;
+}
+.tp-btn:hover:not(:disabled) {
+  background: #f2f4f7;
+  border-color: transparent;
+}
+.tp-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.tp-icon {
+  width: 18px;
+  text-align: center;
+  font-size: 15px;
+}
+.tp-label {
+  font-size: 13px;
+}
+
+.flyout {
+  width: 270px;
+  flex: none;
+  background: var(--panel);
+  border-right: 1px solid #e8eaee;
+  overflow-y: auto;
+  padding: 10px 12px;
+  box-shadow: 6px 0 16px rgba(0, 0, 0, 0.04);
+  z-index: 3;
+}
+.flyout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.flyout-head h3 {
+  margin: 0;
+}
+.icon-btn {
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  color: var(--muted);
+}
+.popover {
+  position: fixed;
+  top: calc(var(--tb-h) + 4px);
+  right: 12px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: 70vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  padding: 12px;
+  z-index: 41;
+}
+.settings-dialog {
+  width: min(720px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+}
+.settings-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* правая панель: блоки без рамок-аккордеонов */
+.side-panel {
+  width: var(--panel-w);
+  border-left-color: #e8eaee;
+}
+.panel-block {
+  padding: 12px 14px 16px;
+}
+.panel-block + .panel-block {
+  border-top: 1px solid #eef0f3;
+}
+.tool-options {
+  background: #fafbfc;
+}
+.panel-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.block-title {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rotate-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.rotate-row .field {
+  flex: 1;
+}
+.muted-row {
+  color: var(--muted);
+  font-size: 13px;
+}
+.small-seg button {
+  font-size: 12px;
+  padding: 5px 4px;
+}
+.rooms-list .rooms {
+  margin-top: 8px;
+}
+.rooms li {
+  align-items: center;
+  gap: 8px;
+}
+.rooms li.part {
+  padding-left: 22px;
+  font-size: 13px;
+}
+.rooms li.dragging {
+  opacity: 0.4;
+}
+.rooms li[draggable='true'] {
+  cursor: grab;
+}
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+.room-name {
+  flex: 1;
+  min-width: 0;
+}
+.room-name em {
+  display: block;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.order-btns {
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+}
+.rooms li:hover .order-btns,
+.rooms li.active .order-btns {
+  opacity: 1;
+}
+.order-btns button {
+  border: none;
+  background: transparent;
+  padding: 0 4px;
+  font-size: 9px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+/* телефон: инструменты — нижняя полоса, библиотека — поверх плана */
+@media (max-width: 760px) {
+  .main {
+    flex-direction: column;
+  }
+  .canvas-area {
+    order: 1;
+    flex: 1;
+  }
+  .tool-palette {
+    order: 2;
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-top: 1px solid #e8eaee;
+    padding: 4px;
+    gap: 2px;
+  }
+  .tp-group {
+    flex-direction: row;
+    gap: 2px;
+  }
+  .tp-group + .tp-group {
+    border-left: 1px solid #eef0f3;
+    padding-left: 2px;
+  }
+  .tp-title {
+    display: none;
+  }
+  .tp-btn {
+    flex-direction: column;
+    gap: 1px;
+    padding: 5px 8px;
+    min-width: 54px;
+  }
+  .tp-icon {
+    font-size: 18px;
+  }
+  .tp-label {
+    font-size: 10px;
+  }
+  .flyout {
+    position: absolute;
+    inset: 0 0 58px 0;
+    width: auto;
+    z-index: 15;
+  }
+  .settings-cols {
+    grid-template-columns: 1fr;
+  }
+  .order-btns {
+    opacity: 1;
+  }
+  .side-panel {
+    bottom: 58px;
+  }
+}
+@media (max-width: 760px) {
+  /* закрытая панель свойств уезжает целиком, не закрывая полосу инструментов */
+  .side-panel:not(.open) {
+    transform: translateY(calc(100% + 80px));
+  }
+}
+
+/* правая панель: ничего не вылезает по ширине */
+.side-panel {
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+@media (min-width: 761px) {
+  :root {
+    --panel-w: 320px;
+  }
+}
+.side-panel .field,
+.side-panel .grid2 > *,
+.side-panel .grid3 > *,
+.side-panel .rotate-row > *,
+.side-panel .shift-row > * {
+  min-width: 0;
+}
+.side-panel input:not([type='checkbox']):not([type='range']),
+.side-panel select {
+  width: 100%;
+  min-width: 0;
+}
+.side-panel .input-with-unit input {
+  flex: 1 1 auto;
+  width: 0;
+}
+.rotate-row {
+  flex-wrap: wrap;
+}
+.rotate-row > button {
+  flex: none;
+}
+.segmented button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.segmented.wrap button {
+  white-space: normal;
+  /* переносить по словам, не по буквам; кнопка не уже самого длинного слова — лишняя уходит на новую строку */
+  overflow-wrap: normal;
+  word-break: keep-all;
+  min-width: min-content;
+}
+
+.sketch {
+  display: block;
+  border-radius: 6px;
+  background: #fafbfc;
+}
+
+/* Столешница: строки сторон и углов */
+.ct-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.ct-row.active {
+  background: rgba(30, 111, 255, 0.1);
+}
+.ct-row .field {
+  margin: 0;
+}
+.ct-row .field-label:empty {
+  display: none;
+}
+.ct-num {
+  min-width: 28px;
+  padding: 4px 0;
+  font-weight: 600;
+}
+.ct-angle {
+  font-variant-numeric: tabular-nums;
+}
+.ct-lock {
+  min-width: 34px;
+  padding: 4px 6px;
+  opacity: 0.45;
+}
+.ct-lock.active {
+  opacity: 1;
+  background: rgba(30, 111, 255, 0.14);
+  border-color: #1e6fff;
+}
+.ct-cut {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 4px;
+}
+.ct-cut.active {
+  border-color: #1e6fff;
+  background: rgba(30, 111, 255, 0.1);
+}
+.ct-cut-editor {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.03);
+}
+button.wide {
+  width: 100%;
+}
+.png-preview-size {
+  font-variant-numeric: tabular-nums;
+}
+.export-dialog {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+/* Инженерия */
+.sys-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+  flex: none;
+}
+.groups-flyout {
+  width: 330px;
+}
+.group-card {
+  border: 1px solid #e8eaee;
+  border-left: 4px solid;
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+.group-head {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px;
+}
+.group-head .field {
+  margin: 0;
+}
+.group-head .field-label:empty {
+  display: none;
+}
+.group-num {
+  font-weight: 700;
+}
+.group-colors {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0;
+}
+.color-dot {
+  width: 18px;
+  height: 18px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+}
+.color-dot.active {
+  border-color: #222;
+}
+.warn-text {
+  color: #e0322b;
+}
+.eng-lengths {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0;
+}
+.eng-total {
+  margin: 2px 0;
+}
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #1e6fff;
+  text-decoration: underline;
+  min-width: 0;
+}
+.lib-items button.eng-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* 3D */
+.view3d-area {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.view3d {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.view3d canvas {
+  display: block;
+  touch-action: none;
+}
+.view3d-bar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+.view3d-bar .segmented {
+  pointer-events: auto;
+  background: var(--panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+}
+.view3d-hint {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.85);
+  padding: 3px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.view-switch button {
+  min-width: 40px;
+  font-weight: 600;
+}
+.view3d-bar .segmented button {
+  flex: none;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+.angle-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.angle-pick input {
+  width: 90px;
+}
+
+/* Конструктор мебели */
+@media (min-width: 761px) {
+  .side-panel.wide {
+    width: min(560px, 50vw);
+  }
+}
+.cab {
+  border-top: 1px solid #eef0f3;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.cab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.cab-sketch {
+  width: 100%;
+  max-height: 240px;
+  background: #fafbfc;
+  border-radius: 8px;
+  cursor: pointer;
+  display: block;
+}
+.side-panel.wide .cab-sketch {
+  max-height: 480px;
+}
+.cab-sketch rect:hover {
+  stroke: #1e6fff;
+}
+.cab-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 8px 0;
+  border-bottom: 1px solid #e8eaee;
+}
+.cab-tabs button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 6px 8px;
+  min-width: 0;
+}
+.cab-tabs button.active {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.sec-pick {
+  margin-bottom: 6px;
+}
+.sec-row {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+}
+.shelf-row {
+  grid-template-columns: 30px minmax(72px, 1fr) minmax(56px, max-content) auto;
+}
+.shelf-row > .muted {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cab input[type='color'] {
+  width: 100%;
+  height: 32px;
+  padding: 2px;
+}
+.count-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 6px;
+}
+.count-row .field {
+  margin: 0;
+}
+
+/* Материалы */
+.mat-group {
+  margin: 4px 0;
+}
+.mat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.mat-swatch {
+  width: 30px;
+  height: 30px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 6px;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #d7dbe0;
+  background-size: cover;
+}
+.mat-swatch.active {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.mat-own {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.mat-own input {
+  width: 44px;
+  height: 28px;
+  padding: 2px;
+}
+.mat-own .active {
+  font-weight: 600;
+  color: var(--accent);
+}
+.facade-own {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(30, 111, 255, 0.05);
+}
+.my-mod {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  gap: 4px;
+  align-items: center;
+}
+.my-mod > button:first-child {
+  text-align: left;
+}
+/* «Моя кухонная мебель»: название, затем кнопки в одну строку */
+.my-bought .my-mod {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+/* ───── Без обрезания текста: кнопки переносят подписи, поля и списки на всю ширину ───── */
+.segmented {
+  flex-wrap: wrap;
+}
+.segmented button {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
+  hyphens: manual; /* слова переносятся целиком, по слогам — нет (замечание 26.11) */
+  line-height: 1.25;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.btn-row button,
+.small-btn,
+.lib-items button,
+.ct-cut {
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+  height: auto;
+}
+.field select,
+.props select {
+  width: 100%;
+  min-width: 0;
+}
+.field-label {
+  overflow-wrap: break-word;
+  line-height: 1.3;
+}
+.input-with-unit input {
+  min-width: 0;
+}
+.cab-head {
+  flex-wrap: wrap;
+}
+.cab-head .segmented {
+  flex: 1 1 auto;
+}
+.drawer-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: end;
+  margin-bottom: 4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.drawer-row.active {
+  background: rgba(30, 111, 255, 0.1);
+}
+.drawer-row .field {
+  margin: 0;
+}
+.presets button {
+  flex: 1 1 45%;
+}
+.warn-btn.soft {
+  color: #c48700;
+}
+.info-count {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #ffe7a3;
+  color: #7a5600;
+  font-size: 11px;
+}
+.niche-list {
+  margin-top: 8px;
+}
+.niche-row {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.03);
+}
+.niche-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.appliance-host {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(30, 111, 255, 0.06);
+}
+
+.variant-btn {
+  font-weight: 600;
+  max-width: 180px;
+  white-space: normal;
+  line-height: 1.15;
+}
+.menu button.active {
+  font-weight: 600;
+  color: var(--accent);
+}
+.compare-wrap {
+  overflow-x: auto;
+}
+table.compare {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+table.compare th,
+table.compare td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #eef0f3;
+  text-align: right;
+}
+table.compare td:first-child {
+  text-align: left;
+  color: var(--muted);
+}
+
+/* Окно «Слои» */
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+  border-radius: 6px;
+}
+.layer-row.active {
+  background: #eef4ff;
+}
+.layer-row > button {
+  border: none;
+  background: transparent;
+  padding: 4px 6px;
+  min-width: 28px;
+}
+.layer-row .eye:not(.on),
+.layer-row .lock:not(.on) {
+  color: var(--muted);
+}
+.layer-row .layer-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.layers-flyout .wide {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* Конструктор: раскрывающиеся группы вместо вкладок */
+.cab-group {
+  border-top: 1px solid #eef0f3;
+}
+.cab-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 8px 2px;
+  text-align: left;
+  min-width: 0;
+}
+.cab-group-head:hover {
+  background: #f5f7fa;
+}
+.cab-group.open > .cab-group-head b {
+  color: var(--accent);
+}
+.cab-group-body {
+  padding: 2px 2px 10px;
+}
+.cab-more {
+  margin: 4px 0;
+}
+.cab-more > summary {
+  cursor: pointer;
+  color: #4a5059;
+  font-size: 13px;
+  padding: 4px 0;
+}
+.cab-more[open] > summary {
+  color: var(--accent);
+}
+.cab-more > .props {
+  padding-left: 10px;
+  border-left: 2px solid #eef0f3;
+}
+.panel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 28px;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.panel-row.active {
+  background: rgba(30, 111, 255, 0.1);
+}
+.panel-row .field {
+  margin: 0;
+}
+.swatch-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #c9cdd3;
+  border-radius: 6px;
+}
+.divider-row {
+  display: grid;
+  grid-template-columns: 30px repeat(3, minmax(0, 1fr)) auto;
+  gap: 6px;
+  align-items: end;
+  margin-bottom: 4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.divider-row.active {
+  background: rgba(30, 111, 255, 0.1);
+}
+.divider-row .field {
+  margin: 0;
+}
+.inline-field {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+}
+.draft-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff6e0;
+  border: 1px solid #f0d58a;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+/* ───── Модернизация интерфейса: полоса значков и каталог слева ───── */
+:root {
+  --palette-w: 64px;
+}
+.tool-palette {
+  width: var(--palette-w);
+  padding: 6px 2px;
+  gap: 2px;
+  align-items: stretch;
+}
+.tool-palette .tp-btn {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 1px 6px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.1;
+  min-width: 0;
+}
+.tool-palette .tp-icon {
+  width: auto;
+  font-size: 18px;
+}
+.tool-palette .tp-label {
+  font-size: 10px;
+  letter-spacing: -0.2px;
+  max-width: 100%;
+}
+.tool-palette .tp-btn.open {
+  background: #f2f4f7;
+}
+.tool-palette .tp-btn.active {
+  background: var(--accent-soft);
+}
+.catalog {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid #e8eaee;
+  position: relative;
+  min-height: 0;
+}
+.catalog.floating {
+  position: absolute;
+  left: var(--palette-w);
+  top: 0;
+  bottom: 0;
+  z-index: 12;
+  box-shadow: 6px 0 18px rgba(0, 0, 0, 0.1);
+}
+.catalog-head {
+  padding: 8px 8px 6px 12px;
+  margin: 0;
+  border-bottom: 1px solid #eef0f3;
+}
+.catalog-actions {
+  display: flex;
+  gap: 2px;
+}
+.catalog-actions .icon-btn {
+  opacity: 0.45;
+}
+.catalog-actions .icon-btn.on,
+.catalog-actions .icon-btn:hover {
+  opacity: 1;
+}
+.catalog-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px 14px;
+}
+.catalog-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  bottom: 0;
+  cursor: ew-resize;
+  z-index: 2;
+}
+.catalog-resize:hover {
+  background: var(--accent-soft);
+}
+.cat-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cat-tool {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
+  padding: 8px;
+  border-radius: 7px;
+}
+.cat-tool:hover:not(:disabled) {
+  background: #f2f4f7;
+  border-color: transparent;
+}
+.cat-tool.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.cat-tool .tp-icon {
+  font-size: 17px;
+  width: 20px;
+  text-align: center;
+}
+.cat-tool-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cat-tool-text b {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cat-tool-text small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.lib-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.lib-tools button {
+  flex: 1;
+}
+.lib-tools button.active,
+.eng-tabs + * .active {
+  border-color: #b8cffc;
+}
+.lib-tools button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.eng-tabs {
+  margin: 4px 0 8px;
+}
+@media (max-width: 760px) {
+  .tool-palette {
+    width: auto;
+    padding: 4px;
+    justify-content: space-around;
+  }
+  .tool-palette .tp-btn {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  .tool-palette .tp-label {
+    font-size: 10px;
+  }
+  .catalog,
+  .catalog.floating {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 58px;
+    width: auto !important;
+    z-index: 15;
+    border-right: none;
+  }
+  .catalog-resize,
+  .catalog-actions .icon-btn:first-child {
+    display: none;
+  }
+}
+
+/* ───── Правая панель: шапка, прокрутка, действия ───── */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+.panel-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 8px 8px 14px;
+  border-bottom: 1px solid #eef0f3;
+  background: var(--panel);
+}
+.panel-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.panel-head-title {
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.panel-head-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: #eef0f3;
+  color: var(--muted);
+}
+.badge.new {
+  background: #fff4d6;
+  color: #8a5a00;
+}
+.badge.edit {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.panel-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid #eef0f3;
+  background: #fafbfc;
+}
+.panel-foot button {
+  flex: 1 1 auto;
+}
+.panel-foot .danger {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+.side-panel.collapsed {
+  width: 34px;
+}
+.panel-expand {
+  border: none;
+  background: transparent;
+  height: 100%;
+  width: 100%;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  color: var(--muted);
+}
+.panel-expand span {
+  writing-mode: vertical-rl;
+  font-size: 12px;
+}
+.panel-expand:hover:not(:disabled) {
+  background: #f2f4f7;
+  color: var(--text);
+}
+@media (max-width: 760px) {
+  .side-panel.collapsed {
+    display: none;
+  }
+  .side-panel .panel-head {
+    padding-top: 2px;
+  }
+}
+
+/* ───── Верхняя полоса: три зоны в одну строку, подписи короче по мере сужения ───── */
+.toolbar {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  gap: 6px;
+}
+.tb-left,
+.tb-center,
+.tb-right,
+.tb-snaps-inline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+}
+.tb-left {
+  flex: 1 1 0;
+}
+.tb-right {
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
+.tb-center {
+  gap: 10px;
+}
+.tb-snaps-inline {
+  gap: 3px;
+}
+.tb-short,
+.tb-snaps-menu {
+  display: none;
+}
+.variant-btn {
+  max-width: 200px;
+  white-space: nowrap;
+}
+.variant-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.menu .menu-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.snap-menu-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}
+.snap-menu-body .segmented {
+  margin-bottom: 4px;
+}
+.snap-menu-body .segmented button {
+  flex: 1;
+  justify-content: center;
+}
+.tb-more {
+  display: none;
+}
+/* средняя ширина: короче подписи */
+@media (max-width: 1180px) {
+  .toolbar .tb-long {
+    display: none;
+  }
+  .toolbar .tb-short {
+    display: inline;
+  }
+}
+/* узкое окно: единицы и привязки — в меню «Привязки ⌄» (с 13.12.2026 от 1100: на 1024 ⚠ наезжал на «Огранич.») */
+@media (max-width: 1100px) {
+  .tb-snaps-inline {
+    display: none;
+  }
+  .tb-snaps-menu {
+    display: block;
+  }
+  .variant-btn {
+    max-width: 150px;
+  }
+}
+/* телефон: ⋯ вместо «Привязки» и ⚙; 2D/3D — одной кнопкой */
+@media (max-width: 760px) {
+  .toolbar {
+    gap: 2px;
+    padding: 0 6px;
+  }
+  .tb-snaps-menu {
+    display: none;
+  }
+  .tb-more.show-sm {
+    display: block !important;
+  }
+  .toolbar .tb-btn {
+    min-width: 36px;
+    padding: 0 6px;
+  }
+  .tb-left,
+  .tb-right {
+    gap: 2px;
+  }
+  .variant-btn {
+    max-width: 96px;
+  }
+  .view-toggle {
+    font-weight: 700;
+  }
+}
+
+/* ───── У угла чертежа: весь план, слои ───── */
+.canvas-corner {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+  z-index: 6;
+}
+.corner-btn {
+  background: var(--panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  border-color: transparent;
+  min-width: 34px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.corner-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.canvas-area .layers-flyout {
+  position: absolute;
+  top: 46px;
+  right: 8px;
+  width: 290px;
+  max-height: calc(100% - 56px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  z-index: 7;
+}
+.view3d-bar {
+  right: 120px;
+}
+@media (max-width: 760px) {
+  .canvas-area .layers-flyout {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+@media (max-width: 760px) {
+  .side-panel {
+    width: auto;
+  }
+  .tb-left,
+  .tb-right {
+    flex: none;
+  }
+  .tb-center {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+  }
+  .tb-center .menu-wrap {
+    min-width: 0;
+  }
+  .variant-btn {
+    max-width: 100%;
+    min-width: 0 !important;
+  }
+}
+.variant-btn {
+  display: inline-flex;
+  flex-wrap: nowrap;
+}
+.catalog {
+  overflow-x: hidden;
+}
+.catalog .field,
+.catalog .grid2 > *,
+.catalog .grid3 > * {
+  min-width: 0;
+}
+.catalog input:not([type='checkbox']):not([type='range']),
+.catalog select {
+  width: 100%;
+  min-width: 0;
+}
+.catalog .input-with-unit input {
+  flex: 1 1 auto;
+  width: 0;
+}
+
+/* Схема открывания двери: кликабельные четверти */
+.door-scheme .scheme-zone {
+  fill: transparent;
+  cursor: pointer;
+}
+.door-scheme .scheme-zone:hover {
+  fill: rgba(30, 111, 255, 0.08);
+}
+.door-scheme .scheme-zone.active {
+  fill: rgba(30, 111, 255, 0.16);
+}
+
+/* Настройки: разделы слева, содержимое справа */
+.settings-dialog {
+  height: min(560px, 88vh);
+  overflow: hidden;
+}
+.settings-body {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--border);
+  padding-right: 10px;
+}
+.settings-nav button {
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 8px 10px;
+  border-radius: 6px;
+  white-space: normal;
+}
+.settings-nav button:hover {
+  background: var(--bg);
+}
+.settings-nav button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.settings-page {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 4px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+}
+.chip-x {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  min-height: 0;
+  color: var(--muted);
+}
+.grid2.align-end {
+  align-items: end;
+}
+@media (max-width: 760px) {
+  .settings-dialog {
+    height: 92vh;
+  }
+  .settings-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 0 0 6px;
+  }
+  .settings-nav button {
+    white-space: nowrap;
+    flex: none;
+  }
+}
+
+/* Подразделы внутри раздела каталога (Кухня → модули): отступ и линия слева, заголовки мельче */
+.lib-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 6px 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+.lib-cat-title.sub {
+  font-weight: 500;
+  padding: 5px 2px;
+}
+
+/* Проверки: критические — красные, замечания — жёлтые; выбранный пункт — рамкой */
+.warnings li.note {
+  border-left-color: #d99a00;
+  background: #fff8e6;
+  color: #7a5600;
+}
+.warnings li.focus {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.warn-title {
+  color: #e0322b;
+}
+.menu-note {
+  margin: 4px 12px 6px;
+}
+
+/* 3D: компактная панель; справа место под «Слои» у угла */
+.view3d-bar {
+  right: 110px;
+}
+.view3d-bar .segmented .menu-wrap {
+  display: flex;
+}
+.view3d-bar .seg-drop {
+  border: none;
+  background: transparent;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+.view3d-bar .seg-drop.on {
+  color: var(--accent);
+}
+.view3d-bar .segmented button:disabled {
+  opacity: 0.45;
+}
+
+/* Нижняя строка: инструмент, короткая подсказка, поле ввода, раздельные отмены */
+.statusbar .tool-chip {
+  flex: none;
+  font-weight: 600;
+  color: var(--text);
+}
+.statusbar .hint {
+  white-space: nowrap;
+}
+.statusbar .sb-input {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: var(--accent);
+  color: var(--text);
+}
+.statusbar .sb-actions {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.statusbar .sb-actions button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+  border: none;
+  background: var(--bg);
+}
+.statusbar kbd {
+  font-size: 10px;
+  color: var(--muted);
+  margin-left: 2px;
+}
+
+/* ───── Этап 4: телефон — нижние панели, полный экран, 3D ───── */
+.sheet-grab {
+  flex: none;
+}
+.exit-full {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 0 12px;
+}
+.app.fullscreen .toolbar,
+.app.fullscreen .tool-palette,
+.app.fullscreen .catalog,
+.app.fullscreen .side-panel,
+.app.fullscreen .statusbar {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  /* свойства: свёрнута (видна шапка) / половина / почти весь экран; каталог — так же, но без «свёрнутой» */
+  .side-panel {
+    max-height: none;
+    height: 48%;
+  }
+  .side-panel.sheet-full {
+    height: calc(100% - 74px);
+  }
+  .side-panel.sheet-peek:not(.open) {
+    transform: translateY(calc(100% - 64px));
+  }
+  .side-panel.sheet-none:not(.open),
+  .side-panel.under-catalog:not(.open),
+  .side-panel.under-catalog.open {
+    transform: translateY(calc(100% + 80px));
+  }
+  .side-panel .sheet-grab {
+    touch-action: none;
+    cursor: grab;
+  }
+  .side-panel.sheet-peek .panel-scroll,
+  .side-panel.sheet-peek .panel-foot {
+    visibility: hidden;
+  }
+  .catalog,
+  .catalog.floating {
+    top: auto;
+    height: 50%;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.15);
+    border-top: 1px solid var(--border);
+    transition: height 0.2s ease;
+  }
+  .catalog.floating.sheet-full,
+  .catalog.pinned.sheet-full {
+    height: calc(100% - 74px);
+  }
+  /* полоса инструментов — постоянной высоты, панели встают ровно над ней */
+  .tool-palette {
+    height: 64px;
+    box-sizing: border-box;
+  }
+  .side-panel,
+  .catalog,
+  .catalog.floating {
+    bottom: 64px;
+  }
+  .catalog .sheet-handle {
+    display: flex;
+    justify-content: center;
+    padding: 8px 0 2px;
+    touch-action: none;
+  }
+  .catalog .sheet-handle span {
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: #cfd4db;
+  }
+  .side-panel {
+    transition:
+      transform 0.2s ease,
+      height 0.2s ease;
+  }
+  /* нижняя строка: коротко, без клавиш-подсказок */
+  .statusbar .tool-chip,
+  .statusbar kbd {
+    display: none;
+  }
+  .statusbar .hint {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .statusbar .sb-actions button {
+    white-space: nowrap;
+  }
+  /* 3D на телефоне: почти весь экран, полоса управления прокручивается вбок */
+  .app.mode-3d .tool-palette {
+    display: none;
+  }
+  .app.mode-3d .side-panel,
+  .app.mode-3d .catalog {
+    bottom: 0;
+  }
+  .view3d-bar {
+    right: 96px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    pointer-events: auto;
+    scrollbar-width: none;
+  }
+  .view3d-bar .segmented {
+    flex: none;
+  }
+  .view3d-hint {
+    display: none;
+  }
+  .exit-full {
+    padding: 0 10px;
+  }
+}
+/* телефон лёжа / низкое окно: полоса значков без заголовков групп, плотнее */
+@media (max-height: 500px) and (min-width: 761px) {
+  .tp-title {
+    display: none;
+  }
+  .tool-palette .tp-btn {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+}
+
+/* ───── Окна по содержимому, закрытие ×, подсветка кнопок ───── */
+.menu {
+  width: max-content;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+.dialog {
+  position: relative;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.dialog-x {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+}
+.dialog > h3:first-of-type {
+  padding-right: 28px;
+}
+.settings-dialog {
+  width: min(640px, 100%);
+}
+.export-dialog {
+  width: min(400px, 100%);
+}
+.compare-dialog {
+  width: auto;
+  min-width: min(360px, 100%);
+  max-width: min(640px, 100%);
+}
+.canvas-area .layers-flyout {
+  max-width: calc(100% - 16px);
+}
+/* выбранная кнопка остаётся подсвеченной и под мышью */
+button.active:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* «Выйти из полного экрана»: белый текст на синем во всех состояниях */
+.corner-btn.exit-full:hover:not(:disabled) {
+  background: #155ee0;
+  border-color: transparent;
+  color: #fff;
+}
+.corner-btn.exit-full:active {
+  background: #0f4fc4;
+  color: #fff;
+}
+.corner-btn.exit-full:focus-visible {
+  outline: 2px solid #9cc0ff;
+  outline-offset: 2px;
+}
+/* выбор из списка: каждая строка — кнопка во всю ширину */
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.choice-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+}
+.choice-list button.active {
+  background: var(--accent-soft);
+  border-color: #b8cffc;
+  color: var(--accent);
+  font-weight: 600;
+}
+.choice-mark {
+  width: 14px;
+  flex: none;
+  font-size: 11px;
+}
+@media (pointer: coarse) {
+  .choice-list button {
+    padding: 12px;
+  }
+}
+/* вариант планировки: значок + название + ▾ */
+.variant-btn {
+  align-items: center;
+  gap: 6px;
+}
+.variant-icon {
+  flex: none;
+}
+.variant-caret {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+@media (max-width: 420px) {
+  .variant-btn .variant-name {
+    display: none;
+  }
+}
+
+/* нижняя строка: неочевидные приёмы (Alt, Shift, Ctrl) после подсказки */
+.statusbar .keytip {
+  margin-left: 14px;
+}
+.statusbar .keytip kbd {
+  color: var(--text);
+}
+
+/* щиток: таблица групп */
+.groups-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 4px 0 8px;
+}
+.groups-table th,
+.groups-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 3px 4px;
+  text-align: left;
+  vertical-align: top;
+}
+.groups-table th {
+  color: var(--muted);
+  font-weight: 500;
+}
+/* тёплый пол */
+.heat-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 4px;
+  white-space: normal;
+}
+.heat-sum {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+/* ───────── Как пользоваться: справка, уроки, резервные версии ───────── */
+.statusbar button.tool-chip {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  min-height: 0;
+  height: auto;
+}
+.statusbar .help-q {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  line-height: 15px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  text-align: center;
+}
+.help-btn {
+  font-weight: 700;
+}
+.help-dialog,
+.backups-dialog {
+  width: min(640px, 100%);
+  height: min(640px, 90vh);
+  overflow: hidden;
+}
+.help-search {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.help-tabs {
+  flex: none;
+}
+.help-body,
+.backup-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lesson-row,
+.backup-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.lesson-row.done {
+  background: #f3faf4;
+}
+.lesson-mark {
+  flex: none;
+  width: 18px;
+  color: #2b8a3e;
+  font-weight: 700;
+}
+.lesson-text,
+.backup-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lesson-text small,
+.backup-text small {
+  color: var(--muted);
+}
+.tool-help {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.tool-help.current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.tool-help p {
+  margin: 4px 0;
+}
+.tool-help ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.key-list {
+  margin: 4px 0 0;
+  display: grid;
+  gap: 3px;
+}
+.key-list > div {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) 1fr;
+  gap: 8px;
+}
+.key-list dt,
+.key-list dd {
+  margin: 0;
+}
+.lesson-card {
+  position: fixed;
+  left: 76px;
+  bottom: calc(var(--sb-h) + 12px);
+  z-index: 60;
+  width: min(360px, calc(100vw - 32px));
+  background: #fff;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.lesson-card p {
+  margin: 6px 0 10px;
+}
+.lesson-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lesson-head b {
+  flex: 1 1 auto;
+}
+.lesson-ok {
+  color: #2b8a3e;
+  font-weight: 600;
+}
+.tour-target {
+  outline: 3px solid #ff7a00 !important;
+  outline-offset: 2px;
+  animation: tour-pulse 1.2s ease-in-out infinite;
+}
+@keyframes tour-pulse {
+  50% {
+    outline-color: rgba(255, 122, 0, 0.35);
+  }
+}
+@media (max-width: 760px) {
+  .lesson-card {
+    left: 16px;
+    bottom: 120px;
+  }
+}
+.object-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.tree-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tree-toggle {
+  flex: 1 1 auto;
+  text-align: left;
+  border: none;
+  background: none;
+  font-weight: 600;
+  padding: 4px 2px;
+}
+.tree-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 3px 6px 3px 18px;
+  border-radius: 6px;
+}
+.tree-row:hover {
+  background: var(--bg);
+}
+.tree-row.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tree-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tree-note {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ───────── Отделка: библиотека материалов ───────── */
+.mat-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 5px 6px;
+  border-radius: 6px;
+}
+.mat-item:hover {
+  background: var(--bg);
+}
+.mat-item.active {
+  background: var(--accent-soft);
+}
+.mat-swatch {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+.mat-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mat-text small {
+  color: var(--muted);
+}
+.mat-mine {
+  display: flex;
+  align-items: center;
+}
+.mat-tips {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  background: #fafbfc;
+}
+.mat-tips summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.mat-tips ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.tips-pros li::marker {
+  content: '+ ';
+  color: #2b8a3e;
+}
+.tips-cons li::marker {
+  content: '− ';
+  color: var(--danger);
+}
+
+/* ───────── Отделка: пол в свойствах комнаты ───────── */
+.floor-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.floor-slot {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px;
+}
+.floor-slot.open {
+  border-color: var(--accent, #1e6fff);
+}
+.floor-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 4px;
+}
+.floor-slot-head:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.floor-caret {
+  flex: none;
+  color: var(--muted);
+}
+.floor-templates,
+.floor-actions,
+.floor-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.floor-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+}
+.floor-layers {
+  display: flex;
+  flex-direction: column;
+  border-left: 3px solid var(--border);
+  padding-left: 6px;
+  gap: 4px;
+}
+.floor-layer {
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 4px;
+}
+.floor-layer.finish {
+  background: var(--accent-soft);
+}
+.floor-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.floor-layer-row select {
+  flex: 1 1 auto;
+  min-width: 90px;
+}
+.floor-layer-row .field {
+  flex: 0 0 92px;
+  margin: 0;
+}
+.floor-btn {
+  flex: none;
+  min-width: 28px;
+  padding: 4px 4px;
+}
+.floor-level {
+  text-align: right;
+}
+.floor-slab {
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 2px dashed var(--muted);
+  padding-top: 2px;
+}
+.floor-step {
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: var(--bg);
+}
+.floor-step.note {
+  background: #fff4e0;
+}
+.floor-step.critical {
+  background: #ffe3ec;
+}
+
+/* выбор материала: что действует сейчас — образец, название, источник, «Сбросить» */
+.mat-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mat-swatch.mini {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+/* Зоны секции по высоте (конфигурация шкафа) */
+.zone-list {
+  display: grid;
+  gap: 4px;
+}
+.zone-row {
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.03);
+}
+.zone-row.active {
+  background: var(--accent-soft);
+  outline: 1px solid var(--accent);
+}
+.zone-main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.zone-main .field {
+  flex: 1 1 90px;
+  min-width: 80px;
+  margin: 0;
+}
+.zone-name {
+  flex: 1 1 120px;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 4px 2px;
+  font-weight: 600;
+  white-space: normal;
+}
+.zone-sub {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.zone-detail {
+  margin-top: 6px;
+}
+.zone-insert,
+.zone-preview {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+}
+.zone-preview {
+  margin: 6px 0;
+  border-color: #e8590c;
+}
+.zone-changes {
+  margin: 0;
+  padding-left: 18px;
+}
+.cab-path {
+  margin: 2px 0 4px;
+  font-weight: 600;
+}
+.cab-spot {
+  cursor: pointer;
+}
+.cab-spot:focus {
+  outline: none;
+}
+.cab-spot:focus circle,
+.cab-spot:hover circle {
+  fill: var(--accent-soft);
+}
+.zone-options {
+  display: grid;
+  gap: 4px;
+}
+.zone-options button {
+  text-align: left;
+  white-space: normal;
+}
+.zone-options button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.zone-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(84px, 120px) auto auto;
+}
+.zone-main {
+  grid-template-columns: minmax(84px, 1fr) auto auto;
+}
+.zone-main .zone-name {
+  grid-column: 1 / -1;
+}
+
+/* Техника и монтаж: статус прибора в нише (цвета — существующие сигнальные) */
+.fit-status {
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+.fit-status ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.fit-status.fit-ok {
+  background: var(--accent-soft);
+}
+.fit-status.fit-warn {
+  background: #fff8e6;
+  color: #7a5600;
+}
+.fit-status.fit-bad {
+  background: #ffe3ec;
+  color: var(--danger);
+}
+.kv.small,
+.kv-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin-bottom: 6px;
+}
+.kv.small b {
+  font-weight: 500;
+}
+.dims3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 6px;
+}
+details.more > summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.row-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Меню вариантов: пункт с пояснением второй строкой; разделы в сравнении */
+.menu button.menu-two {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.menu-note {
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 260px;
+  white-space: normal;
+}
+table.compare tr.compare-section td {
+  text-align: left;
+  color: var(--text, #222);
+  font-weight: 600;
+  padding-top: 12px;
+}
+
+/* Планшет: панель свойств уже, чтобы плану хватало места; при нехватке — поверх плана (ui/layoutFit.ts) */
+@media (min-width: 761px) and (max-width: 1100px) {
+  :root {
+    --panel-w: 280px;
+  }
+}
+@media (min-width: 761px) {
+  .side-panel.floating {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 12;
+    box-shadow: -6px 0 18px rgba(0, 0, 0, 0.1);
+  }
+}
+.dialog-actions.wrap {
+  flex-wrap: wrap;
+}
+.dialog-message {
+  white-space: pre-line;
+}
+
+/* «Собрать кухню» */
+.kitchen-build .kb-wall,
+.kitchen-build .kb-slot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.kitchen-build .kb-wall span { flex: 1 1 auto; min-width: 0; }
+.kitchen-build .kb-slot select { flex: 1 1 120px; min-width: 0; }
+.kitchen-build .kb-slot .field { flex: 0 1 110px; margin: 0; min-width: 0; }
+.kitchen-build .kb-seg { border-top: 1px solid var(--border, #ddd); padding-top: 6px; margin-top: 6px; }
+.kitchen-build .kb-obstacle { margin: 4px 0 8px; }
+.kitchen-build .kb-obstacle.pending > span { font-weight: 600; }
+.kitchen-build .segmented.wrap { flex-wrap: wrap; }
+.kitchen-build .segmented.wrap > button { flex: 1 1 auto; overflow-wrap: normal; word-break: keep-all; }
+
+/* угловой механизм: посчитанные величины */
+.mech-values { width: 100%; border-collapse: collapse; margin: 4px 0; }
+.mech-values td { padding: 2px 4px 2px 0; vertical-align: top; }
+.mech-values td:nth-child(2) { white-space: nowrap; }
+.mech-passport > summary { cursor: pointer; margin: 4px 0; }
+.view3d-hint.mech-note { bottom: 34px; right: 8px; color: #8a5a00; display: block; }
+.profile-pick select { width: 100%; }
+.profile-pick details > * { margin: 4px 0; }
+
+/* Поля в строку (кухонная техника: вырез, расстояния по источникам нагрева) — переносятся на узкой панели */
+.row-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+
+/* ───── Мебель: компактный каталог и редактор шкафа (схема наверху, «Выбрано», группы) ───── */
+@media (min-width: 1400px) {
+  :root {
+    --panel-w: 360px;
+  }
+}
+@media (min-width: 761px) {
+  /* планшет: открытый каталог закрывает план — панель свойств ждёт, пока его закроют (ui/layoutFit.ts) */
+  .side-panel.hidden-by-catalog {
+    display: none;
+  }
+}
+.lib-card {
+  display: grid !important;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 5px 8px;
+}
+.lib-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.lib-card-name {
+  font-weight: 500;
+  line-height: 1.25;
+}
+.lib-card small {
+  font-size: 12px;
+  line-height: 1.25;
+}
+.lib-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: #fafbfc;
+  display: block;
+}
+.lib-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 4px;
+}
+.lib-sub .lib-items {
+  padding-left: 0;
+}
+.lib-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #eef0f3;
+}
+.lib-build {
+  text-align: left;
+  font-weight: 600;
+}
+.lib-build.active {
+  background: var(--accent-soft);
+  border-color: #b8cffc;
+  color: var(--accent);
+}
+.profile-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.profile-line > span {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.profile-line select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.profile-pick > details > summary {
+  cursor: pointer;
+  color: #4a5059;
+  font-size: 13px;
+}
+.draft-note {
+  margin: 0 0 8px;
+}
+/* редактор шкафа — первый в панели: без верхней черты и отступа */
+.props > .cab:first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.cab-sizes-btn {
+  flex: 0 0 auto;
+}
+.cab-sizes-btn.active {
+  background: var(--accent-soft);
+  border-color: #b8cffc;
+  color: var(--accent);
+}
+.cab-sizes.props {
+  margin-bottom: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #fafbfc;
+}
+.cab-head > .segmented {
+  flex: 1 1 auto;
+}
+.part-card {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #b8cffc;
+  background: rgba(30, 111, 255, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.part-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.part-card .zone-row.active {
+  background: transparent;
+  outline: none;
+  padding: 0;
+}
+.part-card > .link-btn {
+  align-self: flex-start;
+  text-decoration: none;
+}
+.part-card .facade-own {
+  margin-top: 0;
+}
+.part-hint {
+  margin: 6px 0 0;
+}
+.cab-groups {
+  margin-top: 10px;
+}
+@media (max-width: 760px) {
+  /* телефон: схема видна сразу и не занимает всю нижнюю панель; области нажатия крупнее */
+  .cab-sketch {
+    max-height: 34vh;
+  }
+  .lib-card {
+    padding: 8px 10px;
+  }
+  .lib-thumb {
+    width: 44px;
+    height: 44px;
+  }
+  .lib-card {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .part-card-head .icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* ───── Каталог: разделы кухни плитками 2 × 3, как ставить, карточки одинаковой высоты (палитра прежняя) ───── */
+.cat-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 40px;
+  gap: 4px;
+}
+.cat-tiles button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  text-align: left;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.cat-tiles button.active {
+  background: var(--accent-soft);
+  border-color: #b8cffc;
+  color: var(--accent);
+  font-weight: 600;
+}
+.cat-icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+.cat-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  line-height: 15px;
+}
+.cat-count {
+  flex: 0 0 auto;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #eef0f3;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+.cat-tiles button.active .cat-count {
+  background: #fff;
+  color: var(--accent);
+}
+.lib-place {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.lib-place button {
+  border: none;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+  padding: 4px 4px;
+  min-height: 34px;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: normal;
+}
+.lib-place button:last-child {
+  border-right: none;
+}
+.lib-place button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.lib-items .lib-card {
+  height: 60px;
+  padding: 6px 8px;
+  justify-content: initial;
+}
+.lib-card-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lib-card small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-items .lib-card.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.lib-sub .lib-items {
+  gap: 4px;
+}
+.lib-my-link {
+  align-self: flex-start;
+  margin-top: 4px;
+  text-decoration: none;
+}
+
+/* Конструктор шкафа: компактная схема, режимы «Конструкции», галерея готовых конфигураций, действия зоны, подгруппы */
+.cab-expand.active {
+  background: var(--accent-soft);
+  border-color: #b8cffc;
+  color: var(--accent);
+}
+.cfg-mode {
+  margin-bottom: 8px;
+}
+.cfg-mode button {
+  flex: 1 1 0;
+}
+.cfg-level b {
+  font-weight: 600;
+}
+.preset-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.preset-status {
+  margin: 0;
+}
+.preset-modified {
+  color: #a35b00;
+}
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 116px;
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  text-align: center;
+  white-space: normal;
+}
+.preset-card:hover {
+  border-color: #b8cffc;
+}
+.preset-card.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+.preset-card.active.modified {
+  border-style: dashed;
+}
+.preset-thumb {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+}
+.preset-name {
+  font-size: 12px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.preset-size {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.2;
+}
+.zone-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+.zone-actions .field-label {
+  margin-top: 4px;
+}
+.btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.btn-grid button {
+  min-height: 32px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.nested-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fill-sub {
+  border: 1px solid #eef0f3;
+  border-radius: 8px;
+  margin-bottom: 4px;
+}
+.fill-sub > summary {
+  cursor: pointer;
+  padding: 6px 8px;
+  font-weight: 600;
+  list-style-position: inside;
+}
+.fill-sub > summary:hover {
+  background: #fafbfc;
+}
+.fill-sub[open] > summary {
+  border-bottom: 1px solid #eef0f3;
+}
+.fill-sub-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+.sub-head {
+  display: block;
+  margin: 8px 0 0;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.sub-head:first-child {
+  margin-top: 0;
+}
+.facade-handle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* «Прямые / Угловые / Торцевые» — три равные кнопки в одну строку */
+.kitchen-place-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.kitchen-place-tabs button {
+  min-width: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+/* техника по группам: карточки во всю ширину, как в остальных разделах */
+.tech-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tech-group > .lib-card {
+  width: 100%;
+}
+/* строка над схемой: [С фасадами | Без фасадов] [Размеры] [⤢]; слова не рвутся — на узкой панели «Размеры» и ⤢ уходят на вторую строку */
+.cab-head {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cab-head > .segmented {
+  flex: 1 1 auto;
+  min-width: max-content;
+}
+.cab-head > .segmented button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.cab-head > .cab-sizes-btn {
+  white-space: nowrap;
+}
+.cab-head > .cab-sizes-btn {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.cab-head > .cab-expand {
+  flex: 0 0 auto;
+}
+/* «Показывать размеры» — после переключателя вида; на узкой панели уходит на следующую строку целиком */
+.cab-head > .cab-dims {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+/* «Применить к»: три равные кнопки, подписи переносятся */
+.front-scope {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.front-scope button {
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.2;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+/* переключатель режимов: перенос только между словами */
+.cfg-mode button {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+  padding-left: 4px;
+  padding-right: 4px;
+  line-height: 1.2;
+}
+
+/* ───── «Собрать кухню»: окно с опросом и вариантами (ТЗ «Умная кухня», этап 2) ───── */
+.dialog.kw {
+  width: min(1040px, 100%);
+  height: min(760px, calc(100vh - 32px));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.kw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.kw-head h3 {
+  margin: 0;
+}
+.kw-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+}
+.kw-steps {
+  list-style: none;
+  margin: 0;
+  padding: 12px 8px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kw-steps button {
+  width: 100%;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
+}
+.kw-steps button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.kw-main {
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px 18px;
+}
+.kw-q {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kw-q select {
+  max-width: 420px;
+}
+.kw-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.kw-foot > button:first-child {
+  margin-right: auto;
+}
+.kw-own {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kw-photo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.kw-photo img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+.kw-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 560px;
+}
+.kw-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.kw-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.kw-num input {
+  width: 80px;
+}
+.kw-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.kw-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kw-card-title {
+  margin: 0;
+  font-weight: 600;
+}
+.kw-mini {
+  width: 100%;
+  height: 170px;
+  background: var(--bg);
+  border-radius: 6px;
+}
+.kw-walls {
+  width: 100%;
+  max-width: 420px;
+  height: 220px;
+  background: var(--bg);
+  border-radius: 6px;
+  display: block;
+}
+.kw-wall {
+  cursor: pointer;
+  outline: none;
+}
+.kw-wall .kw-wall-line {
+  stroke: #22252a;
+}
+.kw-wall text {
+  fill: var(--muted);
+}
+.kw-wall:hover .kw-wall-line,
+.kw-wall:focus-visible .kw-wall-line {
+  stroke: #7aa7ff;
+}
+.kw-wall.on .kw-wall-line {
+  stroke: var(--accent, #1e6fff);
+}
+.kw-wall.on text {
+  fill: var(--accent, #1e6fff);
+  font-weight: 600;
+}
+.kw-walls-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-top: 4px;
+}
+.kw-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.kw-list .con {
+  color: #8a5a00;
+}
+.kw-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+/* подписи кнопок не обрезаются: не помещаются в строку — переносятся (ТЗ «Регрессии UI/UX» §11) */
+.kw-card-actions button {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.kw-card.expanded {
+  border-color: var(--accent);
+}
+.kw-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+.kw-card-head:hover:not(:disabled) {
+  background: transparent;
+}
+.kw-card-head .kw-card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kw-status {
+  flex: none;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--muted);
+}
+.kw-status.ok {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.kw-status.compromise {
+  color: #8a5a00;
+}
+.kw-status.problem {
+  color: var(--danger);
+}
+.kw-order,
+.kw-surface,
+.kw-first-con {
+  margin: 0;
+}
+.kw-first-con {
+  color: #8a5a00;
+}
+.kw-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kw-details > p {
+  margin: 0;
+}
+.kw-mods {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.kw-mods p {
+  margin: 0;
+}
+.kw-variants {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kw-fold {
+  align-self: flex-start;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 600;
+  padding-left: 0;
+}
+.kw-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.kw-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: kw-spin 0.8s linear infinite;
+}
+@keyframes kw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.kw-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--sb-h) + 12px);
+  transform: translateX(-50%);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  max-width: calc(100vw - 32px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.kw-bar-text {
+  white-space: nowrap;
+}
+/* шаг «Помещение»: заметная кнопка «сам выберу стены» */
+.kw-manual {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 14px;
+  border: 2px dashed var(--accent, #1e6fff);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  max-width: 560px;
+}
+.kw-manual-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+.kw-manual b {
+  display: block;
+  color: var(--accent);
+  font-size: 15px;
+}
+.kw-manual small {
+  color: var(--muted);
+}
+/* ручная сборка кухни: крупная полоска над планом */
+.kb-banner {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  width: min(560px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 2px solid var(--accent, #1e6fff);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.kb-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kb-banner-row > button.primary {
+  margin-left: auto;
+  min-width: 110px;
+}
+.kb-banner-step {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.kb-banner-step.done {
+  color: #137333;
+  font-weight: 600;
+}
+.kb-banner-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent, #1e6fff);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+}
+/* телефон: вкладки «Параметры / План», листалка вариантов, «Применить вариант» — на компьютере не нужны */
+.kw-tabs,
+.kw-pager,
+.kw-apply-phone,
+.kw-phone-only {
+  display: none;
+}
+.kw-tabs {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.kw-tabs button {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  min-height: 36px;
+  padding: 0 14px;
+}
+.kw-tabs button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.kw-pager {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.kw-pager .icon-btn {
+  min-width: 44px;
+  min-height: 40px;
+  font-size: 20px;
+}
+@media (max-width: 760px) {
+  .kw-backdrop {
+    padding: 0;
+  }
+  .dialog.kw {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+  }
+  .kw-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .kw-steps {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .kw-steps button {
+    white-space: nowrap;
+    min-height: 40px;
+  }
+  .kw-foot button {
+    min-height: 44px;
+  }
+  .kw-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* телефон: полоска сверху над планом, одной строкой (нижняя панель свёрнута) */
+  .kw-bar {
+    top: 64px;
+    bottom: auto;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    gap: 6px;
+    padding: 6px;
+  }
+  .kw-bar-text {
+    flex: 1;
+    text-align: center;
+  }
+  .kw-bar-text small,
+  .kw-bar-long {
+    display: none;
+  }
+  .kw-bar {
+    flex-wrap: wrap;
+  }
+  .kw-bar button {
+    min-height: 40px;
+  }
+  .kw-head {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .kw-head h3 {
+    font-size: 15px;
+    flex: 1;
+    min-width: 0;
+  }
+  .kw-tabs {
+    display: inline-flex;
+  }
+  .kw-bar .kw-tabs {
+    flex-basis: 100%;
+  }
+  .kw-bar .kw-tabs button {
+    flex: 1;
+  }
+  .kw-bar-back {
+    display: none;
+  }
+  .kw-phone-only {
+    display: inline;
+  }
+  .kw-foot {
+    flex-wrap: wrap;
+  }
+  .kw-apply-phone {
+    display: inline-flex;
+    justify-content: center;
+    order: -1;
+    flex-basis: 100%;
+  }
+  .kb-banner {
+    top: 64px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+    padding: 8px;
+  }
+  .kb-banner-step {
+    font-size: 14px;
+  }
+}
+
+/* Каталог: две группы «По помещениям / По типу объекта», разделы — аккордеон (ТЗ UX-кухни §5) */
+.lib-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+.lib-group-title {
+  margin: 4px 2px 0;
+}
+.lib-cat-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.lib-cat-title .cat-count {
+  margin-left: auto;
+}
+.lib-cat-2 > .lib-cat-title {
+  font-weight: 500;
+  padding: 5px 2px;
+}
+
+/* Поле: почему значение не принято (ТЗ UX-кухни §36) */
+.field-error {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--danger);
+}
+.field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* мастер кухни: «Показать ещё варианты» */
+.kw-more {
+  display: block;
+  margin: 12px auto 4px;
+}
+
+/* Край правой панели — своя ширина (ТЗ «Регрессии» §12); ширина задаётся --panel-w у панели */
+@media (min-width: 761px) {
+  .side-panel:not(.floating) {
+    position: relative;
+  }
+}
+.panel-resize {
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 6px;
+  bottom: 0;
+  cursor: ew-resize;
+  z-index: 5;
+}
+.panel-resize:hover,
+.panel-resize:active {
+  background: var(--accent-soft);
+}
+@media (min-width: 761px) {
+  .side-panel.wide {
+    width: var(--panel-w);
+  }
+}
+
+/* ТЗ «Регрессии» §11–14: панель свойств — контейнер; основные размеры — сетка 3 → 2 → 1 по ширине панели (не окна) */
+.side-panel {
+  container-type: inline-size;
+  container-name: props;
+}
+.dim-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+}
+.dim-fields > * {
+  min-width: 0;
+}
+@container props (max-width: 240px) {
+  .grid2,
+  .grid3,
+  .dim-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* разделы объекта: заголовок с итогом, тело без лишних рамок */
+.prop-groups {
+  margin-top: 12px;
+}
+.prop-section > .cab-group-head .muted {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.prop-section > .cab-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* кнопки действий группы (кухня): по две в ряд, на узкой панели — по одной; слова не рвутся */
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+.action-grid button {
+  white-space: normal;
+  hyphens: manual;
+  overflow-wrap: normal;
+  line-height: 1.25;
+  min-width: 0;
+}
+/* профиль размеров: подпись над списком, название профиля целиком */
+.profile-pick .profile-line {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+/* ── Мастер кухни: шаги-вопросы, строки техники, выбор карточками (ТЗ «Регрессии» §15–16) ── */
+.kw-question {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.kw-step-now {
+  display: none;
+}
+.kw-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.kw-main .prop-groups {
+  margin-top: 4px;
+  max-width: 760px;
+}
+.kw-main .prop-section > .cab-group-head b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.kw-tech-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.visual-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.visual-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 8px;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.visual-choice.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.visual-choice:disabled {
+  opacity: 1;
+  background: #f5f6f8;
+  color: var(--muted);
+}
+.visual-choice:disabled .choice-preview {
+  opacity: 0.45;
+}
+.visual-choice .vc-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+.visual-choice.active .vc-title {
+  color: var(--accent);
+}
+.visual-choice small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.visual-choice small.vc-why {
+  color: #b05a00;
+}
+.visual-choice .vc-mark {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 14px;
+  color: var(--accent);
+}
+.choice-preview {
+  display: block;
+  width: 100%;
+}
+.kw-sketch {
+  display: block;
+  width: 100%;
+  max-width: 110px;
+  height: auto;
+  margin: 0 auto;
+}
+@media (max-width: 760px) {
+  .kw-steps {
+    display: none;
+  }
+  .kw-step-now {
+    display: block;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .visual-choice-grid {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  }
+}
+
+/* статус открывания углового шкафа (ТЗ «Регрессии» §20.5) */
+.open-status {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.open-status li b {
+  display: inline-block;
+  width: 1.2em;
+}
+.open-status .ok b {
+  color: #1d8a4e;
+}
+.open-status .info b {
+  color: var(--accent);
+}
+.open-status .warn b {
+  color: #b77a00;
+}
+.open-status .bad b {
+  color: var(--danger);
+}
+
+/* ТЗ «Регрессии» §27, §29: выбор объекта на схеме варианта, закрепления */
+.kw-mini-item {
+  cursor: pointer;
+}
+.kw-mini-item:focus {
+  outline: none;
+  stroke: #1e6fff;
+}
+.kw-pick {
+  border: 1px solid #d6dae0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kw-pick p {
+  margin: 0;
+}
+.kw-pick > button {
+  align-self: flex-start;
+}
+.kw-lock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.kw-locks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+/* Демонтаж / монтаж относительно исходной (ТЗ п. 16) */
+.rebuild-legend {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 6;
+  width: 360px;
+  max-width: calc(100% - 16px);
+  background: var(--panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.rebuild-legend p {
+  margin: 4px 0;
+}
+.rebuild-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rebuild-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rebuild-table td {
+  white-space: nowrap;
+  padding: 2px 0;
+  vertical-align: top;
+}
+.rebuild-table td + td {
+  text-align: right;
+  white-space: nowrap;
+}
+.rebuild-sw {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border: 1.5px solid;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.rebuild-legend {
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+}
+.rebuild-furn {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border, #e3e6eb);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rebuild-removed {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+/* Второй ряд верхней полосы: рабочее пространство и вид (ТЗ 29.11, п. 7–8) */
+.mode-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--panel);
+  border-bottom: 1px solid #e8eaee;
+}
+.mode-bar .segmented button {
+  height: 28px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.mode-bar .view-switch {
+  margin-left: auto;
+}
+.mode-save {
+  font-size: 12px;
+  color: var(--muted);
+}
+.app.fullscreen .mode-bar {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .mode-bar {
+    flex-wrap: wrap;
+    padding: 4px 6px;
+    gap: 4px 6px;
+  }
+  .mode-bar .segmented {
+    flex: 1 1 auto;
+  }
+  .mode-bar .segmented button {
+    padding: 0 6px;
+    min-height: 36px;
+  }
+  .mode-bar .view-switch {
+    margin-left: 0;
+  }
+}
+
+/* Развёртка стены (ТЗ 29.11, п. 61) */
+.elev-area {
+  position: absolute;
+  inset: 0;
+  background: var(--panel);
+  overflow: hidden;
+  touch-action: none;
+}
+.elev-bar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 120px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.elev-bar > * {
+  pointer-events: auto;
+}
+.elev-bar select {
+  max-width: 220px;
+  height: 32px;
+}
+.elev-bar .tb-btn {
+  background: var(--panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.elev-bar .segmented {
+  background: var(--panel);
+}
+.elev-bar .segmented button {
+  height: 30px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.elev-hint {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  right: 8px;
+  pointer-events: none;
+}
+.elev-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 16px;
+}
+@media (max-width: 760px) {
+  .elev-bar {
+    top: 52px;
+    right: 8px;
+  }
+  .elev-bar select {
+    max-width: 46vw;
+  }
+}
+
+/* Отверстие произвольной формы: точки контура X / Y / ✕ в строку (ТЗ 29.11, п. 21) */
+.hole-pt {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  align-items: end;
+}
+
+/* Отделка: пипетка и валик, библиотека (ТЗ 29.11, п. 47–49) */
+.brush-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border, #e3e5e8); }
+.brush-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.brush-row > button { flex: 1 1 auto; }
+.brush-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.roller-list { display: flex; flex-direction: column; gap: 4px; }
+.roller-item { display: flex; gap: 4px; align-items: center; }
+.roller-item.active .roller-pick { outline: 2px solid var(--accent, #3d86ff); }
+.roller-pick { flex: 1; display: flex; gap: 6px; align-items: center; text-align: left; }
+.roller-pick span:nth-child(2) { flex: 1; }
+.mat-search { width: 100%; margin: 4px 0; }
+.mat-own-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mat-uses ul { margin: 4px 0 8px; padding-left: 18px; }
+.finish-compare { max-width: min(900px, 94vw); }
+.finish-compare .table-scroll { overflow-x: auto; }
+.compare-table { border-collapse: collapse; font-size: 13px; }
+.compare-table th, .compare-table td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+.finish-view-switch button { white-space: nowrap; }
+
+/* Отделка стен, потолок, смета (ТЗ 29.11, п. 53–54, 57) */
+.wall-finish { display: flex; flex-direction: column; gap: 6px; }
+.floor-slot-head.static { cursor: default; }
+.mode-btn { white-space: nowrap; }
+.estimate { width: min(1100px, 96vw); max-width: none; max-height: 92vh; overflow-y: auto; }
+.estimate .table-scroll { overflow-x: auto; max-height: 50vh; overflow-y: auto; }
+.est-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 6px; }
+.est-table { width: 100%; }
+.est-table td.num, .est-total td.num { text-align: right; white-space: nowrap; }
+.est-table .link-btn { text-align: left; }
+.est-room td { background: var(--panel-alt, #f3f5f7); font-weight: 600; }
+.est-price { width: 90px; }
+.est-unit { width: 60px; }
+.est-price-cell { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.est-total { margin: 8px 0 4px auto; border-collapse: collapse; min-width: 260px; }
+.est-total td { padding: 2px 8px; }
+.est-sum td { font-weight: 700; border-top: 1px solid var(--border); }
+@media (max-width: 760px) {
+  .estimate { width: 100vw; max-height: 100vh; border-radius: 0; }
+}
+
+/* Боковое меню «Отделки» (FinishMenu.tsx): иконки Lucide, палитра, текстуры, избранное */
+.tp-icon svg {
+  display: block;
+  margin: 0 auto;
+}
+.finish-palette .tp-btn {
+  min-height: 48px;
+}
+.catalog-sub {
+  margin: 0 0 8px;
+}
+.fin-menu .block-title:first-child {
+  margin-top: 0;
+}
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.color-cell {
+  position: relative;
+}
+.color-swatch {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 5px;
+}
+.color-swatch.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.color-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-style: dashed;
+  color: #6a7078;
+}
+.color-del {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+}
+.color-cell:hover .color-del,
+.color-cell:focus-within .color-del {
+  display: flex;
+}
+.color-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.color-now input[type='color'] {
+  width: 38px;
+  height: 30px;
+  padding: 0 2px;
+}
+.color-now button {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+.tex-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tex-cell small {
+  font-size: 11px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.tex-swatch {
+  width: 100%;
+  aspect-ratio: 1.4;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 6px;
+  background-size: cover;
+}
+.tex-swatch.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tex-cell .star-btn {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: rgba(255, 255, 255, 0.85);
+}
+.star-btn {
+  flex: none;
+  min-height: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #9aa0a8;
+}
+.star-btn.on {
+  color: #e0a100;
+}
+
+/* ── ТЗ v2 §16: значки интерфейса (ui/icons.tsx) — SVG 16/20/24, currentColor; кнопки с значком и подписью ── */
+.ui-icon {
+  flex: 0 0 auto;
+  display: block;
+}
+.tp-icon .ui-icon {
+  margin: 0 auto;
+}
+.ui-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.35;
+}
+.ui-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tb-btn > .ui-icon + *,
+.menu-wrap .tb-btn .ui-icon {
+  vertical-align: middle;
+}
+.tb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.variant-btn .ui-icon {
+  color: var(--muted);
+}
+.view-switch .ui-control {
+  gap: 4px;
+}
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.zoom-controls .zoom-pct {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.panel-expand .ui-icon {
+  display: inline-block;
+}
+@media (pointer: coarse) {
+  .ui-icon-button,
+  .corner-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* ── ТЗ v2 §4: дерево каталога мебели (ui/furniture/CatalogTreeView) ── */
+.catalog-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.tree-views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.tree-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.tree-crumbs .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tree-root,
+.tree-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tree-body {
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+  margin-left: 7px;
+}
+.tree-head-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.tree-head {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 6px 4px;
+  min-height: 32px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.tree-category > .tree-head-row .tree-head,
+.tree-tool > .tree-head {
+  font-weight: 600;
+}
+.tree-head:hover {
+  background: var(--accent-soft);
+}
+.tree-caret {
+  flex: 0 0 12px;
+  color: var(--muted);
+}
+.tree-label {
+  min-width: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.tree-family {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tree-presets {
+  padding-left: 48px;
+}
+.tree-presets-toggle {
+  font-size: 12px;
+}
+.tree-preset-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
+}
+.tree-preset {
+  font-size: 12px;
+  padding: 3px 8px;
+  min-height: 28px;
+  white-space: normal;
+  text-align: left;
+}
+@media (pointer: coarse) {
+  .tree-head,
+  .tree-preset {
+    min-height: 44px;
+  }
+}
+
+/* ── ТЗ v2 §10: выбор фасада кнопками с рисунком ── */
+.front-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 4px;
+}
+.front-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  min-height: 64px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+.front-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.front-btn:disabled {
+  opacity: 0.45;
+}
+.front-icon {
+  flex: 0 0 auto;
+}
+
+/* ── ТЗ v2 §11: меню «Инженерия» по группам и легенда ── */
+.eng-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.eng-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 6px;
+  background: none;
+  border: none;
+  text-align: left;
+  font-weight: 600;
+}
+.eng-group-head:hover {
+  background: var(--accent-soft);
+}
+.eng-group-head .tree-label {
+  flex: 1 1 auto;
+}
+.eng-group-body {
+  padding: 2px 0 8px 26px;
+}
+.eng-legend {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.eng-legend-list {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.eng-legend-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.eng-code {
+  display: inline-block;
+  min-width: 26px;
+  padding: 0 3px;
+  border: 1.5px solid;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.eng-layer-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+@media (pointer: coarse) {
+  .eng-group-head {
+    min-height: 44px;
+  }
+}
+
+/* ── ТЗ v2 §16: телефон и низкий экран — второй ряд в одну строку с прокруткой (не три строки), план не теряет высоту ── */
+@media (max-height: 500px), (max-width: 760px) {
+  .mode-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 6px;
+    gap: 6px;
+  }
+  .mode-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .mode-bar .segmented {
+    flex: none;
+  }
+  .mode-bar .segmented button {
+    min-height: 30px;
+    height: 30px;
+    padding: 0 8px;
+  }
+  .mode-bar .view-switch {
+    margin-left: auto;
+  }
+}
+
+/* Общий фасад на несколько секций (FrontSpansPanel) */
+.front-spans { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.span-row { border: 1px solid var(--border, #d9dde3); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.span-row-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.span-secs { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; }
+
+/* Связь светильников с выключателями (EngPanels) */
+.light-control { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.light-link-row { display: flex; align-items: center; gap: 6px; }
+.light-link-row .link-btn { flex: 1 1 auto; text-align: left; }
+
+/* Уклон канализации (EngPanels) */
+.drain-slope { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.drain-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.drain-table th, .drain-table td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--border, #e3e6ea); }
+.drain-table tr.bad td { color: #c62828; }
+.heat-zone-card { border-left: 3px solid #e2602a; padding-left: 6px; }
+
+/* Материалы отделки плитками с образцом (11.12.2026) */
+.mat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.mat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px;
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+.mat-tile.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+.mat-tile-img {
+  display: block;
+  height: 46px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  background-size: cover;
+}
+.mat-tile-img.empty {
+  background: repeating-linear-gradient(45deg, #f3f4f6 0 6px, #e5e7eb 6px 12px);
+}
+.mat-tile-name {
+  font-size: 12px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.mat-tile-size {
+  font-size: 11px;
+  color: var(--muted, #6b7280);
+  line-height: 1.1;
+}
+.room-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0 2px 0 0;
+}
+.multi-bar {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: #fff;
+}
+.multi-bar .block-title {
+  margin-top: 0;
+}
+.fin-menu .title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.room-row {
+  padding: 0 0 0 6px;
+}
+.room-row-btn {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 5px 6px 5px 0;
+}
+/* «Отделка»: отмеченные комнаты — слева под списком, панель с «Применить» прилипает к низу (11.12.2026) */
+.marked-block {
+  margin-top: 8px;
+}
+.marked-bar {
+  position: sticky;
+  bottom: -14px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px -12px -14px;
+  padding: 10px 12px 12px;
+  background: #fff;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 10px rgba(0, 0, 0, 0.06);
+}
+.marked-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pair-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.pair-buttons > button {
+  min-width: 0;
+  justify-content: center;
+  text-align: center;
+}
+.mat-item > .mat-swatch,
+.room-row-btn > .mat-swatch {
+  width: 34px;
+  height: 34px;
+}
+.mat-swatch.big {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+}
+.finish-summary .sum-room {
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+.sum-room-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  text-align: left;
+}
+.sum-row {
+  display: grid;
+  grid-template-columns: 62px 22px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 4px;
+  border: none;
+  background: none;
+  text-align: left;
+  border-radius: 6px;
+}
+button.sum-row:hover,
+.sum-room-head:hover {
+  background: var(--bg);
+}
+.sum-kind {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sum-mat {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sum-area {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Где используется материал: место + «Показать» (11.12.2026) */
+.mat-use-list { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
+.mat-use-list li { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.mat-use-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.mat-use-list .link-btn { flex: none; }
+
+/* Разбор «Отделки», этап 2 */
+.target-title { font-weight: 600; margin: 0 0 6px; }
+.layout-elem, .assign-now li { display: flex; align-items: center; gap: 6px; }
+.assign-now { list-style: none; padding: 0; margin: 4px 0 8px; }
+.canvas-list { margin: 2px 0 4px 18px; padding: 0; }
+.canvas-list li.me { font-weight: 600; }
+.floor-main { border: 1px solid var(--border, #e2e4e8); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+.floor-main-head { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 0 0 6px; }
+.floor-facts .kv { gap: 8px; }
+/* «Полотно»: список комнат — строкой под подписью, не узкой колонкой справа (14.12.2026) */
+.floor-facts .kv-list { flex-direction: column; gap: 2px; }
+.floor-facts .kv-list > b { font-weight: 600; }
+.entry-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 8px 0; }
+.side-row { width: 100%; }
+.filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.layer-lines { list-style: none; padding: 0; margin: 0 0 6px; display: flex; flex-direction: column; gap: 4px; }
+.layer-line { border: 1px solid var(--border, #e2e4e8); border-radius: 6px; padding: 4px 6px; }
+.layer-line.finish { background: #eef4ff; }
+.layer-line-row { display: flex; align-items: center; gap: 6px; }
+.layer-line-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; background: none; border: 0; padding: 2px 0; }
+.layer-menu { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 0; }
+.layer-edit { padding-top: 4px; }
+.mine-add { white-space: nowrap; }
+.field-error { color: #c62828; margin: 2px 0 6px; }
+.back-link { margin-bottom: 6px; }
+
+/* Дерево мебели (12.12.2026): глубокие уровни не съедают ширину — отступ только у первых двух, подпись карточки переносится, «Готовые варианты» под текстом карточки */
+.tree-body .tree-body {
+  padding-left: 6px;
+  margin-left: 4px;
+}
+.tree-body .tree-body .tree-body {
+  padding-left: 0;
+  margin-left: 0;
+  border-left: none;
+}
+.catalog-tree .lib-card small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.catalog-tree .lib-card {
+  padding: 5px 6px;
+}
+.tree-presets {
+  padding-left: 54px;
+}
+.tree-presets-toggle {
+  text-decoration: none;
+  padding: 2px 0;
+}
+.tree-presets-toggle:hover {
+  text-decoration: underline;
+}
+.mat-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.mat-head .mat-text b { font-size: 15px; }
+.mat-swatch.huge { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 8px; }
+.mat-scope { margin: 6px 0 10px; }
+.mat-scope .segmented button { white-space: normal; }
+.profile-gap { margin: 4px 0; }
+/* 12.12.2026: плитки материалов — слова не рвутся посередине; поля раскладки в одну строку */
+.mat-tiles { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+.mat-tile-name { overflow-wrap: break-word; word-break: normal; }
+.dir-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+.dir-row > .field { flex: 1 1 110px; min-width: 0; }
+.dir-row .width-buttons { display: flex; gap: 4px; flex: 0 0 auto; }
+.dim-fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.dim-fields.three .field-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Разбор «Отделки», этап 3: цвет и строка нанесения */
+.brush-strip {
+  position: fixed;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 54;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 6px 8px 6px 12px;
+  background: var(--panel);
+  border: 2px solid var(--accent, #1e6fff);
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+}
+.brush-strip-sw { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2); flex: none; }
+.brush-strip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brush-strip-stop { border-radius: 999px; background: #e03131; color: #fff; border-color: #e03131; font-weight: 600; padding: 4px 14px; }
+@media (max-width: 760px) { .brush-strip { top: auto; bottom: 120px; } .brush-strip .muted { display: none; } }
+.color-current { display: flex; gap: 10px; align-items: center; margin: 4px 0 8px; }
+.color-big { width: 56px; height: 56px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); flex: none; }
+.color-current-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.color-hex { display: flex; align-items: center; gap: 6px; }
+.color-hex input[type='color'] { width: 28px; height: 28px; padding: 0; border: none; background: none; }
+.color-hex code { font-size: 15px; font-weight: 600; }
+.tpl-card { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: var(--panel); }
+.tpl-card.active { border-color: var(--accent); }
+.tpl-head { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; text-align: left; padding: 6px 8px; }
+.tpl-name { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.tpl-body { padding: 0 8px 8px; }
+.tpl-parts { margin: 0 0 4px; padding-left: 18px; font-size: 13px; }
+.floor-slot.focused { box-shadow: 0 0 0 2px var(--accent); }
+.zone-row.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+/* Смета (разбор «Отделки», этап 3) */
+.est-scroll { max-height: 46vh; }
+.est-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); box-shadow: inset 0 -1px 0 var(--border); }
+.est-table th.num, .est-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.est-scope { display: block; width: 100%; font-size: 11px; }
+.est-head { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+.est-list { list-style: none; margin: 0; padding: 0; }
+.est-room-li { font-weight: 600; background: var(--panel-alt, #f3f5f7); padding: 4px 6px; margin-top: 6px; }
+.est-item { padding: 6px 4px; border-bottom: 1px solid var(--border); }
+.est-item-main { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.est-item-name { min-width: 0; overflow-wrap: break-word; }
+.est-item-main b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.est-item-sub { color: var(--muted, #6b7280); }
+.est-item-price { margin-top: 4px; }
+.est-more summary { cursor: pointer; color: var(--accent); }
+.est-preview { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: var(--accent-soft); }
+.est-preview ul { margin: 2px 0 4px; padding-left: 18px; }
+.est-total td.num { font-variant-numeric: tabular-nums; }
+.color-hex input[type='color'] { flex: none; width: 30px !important; min-width: 0; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
+.brush-strip { top: 132px; }
+.brush-strip button { white-space: nowrap; flex: none; }
+.brush-strip { top: auto; bottom: 44px; }
+@media (max-width: 760px) { .brush-strip { bottom: 120px; } }
+.estimate > * { flex-shrink: 0; }
+.estimate .est-scroll { min-height: min(240px, 40vh); }
+/* 12.12.2026: направление рядов — поле и три кнопки одинаковой ширины */
+.dir-row { display: grid; grid-template-columns: minmax(90px, 1fr) auto; align-items: end; gap: 6px; }
+.dir-row .width-buttons { display: grid; grid-template-columns: repeat(3, 46px); gap: 4px; }
+.dir-row .width-buttons button { min-width: 0; padding: 6px 0; height: 38px; text-align: center; }
+.floor-layout .layout-sub { margin: 8px 0 2px; }
+.floor-layout .dim-fields.three .field-label { white-space: normal; }
+.diff-list { margin: 0 0 4px; padding-left: 18px; font-size: 13px; }
+.diff-list li { margin: 2px 0; }
+.layer-row-states { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.layer-state { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+.png-summary { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+.warn-actions { display: inline-flex; gap: 10px; margin-left: 6px; }
+.elev-step-label { font-size: 12px; color: var(--muted); }
+/* телефон, «Отделка»: главный ряд и меню «Ещё» */
+.finish-palette.phone-main { position: relative; }
+.phone-more {
+  position: absolute; bottom: calc(100% + 4px); right: 4px; z-index: 40; min-width: 200px;
+  background: var(--panel, #fff); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  display: flex; flex-direction: column; padding: 4px;
+}
+.phone-more button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; background: none; text-align: left; font-size: 15px; }
+.phone-more button.active { background: var(--accent-soft, #e8f0fe); }
+.start-screen { max-width: 460px; width: calc(100vw - 24px); }
+.start-screen h2 { margin: 0 0 4px; font-size: 20px; }
+.start-actions { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.start-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 14px; min-height: 56px; white-space: normal; }
+.start-btn span { font-size: 12.5px; opacity: 0.8; }
+.sample-badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #fff3cd; color: #7a5b00; white-space: nowrap; }
+@media (max-width: 1000px) { .sample-badge { display: none; } }
+.tool-palette .phone-more { position: fixed; bottom: 96px; right: 8px; left: auto; }
+
+/* ── Каталог мебели 12.12.2026: кнопка «Собрать кухню», одна строка кухни, плитки в 2 колонки, «Ставим:» ── */
+.lib-build-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 0 4px;
+}
+.lib-build-cta > button.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  font-weight: 600;
+}
+/* строка «Профиль · Ставить · ⚙» — липнет к верху каталога, пока раздел кухни на экране */
+.kitchen-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel-bg, #fff);
+  padding: 4px 0 6px;
+  border-bottom: 1px solid #eef0f3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* одна строка на обычной ширине каталога; узкий — профиль и способ установки друг под другом, без обрезанных названий */
+.kitchen-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-end;
+}
+.kb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 150px;
+}
+.kb-field + .kb-field {
+  flex-basis: 120px;
+}
+.kb-field > span {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.2;
+}
+.kb-field select {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  padding-right: 18px;
+  text-overflow: ellipsis;
+}
+.kb-gear.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.profile-bare {
+  padding: 6px 8px;
+  background: #fafbfc;
+  border: 1px solid #eef0f3;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.profile-bare > * {
+  margin: 4px 0;
+}
+/* плитки: схема сверху, название и размер под ней; обычный каталог (280 px) — 2 колонки, шире — 3 и больше */
+.tree-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+.tree-grid .tree-family {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tree-grid .tree-span {
+  grid-column: 1 / -1;
+}
+.catalog-tree .lib-card.lib-tile {
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  height: auto;
+  min-height: 132px;
+  padding: 6px;
+  text-align: left;
+}
+.lib-tile .lib-thumb {
+  width: 100%;
+  height: 72px;
+  border-radius: 4px;
+}
+.lib-tile .lib-card-name {
+  font-size: 13px;
+  line-height: 1.25;
+}
+.catalog-tree .lib-tile small {
+  font-size: 11.5px;
+  white-space: normal;
+}
+.lib-tile.active {
+  background: var(--accent-soft);
+  border-color: var(--accent) !important;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.lib-tile-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+.tree-grid .tree-presets-toggle {
+  align-self: flex-start;
+  font-size: 12px;
+  padding: 1px 2px;
+}
+.tree-grid .tree-preset-list {
+  padding: 4px 6px;
+  background: #fafbfc;
+  border: 1px solid #eef0f3;
+  border-radius: 6px;
+}
+.tree-grid .tree-family.open .lib-tile {
+  border-color: #b8cffc;
+}
+/* нижняя строка: что ставим из каталога */
+.placing-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+}
+
+/* ── Каталог страницами (12.12.2026): плитки помещений, «← Назад», переключатели разделов, группы без сворачивания ── */
+.room-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.room-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 72px;
+  padding: 8px;
+  text-align: left;
+  white-space: normal;
+  position: relative;
+}
+.room-tile svg {
+  color: var(--accent);
+}
+.room-tile-label {
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+.room-tile .cat-count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.page-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  min-width: 0;
+}
+.cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.cat-chips button {
+  padding: 4px 10px;
+  min-height: 30px;
+  border-radius: 15px;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: normal;
+  text-align: center;
+}
+.cat-chips.depth-1 button {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 12.5px;
+  border-radius: 13px;
+  background: #fafbfc;
+}
+/* активный — светлый с синим текстом (общее button.active:hover даёт светлый фон — белый текст пропадал) */
+.cat-chips button.active,
+.cat-chips button.active:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cat-chips.depth-1 button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: #b8cffc;
+}
+.cat-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cat-group-title {
+  margin: 4px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4a5059;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.catalog-page .kitchen-bar {
+  margin: 2px 0;
+}
+
+/* «Площадь / Периметр» и подобные пары (12.12.2026): подпись над значением, значение одной строкой — не рвётся «17,96 / м²» */
+.kv-grid {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px 12px;
+}
+.kv-grid > .kv {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+}
+.kv-grid > .kv > span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.kv-grid > .kv > b {
+  white-space: nowrap;
+  font-size: 15px;
+}
+/* название плитки — до 3 строк (2 обрезали «Смеситель высокий (для чаши)»); полное — в подсказке */
+.lib-tile .lib-card-name {
+  -webkit-line-clamp: 3;
+}
+/* порядок комнат: «Порядок: Свой · Название · Площадь» в одну строку */
+.sort-seg {
+  align-items: center;
+}
+.sort-seg .sort-seg-label {
+  padding: 0 6px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sort-seg button {
+  white-space: nowrap;
+}
+/* о материале — вверху блока покрытия, перед «Чистый пол от плиты» */
+.floor-mat-info {
+  margin: 2px 0 8px;
+}
+.floor-mat-facts {
+  margin: 0 0 4px;
+  color: var(--muted);
+}
+.dialog-actions.stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.dialog-actions.stack button {
+  width: 100%;
+  white-space: normal;
+}
+
+/* Окно смены покрытия: сравнение слоёв «Сейчас → После замены» */
+.lc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 14px;
+  max-height: 46vh;
+  overflow: auto;
+}
+.lc-room-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.lc-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px;
+  align-items: stretch;
+}
+.lc-arrow {
+  align-self: center;
+  color: var(--muted);
+  font-size: 18px;
+}
+.lc-col {
+  border: 1px solid #e3e6eb;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fafbfc;
+}
+.lc-after {
+  background: #f3f8ff;
+  border-color: #cfe0fb;
+}
+.lc-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 4px;
+}
+.lc-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+}
+.lc-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dashed #e3e6eb;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.lc-rows li:last-child {
+  border-bottom: 0;
+}
+.lc-name {
+  min-width: 0;
+}
+.lc-mm {
+  white-space: nowrap;
+  color: var(--muted);
+}
+.lc-sign {
+  display: inline-block;
+  width: 14px;
+  font-weight: 700;
+}
+.lc-rows .lc-new {
+  color: #1d7a3e;
+  font-weight: 600;
+}
+.lc-rows .lc-new .lc-mm {
+  color: #1d7a3e;
+}
+.lc-rows .lc-gone {
+  color: #9aa1ab;
+  text-decoration: line-through;
+}
+.lc-rows .lc-changed {
+  font-weight: 600;
+}
+.lc-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #dde1e7;
+  font-size: 13px;
+}
+.lc-level {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #f2f4f7;
+  font-size: 13px;
+}
+.lc-level.warn {
+  background: #fff4dc;
+  color: #7a5200;
+}
+.dialog-hint {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+  margin-top: 2px;
+}
+@media (max-width: 520px) {
+  .lc-grid {
+    grid-template-columns: 1fr;
+  }
+  .lc-arrow {
+    transform: rotate(90deg);
+    justify-self: center;
+  }
+}
+.dialog.wide {
+  width: min(560px, 100%);
+}
+
+/* ── Вид каталога, доработка 12.12.2026 ── */
+/* разделы — одна строка, прокрутка вбок, тень у края, где есть ещё */
+.chip-row {
+  position: relative;
+  margin: 4px 0 6px;
+}
+.chip-row::before,
+.chip-row::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 1;
+}
+.chip-row::before {
+  left: 0;
+  background: linear-gradient(to right, var(--panel, #fff), rgba(255, 255, 255, 0));
+}
+.chip-row::after {
+  right: 0;
+  background: linear-gradient(to left, var(--panel, #fff), rgba(255, 255, 255, 0));
+}
+.chip-row.fade-l::before,
+.chip-row.fade-r::after {
+  opacity: 1;
+}
+.chip-row .cat-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0;
+  padding: 1px 1px 3px;
+  scrollbar-width: none;
+}
+.chip-row .cat-chips::-webkit-scrollbar {
+  display: none;
+}
+.chip-row .cat-chips button {
+  flex: none;
+  white-space: nowrap;
+  min-height: 28px;
+  padding: 3px 11px;
+  font-size: 13px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.chip-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a919c;
+}
+.cat-chips button.active .chip-count {
+  color: var(--accent);
+  opacity: 0.75;
+}
+/* второй уровень — вкладки с подчёркиванием (не путаются с первым рядом) */
+.chip-row.depth-1 .cat-chips {
+  gap: 2px;
+  border-bottom: 1px solid #e8eaee;
+  padding-bottom: 0;
+}
+.chip-row.depth-1 .cat-chips button,
+.chip-row.depth-1 .cat-chips button:hover:not(:disabled) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 30px;
+  padding: 4px 8px;
+  color: #4a5059;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.chip-row.depth-1 .cat-chips button.active,
+.chip-row.depth-1 .cat-chips button.active:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* плитки помещений — рисунок сверху, название и число снизу */
+.room-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.room-tile {
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 8px 7px;
+  min-height: 0;
+  border-radius: 10px;
+}
+.room-tile-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  border-radius: 7px;
+  background: #f5f7fa;
+  color: #4d6fae;
+}
+.room-tile-art .room-art {
+  width: 66px;
+  height: 46px;
+  color: #4d6fae;
+}
+.room-tile:hover .room-tile-art {
+  background: var(--accent-soft);
+}
+.room-tile-label {
+  font-size: 13.5px;
+  padding-right: 22px;
+}
+.room-tile .cat-count {
+  top: auto;
+  bottom: 8px;
+}
+
+/* плитки предметов: одинаковый фон схемы, название, размер мелко серым */
+.catalog-tree .lib-card.lib-tile {
+  border-radius: 10px;
+  padding: 5px 5px 7px;
+  gap: 5px;
+  min-height: 0;
+}
+.lib-tile .lib-thumb {
+  height: 76px;
+  border-radius: 7px;
+  background: #f5f7fa;
+  padding: 4px;
+  box-sizing: border-box;
+}
+.lib-tile.active .lib-thumb {
+  background: #fff;
+}
+.lib-tile .lib-card-text {
+  padding: 0 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lib-tile .lib-card-name {
+  font-weight: 500;
+}
+.catalog-tree .lib-tile small {
+  font-size: 11px;
+  color: #8a919c;
+  font-variant-numeric: tabular-nums;
+}
+
+/* заголовки групп — прилипают при прокрутке (под строкой кухни, если она есть), с числом */
+.catalog-page .cat-group-title {
+  position: sticky;
+  top: var(--kb-h, 0px);
+  z-index: 1;
+  background: var(--panel, #fff);
+  margin: 0 0 4px;
+  padding: 5px 0 4px;
+  border-bottom: 1px solid #eef0f3;
+  font-size: 12.5px;
+  text-transform: none;
+}
+.cat-group-title .cat-count {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+/* подсказка при наведении на плитку — крупная схема рядом с каталогом */
+.lib-peek {
+  position: fixed;
+  z-index: 60;
+  width: 240px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(20, 30, 50, 0.22);
+  border: 1px solid #e3e6eb;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: lib-peek-in 0.12s ease-out;
+}
+@keyframes lib-peek-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+.lib-peek .lib-thumb {
+  width: 100%;
+  height: 160px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  padding: 8px;
+  box-sizing: border-box;
+}
+.lib-peek-name {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.lib-peek-size {
+  font-variant-numeric: tabular-nums;
+}
+.lib-peek-hint {
+  font-size: 12px;
+  color: #8a919c;
+}
+
+/* Разделы помещения — сетка значков (вариант C, 12.12.2026): всё видно сразу, без прокрутки; значок — схема первого предмета раздела */
+.sec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 5px;
+  margin: 4px 0 8px;
+}
+.sec-cell,
+.sec-cell:hover:not(:disabled) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 3px 4px;
+  min-height: 0;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  color: #3d434c;
+}
+.sec-cell:hover:not(:disabled) {
+  background: #f5f7fa;
+}
+.sec-cell.active,
+.sec-cell.active:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.sec-ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  color: #4d6fae;
+}
+.sec-thumb {
+  width: 34px;
+  height: 30px;
+}
+.sec-name {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  max-width: 100%;
+}
+.sec-count {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #8a919c;
+}
+.sec-cell.active .sec-count {
+  color: var(--accent);
+}
+/* второй уровень — вкладки с переносом (без прокрутки) */
+.cat-chips.sec-tabs {
+  flex-wrap: wrap;
+  gap: 0 2px;
+  border-bottom: 1px solid #e8eaee;
+  margin: 2px 0 8px;
+}
+.cat-chips.sec-tabs button,
+.cat-chips.sec-tabs button:hover:not(:disabled) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 12.5px;
+  color: #4a5059;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cat-chips.sec-tabs button.active,
+.cat-chips.sec-tabs button.active:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+/* Смета: предметы, цена и ссылка (12.12.2026) */
+.est-goods-name {
+  text-align: left;
+  white-space: normal;
+}
+.est-goods-detail {
+  display: block;
+  font-size: 11.5px;
+}
+.est-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.est-link a {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.est-url {
+  width: 180px;
+  max-width: 100%;
+}
+.price-link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.price-link-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.price-link-row a {
+  overflow-wrap: anywhere;
+}
+
+/* «Выбрано: …» — строка зоны без синей полосы слева (полоса резала текст: в карточке у строки нет отступа) */
+.part-card .zone-row.active {
+  box-shadow: none;
+}
+.part-card .sec-width-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.part-card .sec-width-row .field {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+/* нижняя строка: подсказка, что не помещается, не режется посередине — уходит целиком на скрытую вторую строку (12.12.2026) */
+.statusbar .hint:not(:has(.flash)) {
+  white-space: normal;
+  height: 1.45em;
+  line-height: 1.45em;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.statusbar .hint .keytip {
+  display: inline-block;
+  white-space: nowrap;
+}
+.statusbar .hint .keytip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+@media (max-width: 900px) {
+  .statusbar .hint .keytip {
+    display: none;
+  }
+}
+
+/* телефон: вид (2D / 3D / Развёртка) сразу после пространств, не уезжает за экран; остальное — дальше с прокруткой (12.12.2026) */
+@media (max-width: 760px) {
+  .mode-bar .ws-switch {
+    order: 0;
+  }
+  .mode-bar .view-switch {
+    order: 1;
+    margin-left: 0;
+  }
+  .mode-bar .view-switch button:last-child span {
+    display: none;
+  }
+  .mode-bar > :not(.ws-switch):not(.view-switch) {
+    order: 2;
+  }
+}
+@media (max-width: 760px) {
+  .mode-bar .est-btn {
+    order: 1;
+    padding: 0 10px;
+  }
+  .mode-bar .est-btn .est-btn-label {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .mode-bar {
+    gap: 4px;
+    padding: 2px 4px;
+  }
+  .mode-bar .segmented button {
+    padding: 0 6px;
+  }
+}
+.estimate .est-scroll.est-empty { min-height: 0; }
+
+/* Строки списков (полки, корзины, стороны, вырезы…): подпись поля сверху, а номер, пояснение и кнопки — на линии поля ввода (13.12.2026) */
+.ct-row {
+  align-items: end;
+}
+.ct-row > button,
+.ct-row > .ct-num,
+.ct-row > .ct-lock {
+  align-self: end;
+  min-height: 30px;
+}
+.ct-row > span,
+.ct-row > .muted {
+  align-self: end;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  line-height: 1.2;
+}
+.ct-row .field-label:not(:empty) {
+  margin-bottom: 2px;
+}
+.ct-row > span,
+.ct-row > .muted,
+.ct-row > p {
+  margin: 0;
+}
+/* строка зоны: при подписи «Высота фасада» замок и ✕ — на линии поля */
+.zone-main {
+  align-items: flex-end;
+}
+.zone-main > .zone-name,
+.zone-main > .ct-lock {
+  min-height: 30px;
+}
+.zone-main .field {
+  margin: 0;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.no-shrink {
+  flex: none;
+}
+/* телефон, «Отделка»: во второй строке больше кнопок — два ряда вместо скрытой прокрутки (13.12.2026) */
+@media (max-width: 760px) {
+  .mode-bar.ws-finish {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 4px;
+  }
+}
+@media (max-width: 760px) {
+  /* «сохранено» во второй строке не помещалось (виднелась «с»); на телефоне о сбое автосохранения говорит ⚠ внизу */
+  .mode-bar .mode-save {
+    display: none;
+  }
+}
+
+/* Мастер кухни компактнее (13.12.2026): выборы — по ширине текста, не во всю ширину окна; карточки и строки ниже */
+.kw-main .segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  max-width: 100%;
+  width: auto;
+}
+.kw-main .segmented button,
+.kw-main .segmented.wrap button {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  font-size: 13px;
+  line-height: 1.3;
+  min-height: 26px;
+  border-bottom: none;
+}
+.kw-main .cab-group-body .segmented,
+.kw-main .kw-q .segmented {
+  margin-bottom: 2px;
+}
+.kw-main .field-label {
+  font-size: 12px;
+}
+.kw-main p.muted.small {
+  font-size: 12px;
+  margin: 0 0 4px;
+  max-width: 640px;
+}
+.kw-main .prop-section > .cab-group-head {
+  padding: 5px 2px;
+  align-items: center;
+}
+.kw-main .prop-section > .cab-group-head b {
+  font-size: 13px;
+}
+.kw-main .kw-tech-icon {
+  width: 20px;
+  height: 20px;
+}
+.kw-main .visual-choice-grid {
+  grid-template-columns: repeat(auto-fill, 104px);
+  gap: 6px;
+}
+.kw-main .visual-choice {
+  padding: 4px 4px 6px;
+}
+.kw-main .visual-choice .choice-preview {
+  height: 52px;
+}
+.kw-main .visual-choice .choice-preview svg {
+  height: 100%;
+  width: 100%;
+}
+.kw-main .visual-choice .vc-title {
+  font-size: 12px;
+}
+.kw-main .visual-choice small {
+  font-size: 11px;
+}
+.kw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.kw-chips button {
+  padding: 3px 10px;
+  font-size: 13px;
+  min-height: 26px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.kw-chips button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.kw-main .segmented {
+  border: none;
+  gap: 4px;
+  overflow: visible;
+}
+.kw-main .segmented button,
+.kw-main .segmented.wrap button,
+.kw-main .segmented button:last-child {
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: #fff;
+}
+.kw-main .segmented button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* 13.12.2026, проверка интерфейса: поля с единицей не шире своей колонки в любых окнах (было только в правой панели) —
+   иначе в «Настройках» горизонтальная прокрутка и обрезанное «мм»; поля в ряду — по линии поля, даже если подпись соседа в 2 строки */
+.input-with-unit input {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+}
+.input-with-unit em {
+  flex: none;
+}
+.grid2 > *,
+.grid3 > * {
+  min-width: 0;
+}
+.grid2:has(> .field),
+.grid3:has(> .field) {
+  align-items: end;
+}
+/* равные кнопки в ряду (рост в «Проверках», «По помещениям / По типу» в каталоге) — без переноса только одной из них */
+.segmented.even > button,
+.segmented.tree-views > button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* смета: мебель по деталям, плиты, разделы (14.12.2026) */
+.est-parts-switch { margin: 4px 0 8px; }
+.est-parts { margin: 6px 0 10px; }
+.est-parts > .link-btn { font-weight: 600; text-align: left; }
+.est-kit-name { width: 9em; }
+.est-slab { margin: 4px 0; }
+.est-slab .slab-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 4px 0; }
+.est-slab .slab-head .slab-sum { margin-left: auto; }
+.slab-layout { display: grid; gap: 6px; margin: 4px 0 6px; }
+.slab-layout .field-label { margin: 0; }
+.slab-variants { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+.slab-variants > button { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; white-space: normal; text-align: left; line-height: 1.25; }
+.slab-variants > button.active { border-color: var(--accent); background: var(--accent-soft); }
+.slab-scheme { width: 100%; height: 72px; display: block; }
+.slab-scheme.big { height: auto; max-height: 220px; aspect-ratio: 4 / 3; border: 1px solid var(--border, #e2e5ea); border-radius: 6px; background: #fff; touch-action: none; }
+.slab-seam-grip { cursor: ew-resize; }
+.slab-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.slab-table th { text-align: left; font-weight: 500; color: var(--muted, #6b7280); border-bottom: 1px solid var(--border, #e2e5ea); padding: 2px 4px; }
+.slab-table td { padding: 2px 4px; border-bottom: 1px solid #f0f1f3; }
+.slab-table td:last-child, .slab-table th:last-child { text-align: right; }
+.slab-table .slab-total td { font-weight: 600; border-bottom: none; }
+.slab-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: middle; }
+.est-slab-edit { padding: 6px 8px; border-left: 2px solid var(--border, #ddd); margin: 4px 0 8px; display: grid; gap: 4px; }
+/* 14.12.2026: подписи над полями, размеры плит — строка-сетка (в узкой панели не разваливается) */
+.est-slab-edit .slab-field { display: grid; gap: 2px; }
+.est-slab-edit .slab-field > span { color: var(--muted, #6b7280); }
+.est-slab-edit .slab-field select, .est-slab-edit .slab-field input { width: 100%; min-width: 0; }
+.est-slab-edit .slab-sizes-head { margin-top: 4px; color: var(--muted, #6b7280); }
+.est-slab-edit .slab-size-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1.2fr) 28px; gap: 4px; align-items: center; }
+.est-slab-edit .slab-size-row.no-price { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 28px; }
+.est-slab-edit .slab-size-row input { width: 100%; min-width: 0; }
+.seam-tools { margin-top: 6px; }
+
+/* смета: отметка «Куплено» (14.12.2026) */
+.est-paid { white-space: nowrap; text-align: center; }
+label.est-paid { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.est-paid-check { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.seam-tools .seam-row { margin: 6px 0; }
+.seam-tools .seam-row p { margin: 0 0 4px; }
+.seam-tools .join-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 4px; }
+.seam-tools .join-modes > button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; line-height: 1.2; white-space: normal; }
+.seam-tools .join-modes > button.active { border-color: var(--accent, #1e6fff); background: rgba(30, 111, 255, 0.08); }
+.seam-tools .join-seams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 4px; }
+.seam-tools .join-seams > button { padding: 2px 8px; }
+.seam-tools .join-seams > button.active { border-color: var(--accent, #1e6fff); background: rgba(30, 111, 255, 0.08); }
