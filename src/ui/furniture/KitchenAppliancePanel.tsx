@@ -185,7 +185,7 @@ export function KitchenAppliancePanel({ f, part }: { f: FurnitureItem; part: 'ma
           ) : (
             need !== 'none' && (
               <button className="small-btn" onClick={() => createHoodHousing(f.id)} title="Шкаф на месте вытяжки, по её ширине, связанный с ней">
-                ＋ Шкаф под вытяжку
+                ＋ Шкаф под вытяжку
               </button>
             )
           )}

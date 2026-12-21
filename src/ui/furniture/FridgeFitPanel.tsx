@@ -1,7 +1,7 @@
 // «Подгонка под холодильник» в свойствах обрамления (и шкафа встроенного холодильника), а у самого холодильника —
 // «Создать обрамление» и итог проверки двери. Подгонка выполняется в commit, здесь только настройки.
 import { createSurround, setFridgeFit } from '../../commands/fridgeFitActions';
-import { fridgeDoorCheck, type DoorCheck } from '../../geometry/fridgeDoor';
+import { fridgeDoorCheck, type DoorCheck } from '../../geometry/kitchen/fridgeDoor';
 import { cabinetOf, frameOf } from '../../model/cabinet';
 import { getActiveVariant } from '../../model/factory';
 import { builtInNeed, fitAuto, fitLocked, fridgeGaps, fridgeHinge, fridgeSpec, isBuiltInFridgeCabinet, isFreestandingFridge, type FitDim, type GapKey } from '../../model/fridgeFit';
@@ -173,7 +173,7 @@ export function FridgeSurroundTools({ f }: { f: FurnitureItem }) {
   return (
     <Section title="Обрамление">
       <button className="small-btn" onClick={() => createSurround(f.id)} title="Боковины и верх вокруг холодильника — по его размерам и зазорам; холодильник встанет в нишу">
-        ＋ Создать обрамление
+        ＋ Создать обрамление
       </button>
     </Section>
   );

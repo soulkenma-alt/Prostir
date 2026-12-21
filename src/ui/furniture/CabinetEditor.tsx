@@ -22,7 +22,7 @@ import { ConfigGroup, LAYOUT_NAMES } from './CabinetStructure';
 import { Fold, secOf } from './cabinetUi';
 import { MechanismPanel } from './MechanismPanel';
 import { changedParts, insertSpots, zonePartKey, type ZoneInsert, type ZonePreview } from './ZonePanel';
-import { cabinetParts } from '../../geometry/cabinetParts';
+import { cabinetParts } from '../../geometry/furniture/cabinetParts';
 import { zoneOfPart } from '../../model/cabinetStack';
 import { findZone } from '../../model/sectionTree';
 import { zoneIdOfPart } from './ZoneTreeUI';

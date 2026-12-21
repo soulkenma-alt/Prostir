@@ -2,7 +2,7 @@
 import { editCabinet, setSection } from '../../commands/cabinetActions';
 import { Icon } from '../icons';
 import { updateFurnitureAction } from '../../commands/actions';
-import { axes } from '../../geometry/furniture';
+import { axes } from '../../geometry/furniture/furniture';
 import { cabinetOf, newNiche, type CabinetSpec, type NicheKind, type SectionSpec } from '../../model/cabinet';
 import { getActiveVariant } from '../../model/factory';
 import { NICHE_NAMES, applianceKind, cabinetNiches, hostNiche, nicheFit, nicheTaken } from '../../model/niches';

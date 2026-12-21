@@ -1,7 +1,7 @@
 // «Наполнение» углового шкафа → механизм: вид (неподходящие — с причиной, не выбираются), уровни, сторона доступа,
 // паспорт производителя, статус и посчитанные величины. Паспорт не заполняется за пользователя.
 import { setAccessSide, setMechanism, setMechanismLevels, updatePassport, mechanismRefusal } from '../../commands/mechanismActions';
-import { accessSide, mechanismGeom } from '../../geometry/mechanism';
+import { accessSide, mechanismGeom } from '../../geometry/kitchen/mechanism';
 import type { CabinetSpec } from '../../model/cabinet';
 import { cornerKindOf, MECH_NAMES, mechanismCompat, STATUS_TEXT, type MechanismKind } from '../../model/cornerMechanism';
 import type { FurnitureItem } from '../../model/types';

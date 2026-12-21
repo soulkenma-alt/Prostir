@@ -1,6 +1,7 @@
 // «Собрать кухню»: окно с опросом и вариантами (ТЗ «Умная кухня», этап 2). Слева — этапы одного процесса, справа — вопросы
 // этапа (только влияющие на компоновку; известное из проекта — уже отвечено). «Варианты» — 2–3 карточки с мини-планом, плюсами
 // и минусами; «Посмотреть» — на настоящем плане (окно сворачивается, внизу полоска «Вариант N из M»).
+import { EXTRA_HINT, EXTRA_KINDS, EXTRA_NAMES, type KitchenExtraKind } from '../../geometry/kitchen/kitchenExtra';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons';
 import {
@@ -29,7 +30,7 @@ import {
   viewVariant,
 } from '../../commands/kitchenWizardActions';
 import { startKitchenBuild } from '../../commands/kitchenBuildActions';
-import { footprint } from '../../geometry/furniture';
+import { footprint } from '../../geometry/furniture/furniture';
 import {
   cornerSet,
   cornerParts,
@@ -47,6 +48,7 @@ import {
   strayKitchenItems,
   strayList,
   sideKey,
+  sidePicked,
   legacySinkOptions,
   sinkChoiceFromOption,
   sinkLabel,
@@ -66,11 +68,11 @@ import {
   type KitchenNeeds,
   type PreviewTier,
   type SmartCandidate,
-} from '../../geometry/kitchenSmart';
+} from '../../geometry/kitchen/kitchenSmart';
 import { presetOfKind, SINK_CABINET_WIDTHS, SINK_KIND_NAMES, SINK_MOUNT_NAMES, sinkCabinetFor, type SinkKind, type SinkMount, type SinkOption } from '../../model/sink';
 import { getDerived } from '../../geometry/derived';
-import { openingGeom } from '../../geometry/openings';
-import { boxPolygon } from '../../geometry/boxes';
+import { openingGeom } from '../../geometry/walls/openings';
+import { boxPolygon } from '../../geometry/walls/boxes';
 import { getActiveVariant } from '../../model/factory';
 import { ASSEMBLY_NAMES, LOCK_NAMES, purchases, withWidth, type Assembly, type KitchenLock } from '../../model/ownership';
 import { CORNER_FILL_NAMES, CORNER_HINT, CORNER_NAMES, type CornerFill, type CornerKind, type KitchenShape } from '../../model/kitchenLayout';
@@ -83,7 +85,7 @@ import { Check, OptNumberField, Section, SectionGroup } from '../fields';
 import { ProfilePicker } from './ProfileUI';
 import { profileComputed, resolveProfile } from '../../model/sizeProfiles';
 import { VisualChoice } from './VisualChoice';
-import { designClearance } from '../../geometry/kitchenHood';
+import { designClearance } from '../../geometry/kitchen/kitchenHood';
 import { DishwasherSketch, FridgeSketch, FridgeSurroundSketch, HobSketch, HoodSketch, CornerSketch, MicrowavePlaceSketch, OvenPlaceSketch, SinkSketch, TechIcon } from './KitchenSketches';
 
 const HAVE: { id: Have; label: string }[] = [
@@ -245,6 +247,7 @@ function RoomStep({ v, n, replace }: { v: Variant; n: KitchenNeeds; replace?: st
           ))}
         </select>
       </Q>
+      {n.sidesLost ? <p className="warn-text small">⚠ {LOST_NOTE(n.sidesLost)}</p> : null}
       <OldKitchenQuestion v={v} n={n} />
       <WallPicker v={v} n={n} />
       <Q
@@ -428,6 +431,7 @@ function FurnitureStep({ v, n }: { v: Variant; n: KitchenNeeds }) {
         <Check label="Антресоли до потолка (второй ряд над верхними и пеналами)" checked={!!n.mezzanine} onChange={(mezzanine) => setNeeds({ mezzanine })} />
         <p className="muted small">Высокие шкафы (пеналы) программа ставит сама — под холодильник, духовку в пенале; их выбор — на шаге «Техника».</p>
       </div>
+      <ExtrasPick n={n} />
       <SectionGroup>
         {!(shapesOf(n).length === 1 && shapesOf(n)[0] === 'straight') && <CornerSections n={n} corners={corners} />}
         {/* купленная мебель скрыта (решение 11.12.2026) */}
@@ -441,6 +445,23 @@ function FurnitureStep({ v, n }: { v: Variant; n: KitchenNeeds }) {
         </Section>
       </SectionGroup>
     </>
+  );
+}
+
+/** Остров, полуостров, стол: по отмеченным — отдельные варианты (только там, где вокруг остаётся проход). */
+function ExtrasPick({ n }: { n: KitchenNeeds }) {
+  const on = n.extras ?? [];
+  const toggle = (k: KitchenExtraKind, yes: boolean) => setNeeds({ extras: yes ? [...on.filter((x) => x !== k), k] : on.filter((x) => x !== k) });
+  return (
+    <div className="kw-rows">
+      <div className="field-label">Кроме рядов у стен — показать и варианты с:</div>
+      {EXTRA_KINDS.map((k) => (
+        <div key={k}>
+          <Check label={EXTRA_NAMES[k]} checked={on.includes(k)} onChange={(yes) => toggle(k, yes)} />
+          <p className="muted small">{EXTRA_HINT[k]}</p>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -837,7 +858,7 @@ function TechStep({ v, n }: { v: Variant; n: KitchenNeeds }) {
             />
             {!n.hoodClearance && (
               <p className="muted small">
-                ⚠ Монтажные требования конкретной модели не подтверждены — высота поставлена по ориентиру (над газом выше, наклонная ниже). Впишите значение из инструкций вытяжки и варочной.
+                ⚠ Монтажные требования конкретной модели не подтверждены — высота поставлена по ориентиру (над газом выше, наклонная ниже). Впишите значение из инструкций вытяжки и варочной.
               </p>
             )}
           </>
@@ -1001,7 +1022,7 @@ function SinkQuestion({ n }: { n: KitchenNeeds }) {
                 ))}
               </SectionGroup>
               <button className="small" onClick={add}>
-                ＋ Ещё одна разрешённая мойка
+                ＋ Ещё одна разрешённая мойка
               </button>
               {stored.length > 1 && <p className="muted small">Варианты кухни будут с каждой мойкой; у каждой свои размеры и монтаж.</p>}
             </>
@@ -1198,8 +1219,8 @@ function OldKitchenQuestion({ v, n, compact }: { v: Variant; n: KitchenNeeds; co
 /** Группы вариантов после финальной проверки. */
 const GROUPS: { id: 'ok' | 'compromise' | 'problem'; title: string; hint: string }[] = [
   { id: 'ok', title: 'Подходящие', hint: '✓ Все обязательные требования соблюдены.' },
-  { id: 'compromise', title: 'Компромиссные', hint: '⚠ Чтобы всё поместилось, что-то изменено — причины в карточке.' },
-  { id: 'problem', title: 'Проблемные — не рекомендованы', hint: '× Критичные ограничения или не вся техника поставлена — причины в карточке.' },
+  { id: 'compromise', title: 'Компромиссные', hint: '⚠ Чтобы всё поместилось, что-то изменено — причины в карточке.' },
+  { id: 'problem', title: 'Проблемные — не рекомендованы', hint: '× Критичные ограничения или не вся техника поставлена — причины в карточке.' },
 ];
 
 /** Прокрутка списка вариантов: вернуть после «Посмотреть на плане» (ТЗ §6.4). Только вид — не в сторе и не в проекте. */
@@ -1266,12 +1287,24 @@ function VariantsStep({ v, results, found }: { v: Variant; results: SmartCandida
             ? 'по выбранным стенам кухня не помещается (или форма не подходит к ним). Отметьте ещё стену или нажмите «Все стены» на шаге «Помещение».'
             : 'стороны комнаты слишком короткие или заняты. Попробуйте другую форму, без части техники или «Выбрать стены вручную» на шаге «Помещение».'}
         </p>
+        {(!!n.sides?.length || !!n.shapes?.length || (n.shape && n.shape !== 'auto')) && (
+          <button
+            className="primary"
+            onClick={() => {
+              setNeeds({ sides: undefined, shapes: undefined, shape: 'auto' });
+              startProposal();
+            }}
+          >
+            Собрать по всем стенам, любой формы
+          </button>
+        )}
       </div>
     );
   const hasMezz = results.some((c) => c.plan.items.some((f) => previewTier(f) === 'mezz'));
   const limits = useEditor.getState().kitchenWizard?.limits ?? [];
   return (
     <div ref={top} className="kw-variants">
+      {n.sidesLost ? <p className="warn-text small">⚠ {LOST_NOTE(n.sidesLost)}</p> : null}
       {limits.map((l) => (
         <p key={l} className="warn-text small">
           ⚠ {l}
@@ -1389,13 +1422,39 @@ function holesOfRaw(v: Variant, contour: Point[]) {
   });
 }
 
+/** Стен прежней кухни больше нет. */
+const LOST_NOTE = (k: number) =>
+  `Стен, по которым стояла кухня, больше нет на плане (${k} шт.) — стены и форму программа выбирает заново по всем стенам комнаты. Отметьте нужные стены, если хотите по-своему.`;
+
+/** «Границы» внутри комнаты и на её контуре (висящие — только показать). */
+function boundariesIn(v: Variant, contour: Point[]): { id: string; a: Point; b: Point }[] {
+  const out: { id: string; a: Point; b: Point }[] = [];
+  for (const g of getDerived(v).geom.walls.values()) {
+    if (g.wall.kind !== 'virtual' || g.wall.demolish) continue;
+    const mid = { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 };
+    if (pointInPolygon(mid, contour) || contour.some((p, i) => distToSeg(mid, p, contour[(i + 1) % contour.length]) < 5)) out.push({ id: g.wall.id, a: g.a, b: g.b });
+  }
+  return out;
+}
+const distToSeg = (p: Point, a: Point, b: Point) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const L = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+};
+
 /** Стены будущей кухни: схема комнаты, клик по стене — отметить / снять; ничего не отмечено — программа выбирает сама. */
 function WallPicker({ v, n }: { v: Variant; n: KitchenNeeds }) {
   const room = kitchenRooms(v).find((r) => roomId(r) === n.roomLabel) ?? kitchenRooms(v)[0];
   if (!room) return null;
   const sides = roomSides(v, room).filter((sd) => sd.length >= 300);
   const picked = new Set(n.sides ?? []);
-  const toggle = (k: string) => setNeeds({ sides: picked.has(k) ? [...picked].filter((x) => x !== k) : [...picked, k] });
+  const toggle = (k: string) => {
+    const sd = sides.find((x) => sideKey(x) === k);
+    const keys = sd ? sd.walls.map((w) => `${w.wallId}:${w.side}`) : [k];
+    setNeeds({ sides: sd && sidePicked(sd, picked) ? [...picked].filter((x) => !keys.includes(x)) : [...picked, k] });
+  };
   const pts = room.contour;
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
@@ -1406,6 +1465,8 @@ function WallPicker({ v, n }: { v: Variant; n: KitchenNeeds }) {
   const h = Math.max(...ys) - y0 + pad;
   const m = Math.max(w, h);
   const c = { x: xs.reduce((a, b) => a + b, 0) / xs.length, y: ys.reduce((a, b) => a + b, 0) / ys.length };
+  // обход контура: внутренность слева (+1) или справа (−1) от стороны
+  const orient = pts.reduce((a, p, i) => a + p.x * pts[(i + 1) % pts.length].y - pts[(i + 1) % pts.length].x * p.y, 0) > 0 ? 1 : -1;
   const hint = picked.size
     ? `Отмечено стен: ${picked.size} — варианты только по ним (прямая — по одной из них, Г и П — по соседним отмеченным).`
     : 'Ничего не отмечено — программа сама переберёт все стены. Кликните по стенам, где должна быть кухня.';
@@ -1416,16 +1477,24 @@ function WallPicker({ v, n }: { v: Variant; n: KitchenNeeds }) {
         <BoxMarks v={v} scale={m} />
         {sides.map((sd) => {
           const k = sideKey(sd);
-          const on = picked.has(k);
-          const mid = { x: (sd.a.x + sd.b.x) / 2, y: (sd.a.y + sd.b.y) / 2 };
+          const on = sidePicked(sd, picked);
+          const bnd = sd.walls.every((w) => v.walls[w.wallId]?.kind === 'virtual');
+          // у «Границы» две стороны на одной линии — каждую рисуем чуть в свою сторону (куда смотрят шкафы)
+          const L = Math.hypot(sd.b.x - sd.a.x, sd.b.y - sd.a.y) || 1;
+          const nx = (-(sd.b.y - sd.a.y) / L) * orient;
+          const ny = ((sd.b.x - sd.a.x) / L) * orient;
+          const off = bnd ? m / 40 : 0;
+          const A = { x: sd.a.x + nx * off, y: sd.a.y + ny * off };
+          const B = { x: sd.b.x + nx * off, y: sd.b.y + ny * off };
+          const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
           const d = Math.hypot(c.x - mid.x, c.y - mid.y) || 1;
-          // подпись — чуть внутрь комнаты от середины стены
-          const lp = { x: mid.x + ((c.x - mid.x) / d) * m * 0.07, y: mid.y + ((c.y - mid.y) / d) * m * 0.07 };
-          const label = `Стена ${Math.round(sd.length)} мм`;
+          // подпись — чуть внутрь комнаты от середины стены (у «Границы» — в свою сторону)
+          const lp = bnd ? { x: mid.x + nx * m * 0.035, y: mid.y + ny * m * 0.035 } : { x: mid.x + ((c.x - mid.x) / d) * m * 0.07, y: mid.y + ((c.y - mid.y) / d) * m * 0.07 };
+          const label = `${bnd ? '«Граница»' : 'Стена'} ${Math.round(sd.length)} мм`;
           return (
             <g
               key={k}
-              className={on ? 'kw-wall on' : 'kw-wall'}
+              className={`kw-wall${on ? ' on' : ''}${bnd ? ' bnd' : ''}`}
               role="checkbox"
               aria-checked={on}
               aria-label={label}
@@ -1434,20 +1503,25 @@ function WallPicker({ v, n }: { v: Variant; n: KitchenNeeds }) {
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggle(k))}
             >
               <title>{on ? `${label} — снять` : `${label} — кухня здесь`}</title>
-              <line x1={sd.a.x} y1={sd.a.y} x2={sd.b.x} y2={sd.b.y} stroke="transparent" strokeWidth={m / 12} />
-              <line className="kw-wall-line" x1={sd.a.x} y1={sd.a.y} x2={sd.b.x} y2={sd.b.y} strokeWidth={on ? m / 45 : m / 90} strokeLinecap="round" />
+              <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke="transparent" strokeWidth={m / 12} />
+              <line className="kw-wall-line" x1={A.x} y1={A.y} x2={B.x} y2={B.y} strokeWidth={on ? m / 45 : m / 90} strokeLinecap="round" />
               <text x={lp.x} y={lp.y} fontSize={m / 22} textAnchor="middle" dominantBaseline="central">
                 {Math.round(sd.length)}
               </text>
             </g>
           );
         })}
+        {boundariesIn(v, pts).map((b) => (
+          <g key={b.id} className="kw-bnd" pointerEvents="none">
+            <line x1={b.a.x} y1={b.a.y} x2={b.b.x} y2={b.b.y} strokeWidth={m / 90} strokeDasharray={`${m / 50} ${m / 70}`} />
+          </g>
+        ))}
         {holesOf(v, pts).map((o, k) => (
           <line key={k} x1={o.a.x} y1={o.a.y} x2={o.b.x} y2={o.b.y} stroke={o.win ? '#1e6fff' : '#fff'} strokeWidth={m / 70} pointerEvents="none" opacity={o.win ? 0.8 : 1} />
         ))}
       </svg>
       <div className="kw-walls-foot">
-        <span className="muted small">Синие отрезки — окна, разрывы — двери.</span>
+        <span className="muted small">Синие отрезки — окна, разрывы — двери, пунктир — «Граница» (ряд её не пересекает).</span>
         {picked.size > 0 && (
           <button className="link-btn small" onClick={() => setNeeds({ sides: undefined })}>
             Все стены (выбрать самой программе)
@@ -1623,7 +1697,7 @@ function PreviewItemCard({ v, c, n, card, id, locks, onClose }: { v: Variant; c:
       </p>
       {inside.length > 0 && <p className="small">В нём / на нём: {inside.map((g) => g.name).join(', ')}</p>}
       {kept ? (
-        <p className="muted small">🔒 Остаётся на месте из прежней кухни (закреплён, куплен или изменён вручную).</p>
+        <p className="muted small">🔒 Остаётся на месте из прежней кухни (закреплён, куплен или изменён вручную).</p>
       ) : (
         <div className="kw-lock-row">
           <span className="small">Закрепить:</span>

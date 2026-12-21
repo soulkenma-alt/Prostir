@@ -6,7 +6,7 @@ import { getActiveVariant } from '../../model/factory';
 import { type CabinetSpec } from '../../model/cabinet';
 import { canHostSink, type SinkBox, type SinkVolumeKind } from '../../model/sink';
 import type { FurnitureItem } from '../../model/types';
-import { sinkCutoutsOver, sinkIssues, sinkPlace, sinkVolumes, type SinkVolume } from '../../geometry/sink';
+import { sinkCutoutsOver, sinkIssues, sinkPlace, sinkVolumes, type SinkVolume } from '../../geometry/kitchen/sink';
 import { useEditor } from '../../store/editor';
 import { Check, LengthField } from '../fields';
 

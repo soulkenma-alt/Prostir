@@ -1,8 +1,8 @@
 // Свойства мебели в правой панели: поставленный предмет, новый (ещё не поставленный), ряд кухни, поворот у косых стен.
-import { furnitureWallGaps, GAP_SIDE_NAMES } from '../../geometry/furnitureRotate';
+import { furnitureWallGaps, GAP_SIDE_NAMES } from '../../geometry/furniture/furnitureRotate';
 import { groupSelection, setWindowLink, startParallelPick } from '../../commands/actions';
-import { linksToWindow } from '../../geometry/windowLink';
-import { heatObstacle } from '../../geometry/heating';
+import { linksToWindow } from '../../geometry/walls/windowLink';
+import { heatObstacle } from '../../geometry/eng/heating';
 import { excludeFromKitchen, updateKitchenLayout } from '../../commands/kitchenBuildActions';
 import { kitchenOfItem } from '../../model/kitchenLayout';
 import { LOCK_NAMES, purchases, type KitchenLock } from '../../model/ownership';
@@ -10,6 +10,8 @@ import { LayerAssign } from '../LayersPanel';
 import { updateFurnitureAction } from '../../commands/actions';
 import { getDerived } from '../../geometry/derived';
 import { KITCHEN_WIDTHS, catalogEntry } from '../../model/catalog';
+import { FURNITURE_WIDTHS } from '../../model/standardSizes';
+import { WidthPicks } from '../WidthPicks';
 import { getActiveVariant } from '../../model/factory';
 import type { FurnitureItem, Id } from '../../model/types';
 import { ctOverhangNow, useEditor } from '../../store/editor';
@@ -160,17 +162,10 @@ function SizeFields({ f, set }: { f: FurnitureItem; set: (patch: Partial<Furnitu
   return (
     <>
       <TextField label="Название" value={f.name} onCommit={(name) => set({ name }, 'Название предмета')} />
-      {catalogEntry(f.type)?.category.startsWith('Кухня') && (
-        <div className="field">
-          <span className="field-label">Стандартная ширина модуля</span>
-          <div className="width-buttons">
-            {KITCHEN_WIDTHS.map((w) => (
-              <button aria-pressed={!!(Math.round(f.width) === w)} key={w} className={Math.round(f.width) === w ? 'active' : ''} onClick={() => set({ width: w }, 'Ширина модуля')}>
-                {w}
-              </button>
-            ))}
-          </div>
-        </div>
+      {catalogEntry(f.type)?.category.startsWith('Кухня') ? (
+        <WidthPicks label="Стандартная ширина модуля" value={f.width} widths={KITCHEN_WIDTHS} onPick={(width) => set({ width }, 'Ширина модуля')} />
+      ) : (
+        FURNITURE_WIDTHS[f.type] && <WidthPicks value={f.width} widths={FURNITURE_WIDTHS[f.type]} onPick={(width) => set({ width }, 'Ширина предмета')} />
       )}
       <div className="grid3">
         <LengthField label="Ш" value={f.width} unit={unit} min={50} onCommit={(width) => set({ width }, 'Размер предмета')} />
@@ -265,7 +260,7 @@ export function KitchenPanel() {
       {d ? (
         <div className="btn-row">
           <button className="primary" disabled={!run} onClick={addKitchenModule}>
-            + Добавить в ряд: {d.name}
+            + Добавить в ряд: {d.name}
           </button>
         </div>
       ) : (
@@ -342,7 +337,7 @@ function RotateTools({ ids }: { ids: Id[] }) {
           onClick={() => (picking ? useEditor.setState({ pickWall: null }) : startParallelPick())}
           title="Затем кликните по стене — мебель повернётся вдоль неё, на месте"
         >
-          ∥ Параллельно стене{picking ? ' — кликните по стене' : ''}
+          ∥ Параллельно стене{picking ? ' — кликните по стене' : ''}
         </button>
       </div>
       <p className="muted small">Повернуть мышью — ручка ⟳ над {ids.length > 1 ? 'группой (вокруг общего центра)' : 'предметом'}: по 1°, у направления стены прилипает, Shift — шаг 15°.</p>

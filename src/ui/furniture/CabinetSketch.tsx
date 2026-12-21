@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { paramOf } from '../../geometry/families';
 import { ParamThumb } from './ParamThumb';
 import { editCabinet, setSection } from '../../commands/cabinetActions';
-import { cabinetParts, CLOSED, cornerUnfold, type CabinetPart } from '../../geometry/cabinetParts';
+import { cabinetParts, CLOSED, cornerUnfold, type CabinetPart } from '../../geometry/furniture/cabinetParts';
 import { cabinetOf, frameOf, sectionSpans, type CabinetSpec, type HandleSpec } from '../../model/cabinet';
 import type { FurnitureItem, Id } from '../../model/types';
 import { zoneOfPart } from '../../model/cabinetStack';

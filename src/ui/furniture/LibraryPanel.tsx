@@ -156,7 +156,7 @@ export function LibraryPanel() {
         <div className="lib-items ct-make">
           <LengthField label="Свес спереди" value={overhang} unit={unit} min={0} onCommit={(ctOverhang) => useEditor.setState({ ctOverhang })} />
           <button onClick={() => countertopFromModules(overhang)} title="Контур по нижним модулям (выбранным или всем) со свесом; у шкафов с отступом от стены — до стены; дальше не зависит от шкафов">
-            ▭ По нижним модулям
+            ▭ По нижним модулям
           </button>
           <button
             aria-pressed={!!(tool === 'countertop')}
@@ -164,7 +164,7 @@ export function LibraryPanel() {
             onClick={() => switchTool('countertop')}
             title="Обвести контур кликами: прямая, Г, П или любая форма"
           >
-            ✎ Нарисовать контур
+            ✎ Нарисовать контур
           </button>
         </div>
       );

@@ -21,9 +21,9 @@ import {
   updateCutout,
   centerCutoutOnCabinet,
 } from '../../commands/countertopActions';
-import { CT_DEFAULT, ctAngle, ctArea, ctCornerLocked, ctEdge } from '../../geometry/countertop';
-import { CT_STATE_NAMES, concaveVertices, ctState, rebuildCountertop } from '../../geometry/countertopBuild';
-import { CT_LINK_HINT, CT_LINK_NAMES, ctLinkOf } from '../../geometry/countertopLink';
+import { CT_DEFAULT, ctAngle, ctArea, ctCornerLocked, ctEdge } from '../../geometry/kitchen/countertop';
+import { CT_STATE_NAMES, concaveVertices, ctState, rebuildCountertop } from '../../geometry/kitchen/countertopBuild';
+import { CT_LINK_HINT, CT_LINK_NAMES, ctLinkOf } from '../../geometry/kitchen/countertopLink';
 import { getActiveVariant } from '../../model/factory';
 import { formatArea } from '../../model/units';
 import type { Countertop, CountertopCutout, CountertopSeam, Id } from '../../model/types';
@@ -158,9 +158,9 @@ export function CountertopProps({ id }: { id: Id }) {
         <Section title="Вырезы" summary={c.cutouts.length ? c.cutouts.map((x) => CUTOUT_NAMES[x.kind]).join(', ') : 'нет'}>
           <div className="field">
             <div className="segmented wrap">
-              <button onClick={() => addCutout(id, 'sink')}>+ Мойка</button>
-              <button onClick={() => addCutout(id, 'hob')}>+ Варочная</button>
-              <button onClick={() => addCutout(id, 'other')}>+ Другой</button>
+              <button onClick={() => addCutout(id, 'sink')}>+ Мойка</button>
+              <button onClick={() => addCutout(id, 'hob')}>+ Варочная</button>
+              <button onClick={() => addCutout(id, 'other')}>+ Другой</button>
             </div>
           </div>
           {c.cutouts.map((x) => (
@@ -331,7 +331,7 @@ function SeamsBlock({ c }: { c: Countertop }) {
       <span className="field-label">Стыки плит и швы</span>
       <p className="muted small">Стык — две плиты (конструктивно), шов — линия на одной плите. Длину листа уточните у изготовителя: монолит любой длины не получится.</p>
       <div className="segmented wrap">
-        {free.length > 0 && <button onClick={() => addSeam(c.id, { vertex: free[0], dir: 0 })}>＋ Стык у угла {free[0] + 1}</button>}
+        {free.length > 0 && <button onClick={() => addSeam(c.id, { vertex: free[0], dir: 0 })}>＋ Стык у угла {free[0] + 1}</button>}
         {edge >= 0 && (
           <button
             onClick={() =>
@@ -341,7 +341,7 @@ function SeamsBlock({ c }: { c: Countertop }) {
               })
             }
           >
-            ＋ Стык на стороне {edge + 1}
+            ＋ Стык на стороне {edge + 1}
           </button>
         )}
         {free.length === 0 && edge < 0 && <span className="muted small">Выберите сторону (номер в списке) — стык поперёк неё</span>}

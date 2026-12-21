@@ -4,7 +4,7 @@ import { addShelf, editCabinet, setSection } from '../../commands/cabinetActions
 import { Icon } from '../icons';
 import { frameOf, sectionSpans, setSectionWidth, frontZoneH, patchSections, type ZoneSpec, type CabinetSpec, type PanelKey, type SectionSpec } from '../../model/cabinet';
 import { stackLayout, zoneOfPart, zonesOf } from '../../model/cabinetStack';
-import { cabinetParts } from '../../geometry/cabinetParts';
+import { cabinetParts } from '../../geometry/furniture/cabinetParts';
 import type { FurnitureItem } from '../../model/types';
 import { pickCabinetPart, useEditor } from '../../store/editor';
 import { LengthField } from '../fields';
@@ -127,7 +127,7 @@ function PartBody({ f, c, sec, part, zones }: { f: FurnitureItem; c: CabinetSpec
       <>
         <ShelfRow f={f} c={c} sec={sec} id={shelf} active />
         <div className="btn-row">
-          <button onClick={() => addShelf(f.id, sec.id)}>+ Полка</button>
+          <button onClick={() => addShelf(f.id, sec.id)}>+ Полка</button>
         </div>
       </>
     );

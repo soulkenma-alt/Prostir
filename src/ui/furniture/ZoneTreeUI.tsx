@@ -203,10 +203,10 @@ export function SplitEditor({ f, c, sec, z, H, W, part }: { f: FurnitureItem; c:
               );
             })}
             <div className="segmented wrap">
-              <button onClick={() => run((zs) => insertInColumn(zs, col.id, col.zones.length, 'drawer'), 'Добавить ящик')}>＋ ящик</button>
-              <button onClick={() => run((zs) => insertInColumn(zs, col.id, col.zones.length, 'door'), 'Добавить дверь')}>＋ дверь</button>
-              <button onClick={() => run((zs) => addColumn(zs, col.id, 'left'), 'Добавить секцию слева')}>＋ слева</button>
-              <button onClick={() => run((zs) => addColumn(zs, col.id, 'right'), 'Добавить секцию справа')}>＋ справа</button>
+              <button onClick={() => run((zs) => insertInColumn(zs, col.id, col.zones.length, 'drawer'), 'Добавить ящик')}>＋ ящик</button>
+              <button onClick={() => run((zs) => insertInColumn(zs, col.id, col.zones.length, 'door'), 'Добавить дверь')}>＋ дверь</button>
+              <button onClick={() => run((zs) => addColumn(zs, col.id, 'left'), 'Добавить секцию слева')}>＋ слева</button>
+              <button onClick={() => run((zs) => addColumn(zs, col.id, 'right'), 'Добавить секцию справа')}>＋ справа</button>
             </div>
           </div>
         );
@@ -361,18 +361,18 @@ export function NestedZonePanel({ f, sec, at }: { f: FurnitureItem; sec: Section
         <span className="field-label">Добавить</span>
         <div className="btn-grid">
           <button onClick={() => run((zs) => insertInColumn(zs, col.id, (at.idx ?? 0) + 1, sameKind), 'Добавить выше')} title="Новая зона над этой (в той же колонке)">
-            ＋ выше
+            ＋ выше
           </button>
           <button onClick={() => run((zs) => insertInColumn(zs, col.id, at.idx ?? 0, sameKind), 'Добавить ниже')} title="Новая зона под этой (в той же колонке)">
-            ＋ ниже
+            ＋ ниже
           </button>
-          <button onClick={() => run((zs) => addColumn(zs, col.id, 'left'), 'Колонка слева')}>＋ колонка слева</button>
-          <button onClick={() => run((zs) => addColumn(zs, col.id, 'right'), 'Колонка справа')}>＋ колонка справа</button>
+          <button onClick={() => run((zs) => addColumn(zs, col.id, 'left'), 'Колонка слева')}>＋ колонка слева</button>
+          <button onClick={() => run((zs) => addColumn(zs, col.id, 'right'), 'Колонка справа')}>＋ колонка справа</button>
         </div>
         <span className="field-label">Убрать</span>
         <div className="btn-grid">
           <button onClick={() => run((zs) => removeInTree(zs, z.id), `Удалить: ${name}`)} title="Соседние зоны остаются своего типа; освободившееся место — соседу">
-            ✕ Удалить {name}
+            ✕ Удалить {name}
           </button>
           <button
             onClick={() =>

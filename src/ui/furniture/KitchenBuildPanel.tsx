@@ -15,7 +15,7 @@ import {
   setKeepChoice,
   type SlotOp,
 } from '../../commands/kitchenBuildActions';
-import { isGuideBoundary, planKitchen, type PlanObstacle, type PlanSegment } from '../../geometry/kitchenPlan';
+import { isGuideBoundary, planKitchen, type PlanObstacle, type PlanSegment } from '../../geometry/kitchen/kitchenPlan';
 import { getDerived } from '../../geometry/derived';
 import { getActiveVariant } from '../../model/factory';
 import { CORNER_HINT, CORNER_NAMES, isBlindCorner, SHAPE_ARMS, SHAPE_NAMES, SLOT_NAMES, kitchenProtected, type KitchenShape, type ObstacleChoice, type SlotKind } from '../../model/kitchenLayout';
@@ -157,7 +157,7 @@ export function KitchenBuildPanel() {
 
       {b.walls.length > 0 && (
         <button className="small-btn" onClick={flipBuildSides} title="Шкафы — по другую сторону выбранных линий (меняется только предпросмотр)">
-          ⇄ Сторона размещения
+          ⇄ Сторона размещения
         </button>
       )}
 
@@ -322,10 +322,10 @@ function Segment({ s, n, unit }: { s: PlanSegment; n: number; unit: ReturnType<t
       ))}
       {s.dropped.length > 0 && <p className="warn-text small">Не поместились: {s.dropped.map((d) => `${SLOT_NAMES[d.kind]} ${mm(d.width)}`).join(', ')}</p>}
       <div className="segmented wrap">
-        <button onClick={() => run({ op: 'add', kind: 'door' })}>＋ модуль</button>
-        {s.tier === 'lower' && <button onClick={() => run({ op: 'add', kind: 'cargo' })}>＋ карго 150</button>}
-        {s.tier === 'lower' && <button onClick={() => run({ op: 'add', kind: 'tall' })}>＋ пенал</button>}
-        <button onClick={() => run({ op: 'add', kind: 'free' })}>＋ свободно</button>
+        <button onClick={() => run({ op: 'add', kind: 'door' })}>＋ модуль</button>
+        {s.tier === 'lower' && <button onClick={() => run({ op: 'add', kind: 'cargo' })}>＋ карго 150</button>}
+        {s.tier === 'lower' && <button onClick={() => run({ op: 'add', kind: 'tall' })}>＋ пенал</button>}
+        <button onClick={() => run({ op: 'add', kind: 'free' })}>＋ свободно</button>
         {s.edited && <button onClick={() => run({ op: 'reset' })}>Заполнить заново</button>}
       </div>
     </div>

@@ -1,8 +1,8 @@
 // Миниатюра некорпусной мебели и техники — объёмная (изометрия спереди-справа-сверху) из тех же деталей, что в 3D:
 // параметрическая (семейство), символ каталога (itemSolids), комплект (все его предметы). Узнаваемо даже у столов и ковров.
-import { cabinetParts } from '../../geometry/cabinetParts';
+import { cabinetParts } from '../../geometry/furniture/cabinetParts';
 import { paramGeom } from '../../geometry/families';
-import { itemSolid } from '../../geometry/itemSolids';
+import { itemSolid } from '../../geometry/furniture/itemSolids';
 import { cabinetOf } from '../../model/cabinet';
 import { expandKit } from '../../model/kits';
 import type { FurnitureItem, Point } from '../../model/types';

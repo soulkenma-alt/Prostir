@@ -333,7 +333,9 @@ export function DrawerPresets({ f, c, template }: { f: FurnitureItem; c: Cabinet
       <button onClick={() => shares([1, 1], '2 ящика')}>2 поровну</button>
       <button onClick={() => shares([1, 1, 1], '3 ящика')}>3 поровну</button>
       <button onClick={() => shares([1, 1, 1, 1], '4 ящика')}>4 поровну</button>
-      <button onClick={() => shares([1, 2, 2], '1 малый + 2 больших')}>1 малый + 2 больших</button>
+      {/* ящики снизу вверх: малые — сверху */}
+      <button onClick={() => shares([2, 2, 1], '1 малый + 2 больших')}>1 малый + 2 больших</button>
+      <button onClick={() => shares([2, 1, 1], '2 малых + 1 большой')}>2 малых + 1 большой</button>
     </div>
   );
 }

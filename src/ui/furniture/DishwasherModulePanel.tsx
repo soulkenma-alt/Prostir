@@ -1,7 +1,7 @@
 // Свойства модуля под посудомойку (п. 41): машина в нише и её совместимость, ширина машины, хранение рядом, механизм фасада,
 // петли общей двери, размеры по реальной конструкции, подводка. Готовые конфигурации — в «Конструкции» (галерея пресетов).
 import { addDishwasherMachine, setDishwasherModule } from '../../commands/dishwasherActions';
-import { DW_UNVERIFIED_TEXT, dwServices } from '../../geometry/dishwasherChecks';
+import { DW_UNVERIFIED_TEXT, dwServices } from '../../geometry/kitchen/dishwasherChecks';
 import { cabinetOf } from '../../model/cabinet';
 import { DW_FRONT_NAMES, dwHinge, dwHingeAngle, dwMetrics, isCommonFront, type DishwasherModuleSpec, type DwFront } from '../../model/dishwasherModule';
 import { getActiveVariant } from '../../model/factory';

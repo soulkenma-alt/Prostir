@@ -92,7 +92,7 @@ function AddSpan({ f, c }: { f: FurnitureItem; c: CabinetSpec }) {
   const err = spanError({ ...c, spans: [...(c.spans ?? []), { id: '_new', sections: picked, kind, opening: 'left' }] }, { id: '_new', sections: picked, kind, opening: 'left' });
   return (
     <details className="cab-more span-add">
-      <summary>＋ Объединить секции общим фасадом</summary>
+      <summary>＋ Объединить секции общим фасадом</summary>
       <div className="span-secs" role="group" aria-label="Секции общего фасада">
         {c.sections.map((s, i) => (
           <label key={s.id} className="check">

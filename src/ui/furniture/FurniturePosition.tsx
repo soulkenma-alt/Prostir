@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { alignFurnitureGroup, centerFurniture, furnitureDistances, furnitureGap, setFurnitureDistance, setFurnitureGap, type GroupAlign } from '../../commands/furnitureActions';
-import type { Direction } from '../../geometry/furniture';
+import type { Direction } from '../../geometry/furniture/furniture';
 import { getActiveVariant } from '../../model/factory';
 import type { Id } from '../../model/types';
 import { useEditor } from '../../store/editor';
@@ -48,10 +48,10 @@ export function FurniturePosition({ id }: { id: Id }) {
       </div>
       <div className="btn-row">
         <button onClick={() => centerFurniture(id, 'u', wallsOnly)} title="Одинаково слева и справа">
-          ↔ по центру
+          ↔ по центру
         </button>
         <button onClick={() => centerFurniture(id, 'v', wallsOnly)} title="Одинаково сзади и спереди">
-          ↕ по центру
+          ↕ по центру
         </button>
         <button onClick={() => centerFurniture(id, 'room', wallsOnly)}>Центр комнаты</button>
       </div>

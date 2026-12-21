@@ -2,7 +2,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { updateFurnitureAction } from '../../commands/actions';
 import { patchDraft } from '../../commands/draftActions';
-import { cabinetParts } from '../../geometry/cabinetParts';
+import { cabinetParts } from '../../geometry/furniture/cabinetParts';
 import { frameOf, newDrawer, type CabinetSpec, type DrawerSpec, type SectionSpec } from '../../model/cabinet';
 import type { FurnitureItem } from '../../model/types';
 import { DRAFT_ID, useEditor } from '../../store/editor';

@@ -6,7 +6,7 @@ import { FrontIcon, KIND_ICON } from './FrontIcons';
 import { Icon } from '../icons';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { applyZoneCandidate, editCabinet, planZoneEdit } from '../../commands/cabinetActions';
-import { cornerUnfold } from '../../geometry/cabinetParts';
+import { cornerUnfold } from '../../geometry/furniture/cabinetParts';
 import { setDrawerNotch } from '../../commands/sinkActions';
 import { frameOf, frontZoneH, sectionSpans, type CabinetSpec, type NicheKind, type OpenKind, type SectionSpec, type ZoneKind, type ZoneSpec } from '../../model/cabinet';
 import { ensureZones, stackLayout, ZONE_MIN, ZONE_NAMES, zoneFacadeKey, zoneOfPart, zonesOf } from '../../model/cabinetStack';
@@ -393,10 +393,10 @@ export function ZonePanel({
                         <span className="field-label">Добавить</span>
                         <div className="btn-grid">
                           <button onClick={() => onInsert({ sectionId: sec.id, at: i + 1 })} title="Новая зона над этой">
-                            ＋ выше
+                            ＋ выше
                           </button>
                           <button onClick={() => onInsert({ sectionId: sec.id, at: i })} title="Новая зона под этой">
-                            ＋ ниже
+                            ＋ ниже
                           </button>
                         </div>
                         {n > 1 && (

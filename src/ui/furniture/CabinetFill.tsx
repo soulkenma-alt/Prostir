@@ -2,7 +2,7 @@
 import { type ReactNode } from 'react';
 import { Icon } from '../icons';
 import { addShelf, copyShelvesToAll, editCabinet, removeShelf, setSection, setShelfCount, setShelfLevel } from '../../commands/cabinetActions';
-import { drawerTravel } from '../../geometry/cabinetZones';
+import { drawerTravel } from '../../geometry/furniture/cabinetZones';
 import { setCornerShelves, frameOf, newBasket, newDivider, rodLevel, sectionSpans, resizeDrawerList, shelfLevels, type CabinetSpec, type SectionSpec } from '../../model/cabinet';
 import { uid } from '../../model/factory';
 import type { FurnitureItem, Id } from '../../model/types';
@@ -87,7 +87,7 @@ export function FillGroup({ f, c, sec, part, picker }: { f: FurnitureItem; c: Ca
             editSec({ baskets: [...baskets, newBasket(Math.min(top, innerH - 200))] }, 'Корзина');
           }}
         >
-          + Корзина
+          + Корзина
         </button>
       </Sub>
       <Sub title="Штанга" count={sec.rod ? 1 : 0} open={!!part?.endsWith(':rod')}>
@@ -107,7 +107,7 @@ export function FillGroup({ f, c, sec, part, picker }: { f: FurnitureItem; c: Ca
             editSec({ dividers: [...dividers, newDivider(Math.round(secW / 2), 0, Math.round(top))] }, 'Перегородка');
           }}
         >
-          + Перегородка
+          + Перегородка
         </button>
       </Sub>
       {sec.drawers.length > 0 && (
@@ -210,7 +210,7 @@ export function ShelvesBlock({ f, c, sec, part }: { f: FurnitureItem; c: Cabinet
         </More>
       )}
       <div className="btn-row">
-        <button onClick={() => addShelf(f.id, sec.id)}>+ Полка</button>
+        <button onClick={() => addShelf(f.id, sec.id)}>+ Полка</button>
         {c.sections.length > 1 && !c.corner && <button onClick={() => copyShelvesToAll(f.id, sec.id)}>Как здесь — во всех секциях</button>}
       </div>
     </>

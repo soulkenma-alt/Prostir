@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../icons';
 import { editCabinet, setSection } from '../../commands/cabinetActions';
-import { facadeSuffixes } from '../../geometry/cabinetParts';
+import { facadeSuffixes } from '../../geometry/furniture/cabinetParts';
 import {
   applyFacadeLook,
   frameOf,
@@ -399,7 +399,7 @@ export function DoorLayout({ f, sec }: { f: FurnitureItem; sec: SectionSpec }) {
           </div>
         ))}
         <button className="small-btn" onClick={() => edit({ rows: [...rows, 450] }, 'Ряд дверей')}>
-          + Ряд дверей сверху (антресоль)
+          + Ряд дверей сверху (антресоль)
         </button>
       </div>
     </>

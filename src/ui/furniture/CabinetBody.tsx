@@ -1,7 +1,7 @@
 // Группа «Корпус и материалы»: толщина и материал корпуса, детали, верх, основание, нестандартная форма.
 import { useState } from 'react';
 import { cabinetToCeiling, editCabinet } from '../../commands/cabinetActions';
-import { PANEL_NAMES, type CabinetSpec, type PanelKey, type PanelSpec } from '../../model/cabinet';
+import { BACK_PANEL, PANEL_NAMES, type CabinetSpec, type PanelKey, type PanelSpec } from '../../model/cabinet';
 import { materialColor, resolveAppearance } from '../../model/materials';
 import type { FurnitureItem } from '../../model/types';
 import { useEditor } from '../../store/editor';
@@ -51,6 +51,13 @@ export function BodyGroup({ f, c }: { f: FurnitureItem; c: CabinetSpec }) {
             </div>
           )}
         </div>
+      )}
+      {!special && (
+        <Check
+          label={`Задняя декоративная панель в цвет фасада${c.backPanel ? ` (${c.backPanel} мм)` : ''} — спина на виду: остров, у «Границы»`}
+          checked={!!c.backPanel}
+          onChange={(on) => edit((x) => ({ ...x, backPanel: on ? BACK_PANEL : undefined }), on ? 'Задняя декоративная панель' : 'Без задней декоративной панели')}
+        />
       )}
       <div className="field">
         <span className="field-label">Верх</span>
