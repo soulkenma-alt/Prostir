@@ -18,7 +18,8 @@ import {
   updateFloorLayer,
 } from '../commands/floorActions';
 import type { NamedRoom } from '../geometry/derived';
-import { doorSteps, finishRoom, floorPieces, R_LIMIT, resistanceAbove, STEP_CRITICAL, STEP_NOTE } from '../geometry/floorFinish';
+import { setRoomFloorBase } from '../commands/levelActions';
+import { withFloorBase, doorSteps, finishRoom, floorPieces, R_LIMIT, resistanceAbove, STEP_CRITICAL, STEP_NOTE } from '../geometry/finish/floorFinish';
 import { pointInPolygon } from '../geometry/polygon';
 import { getActiveVariant } from '../model/factory';
 import { floorBuild, type FinishMaterial, type FloorFinish, type FloorLayer, type FloorLayerKind, type FloorTarget } from '../model/finish';
@@ -28,7 +29,7 @@ import { switchTool } from '../tools';
 import { setSelection, useEditor } from '../store/editor';
 import { CategoryTips } from './FinishPanels';
 import { NumberField, OptNumberField, Section, SectionGroup, TextField } from './fields';
-import { floorLayoutOf } from '../geometry/floorLayout';
+import { floorLayoutOf } from '../geometry/finish/floorLayout';
 import { MatTiles, swatchStyle } from './MatTiles';
 import { chooseOnLeft } from './FinishMulti';
 
@@ -125,7 +126,7 @@ export function RoomFloorBlock({ room }: { room: NamedRoom }) {
       })}
       <div className="floor-actions">
         <button onClick={() => switchTool('floorArea')} disabled={locked} title="Обвести часть комнаты со своим покрытием (на плане — «Обведите участок»)">
-          + Добавить участок пола
+          + Добавить участок пола
         </button>
       </div>
       {locked && <p className="muted small">Слой «Отделка» заблокирован — правка покрытий недоступна.</p>}
@@ -142,7 +143,7 @@ function FloorFinishEditor({ f, room }: { f: FloorFinish; room: NamedRoom }) {
   const v = getActiveVariant(project);
   const floorMats = allMaterials(project).filter((m) => CATEGORY_INFO[m.category].surface === 'floor');
   const fin = getMaterial(project, f.materialId);
-  const b = floorBuild(f);
+  const b = floorBuild(withFloorBase(v, f));
   const isRoom = f.target.kind === 'room';
   const steps = doorSteps(v).filter((s) => s.a.finishId === f.id || s.b.finishId === f.id);
   const heated = Object.values(v.heating ?? {}).some((z) => floorPieces(v).some((p) => p.finishId === f.id && p.polys.some((poly) => pointInPolygon(z.at, poly[0]))));
@@ -281,7 +282,9 @@ function LayerList({ f, roomType }: { f: FloorFinish; roomType?: string }) {
   const mats = allMaterials(project);
   const floorMats = mats.filter((m) => CATEGORY_INFO[m.category].surface === 'floor');
   const layerMats = mats.filter((m) => CATEGORY_INFO[m.category].surface === 'layer' || CATEGORY_INFO[m.category].surface === 'floor');
-  const b = floorBuild(f);
+  const v = getActiveVariant(project);
+  const based = withFloorBase(v, f);
+  const b = floorBuild(based);
   const shown = [...f.layers].map((l, i) => ({ l, i })).reverse();
   let top = b.level;
   const name = (l: FloorLayer) => l.name ?? LAYER_KIND_NAMES[l.kind];
@@ -289,11 +292,11 @@ function LayerList({ f, roomType }: { f: FloorFinish; roomType?: string }) {
     <div className="layer-list">
       <OptNumberField
         label="Отметка основания от плиты"
-        value={f.base}
+        value={f.target.kind === 'room' ? based.base : f.base}
         suffix="мм"
         decimals={1}
-        placeholder="0 — на плите"
-        onCommit={(x) => updateFloorFinish(f.id, { base: x }, 'Отметка основания')}
+        placeholder={based.base ? `${based.base} — уровень комнаты` : '0 — на плите'}
+        onCommit={(x) => (f.target.kind === 'room' ? setRoomFloorBase(f.target.labelId, x) : updateFloorFinish(f.id, { base: x }, 'Отметка основания'))}
       />
       <div className="block-title">Слои сверху вниз</div>
       <ol className="layer-lines">
@@ -366,7 +369,7 @@ function LayerList({ f, roomType }: { f: FloorFinish; roomType?: string }) {
           );
         })}
       </ol>
-      <div className="floor-slab muted small">Основание {mm(f.base ?? 0)} от плиты перекрытия</div>
+      <div className="floor-slab muted small">Основание {mm(based.base ?? 0)} от плиты перекрытия</div>
       <label className="field">
         <span className="field-label">Добавить слой (встанет под покрытием)</span>
         <select value="" onChange={(e) => e.target.value && addFloorLayer(f.id, e.target.value as FloorLayerKind)}>

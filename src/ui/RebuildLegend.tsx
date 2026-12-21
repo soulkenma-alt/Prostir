@@ -68,7 +68,7 @@ export function RebuildLegend() {
           </tbody>
         </table>
       )}
-      {d.bearingTouched && <p className="warn-text small">⚠ Затронуты несущие стены — нужен проект и согласование с конструктором.</p>}
+      {d.bearingTouched && <p className="warn-text small">⚠ Затронуты несущие стены — нужен проект и согласование с конструктором.</p>}
       <FurnitureStatusBlock base={base} plan={plan} />
       <p className="muted small">
         Длина — площадь участка в плане / толщину, объём сноса — с вычетом проёмов; площадь новой стены — без вычета проёмов. В строках выше — только стены и проёмы; мебель — отдельно, отделка и

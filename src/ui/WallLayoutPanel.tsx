@@ -2,8 +2,8 @@
 // и по высоте (целая снизу / сверху / по центру / шов на высоте), откосы, шов и запас; правка сразу у всех стен комнаты с этой плиткой.
 import { useState } from 'react';
 import { setWallLayout } from '../commands/wallCeilingActions';
-import { sideFrame } from '../geometry/wallFinish';
-import { H_MODE_HINTS, H_MODE_NAMES, roomCorners, sideOpeningList, V_MODE_NAMES, wallLayoutGroup, wallLayoutOf, type WallHMode, type WallVMode } from '../geometry/wallLayout';
+import { sideFrame } from '../geometry/finish/wallFinish';
+import { H_MODE_HINTS, H_MODE_NAMES, roomCorners, sideOpeningList, V_MODE_NAMES, wallLayoutGroup, wallLayoutOf, type WallHMode, type WallVMode } from '../geometry/finish/wallLayout';
 import { getActiveVariant } from '../model/factory';
 import type { WallFinish, WallLayout } from '../model/finish';
 import type { Point } from '../model/types';
@@ -96,7 +96,7 @@ export function WallLayoutPanel({ w }: { w: WallFinish }) {
       {hMode === 'own' && (
         <NumberField label="Первый шов от левого края" value={(L.origin?.x ?? f.from) - f.from} suffix="мм" decimals={0} onCommit={(x) => set({ origin: { x: f.from + x, y: L.origin?.y ?? 0 } }, 'Начало раскладки')} />
       )}
-      {info.floorMissing && <p className="warn small">⚠ В комнате нет плитки пола с раскладкой — швы взяты от края стены.</p>}
+      {info.floorMissing && <p className="warn small">⚠ В комнате нет плитки пола с раскладкой — швы взяты от края стены.</p>}
       {hMode !== 'opening' && holes.length > 0 && (
         <button className="link-btn" onClick={() => set({ hMode: 'opening', hRef: holes[0].id }, 'Шов по оси окна')} title="Ось окна / ниши — по шву или по середине плитки (что даёт края крупнее)">
           Шов по оси {holes[0].name === 'ниша' ? 'ниши' : 'окна'}
@@ -130,7 +130,7 @@ export function WallLayoutPanel({ w }: { w: WallFinish }) {
       </p>
       {info.narrow > 0 && (
         <p className="warn small">
-          ⚠ Узких подрезок: <b>{info.narrow}</b> — их трудно резать и они заметны. Попробуйте другой угол подрезки, «По центру стены» или сдвиг по высоте.
+          ⚠ Узких подрезок: <b>{info.narrow}</b> — их трудно резать и они заметны. Попробуйте другой угол подрезки, «По центру стены» или сдвиг по высоте.
         </p>
       )}
     </div>

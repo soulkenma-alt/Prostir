@@ -139,7 +139,7 @@ function CheckSettings() {
       </div>
       <div className="grid2 align-end">
         <LengthField label="Свой рост" value={h} unit="cm" min={500} onCommit={setH} />
-        <button onClick={() => setSettings({ userHeights: [...heights, h].sort((a, b) => b - a) })}>+ Добавить</button>
+        <button onClick={() => setSettings({ userHeights: [...heights, h].sort((a, b) => b - a) })}>+ Добавить</button>
       </div>
       <LengthField label="Запас над головой" value={st.headMargin ?? 10} unit={st.unit} min={0} onCommit={(headMargin) => setSettings({ headMargin })} />
       <p className="muted small">

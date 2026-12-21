@@ -10,7 +10,7 @@ import { cabinetOf } from '../model/cabinet';
 import { getDerived } from '../geometry/derived';
 import { deleteRoomAction } from '../commands/roomActions';
 import { hitBox, hitFurniture, hitNode, hitOpening, hitWall } from '../geometry/hit';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 import { getActiveVariant } from '../model/factory';
 import { fitView, setPanelCollapsed, setSelection, undo, useEditor, type Selection } from '../store/editor';
 
@@ -116,7 +116,7 @@ export function ContextMenu() {
   const finishWs = useEditor.getState().workspace === 'finish';
   const left = Math.max(8, Math.min(menu.x, window.innerWidth - 240));
   const top = Math.max(8, Math.min(menu.y, window.innerHeight - 340));
-  const edit = <button onClick={run(openProperties)}>✎ Редактировать</button>;
+  const edit = <button onClick={run(openProperties)}>✎ Редактировать</button>;
   const del = (label = 'Удалить') => (
     <button className="danger" onClick={run(deleteSelection)}>
       {label} <kbd>Del</kbd>
@@ -137,7 +137,7 @@ export function ContextMenu() {
         {finishWs && target && (
           <>
             {edit}
-            {target.kind === 'wall' && <button onClick={run(() => openElevation(target.id))}>▭ Развёртка этой стены</button>}
+            {target.kind === 'wall' && <button onClick={run(() => openElevation(target.id))}>▭ Развёртка этой стены</button>}
             <hr />
           </>
         )}
@@ -145,9 +145,9 @@ export function ContextMenu() {
           <>
             {edit}
             <button onClick={run(() => flipSelection())}>
-              ⇄ Перевернуть сторону <kbd>F</kbd>
+              ⇄ Перевернуть сторону <kbd>F</kbd>
             </button>
-            <button onClick={run(() => openElevation(target.id))}>▭ Развёртка этой стены</button>
+            <button onClick={run(() => openElevation(target.id))}>▭ Развёртка этой стены</button>
             {!menu.fromSelection && <button onClick={run(() => splitWall(target.id, menu.world))}>✂ Разделить здесь</button>}
             <button onClick={run(() => splitWall(target.id))}>Разделить пополам</button>
             <button onClick={run(detachSelected)}>Отсоединить от соседних</button>
@@ -188,21 +188,21 @@ export function ContextMenu() {
               Копировать <kbd>Ctrl+C</kbd>
             </button>
             <button onClick={run(() => rotateSelection(90))}>
-              ⟳ Повернуть на 90° <kbd>R</kbd>
+              ⟳ Повернуть на 90° <kbd>R</kbd>
             </button>
             {(() => {
               const tf = getActiveVariant(useEditor.getState().project).furniture[target.id];
-              return tf && mirrorKind(cabinetOf(tf)) ? <button onClick={run(() => mirrorCabinet(target.id))}>⇄ Отразить (скос / угол — на другую сторону)</button> : null;
+              return tf && mirrorKind(cabinetOf(tf)) ? <button onClick={run(() => mirrorCabinet(target.id))}>⇄ Отразить (скос / угол — на другую сторону)</button> : null;
             })()}
             <button onClick={run(alignSelectionToWall)}>К стене</button>
-            <button onClick={run(() => saveAsMyModule(target.id))}>☆ В «Мои модули»</button>
+            <button onClick={run(() => saveAsMyModule(target.id))}>☆ В «Мои модули»</button>
             {del()}
             <hr />
           </>
         )}
         {!finishWs && target?.kind === 'node' && (
           <>
-            <button onClick={run(() => toggleCornerLock(target.id))}>∟ Закрепить / открепить угол 90°</button>
+            <button onClick={run(() => toggleCornerLock(target.id))}>∟ Закрепить / открепить угол 90°</button>
             {del('Удалить узел со стенами')}
             <hr />
           </>
@@ -210,7 +210,7 @@ export function ContextMenu() {
         {!finishWs && target?.kind === 'room' && (
           <>
             {edit}
-            <button onClick={run(() => renameRoom(target.room))}>✎ Переименовать «{target.room.name}»</button>
+            <button onClick={run(() => renameRoom(target.room))}>✎ Переименовать «{target.room.name}»</button>
             <button className="danger" onClick={run(() => deleteRoomAction(target.room))}>
               Удалить комнату <kbd>Del</kbd>
             </button>
@@ -222,7 +222,7 @@ export function ContextMenu() {
             {edit}
             {target.sel.kind === 'box' && (
               <button onClick={run(() => rotateSelection(90))}>
-                ⟳ Повернуть на 90° <kbd>R</kbd>
+                ⟳ Повернуть на 90° <kbd>R</kbd>
               </button>
             )}
             {['box', 'points', 'route', 'countertop'].includes(target.sel.kind) && (
@@ -247,7 +247,7 @@ export function ContextMenu() {
             Снять выделение <kbd>Esc</kbd>
           </button>
         )}
-        <button onClick={run(fitView)}>⤢ Показать весь план</button>
+        <button onClick={run(fitView)}>⤢ Показать весь план</button>
       </div>
     </>
   );

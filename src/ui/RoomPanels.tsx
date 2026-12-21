@@ -1,3 +1,4 @@
+import { glazeRoom } from './WindowFill';
 // Свойства комнаты и список комнат (с порядком, номерами и «входит в состав»).
 import { useState } from 'react';
 import { renameRoom, selectedRoom } from '../commands/actions';
@@ -8,13 +9,19 @@ import { roomWalls } from '../model/roomOps';
 import { ROOM_TYPES, type RoomTypeId } from '../model/roomTypes';
 import { formatArea, formatLengthWithUnit } from '../model/units';
 import { setSelection, setSettings, useEditor } from '../store/editor';
-import { LengthField, NumberField, Section, SectionGroup, TextField } from './fields';
+import { savePrefs } from '../store/uiPrefs';
+import { Check, LengthField, NumberField, Section, SectionGroup, TextField } from './fields';
+import { levelsSummary, RoomLevelsBlock } from './RoomLevels';
 import { setWorkspace } from './workspace';
 
 export function RoomProps() {
   const project = useEditor((s) => s.project);
   const room = selectedRoom();
   const [rotate, setRotate] = useState(0);
+  const diagonals = useEditor((s) => s.roomDiagonals);
+  // только что обвели перепад — раздел «Уровни» раскрыт
+  const focus = useEditor((s) => s.finishFocus);
+  const levelFocus = focus && getActiveVariant(project).levelZones?.[focus] ? focus : null;
   if (!room) return <p className="muted">Комната больше не замкнута.</p>;
   const unit = project.settings.unit;
   const rooms = getDerived(getActiveVariant(project), project.settings.roomSort).rooms;
@@ -39,6 +46,9 @@ export function RoomProps() {
           ))}
         </select>
       </label>
+      <button onClick={() => glazeRoom(room)} title="Выбрать наружные стены комнаты и поставить на них окна">
+        {room.type === 'balcony' ? 'Остеклить балкон' : 'Окна на наружные стены'}
+      </button>
       <div className="kv-grid">
         <div className="kv">
           <span>Площадь (чистовая)</span>
@@ -61,14 +71,32 @@ export function RoomProps() {
           <span>{formatArea(room.boxesArea)}</span>
         </div>
       )}
+      <button
+        title="Неровная комната: впишите измеренные стороны и диагонали — программа построит точную форму"
+        disabled={project.layers.walls.locked}
+        onClick={() => useEditor.setState({ measureRoom: room.labelPoint })}
+      >
+        Обмер по диагоналям…
+      </button>
+      <Check
+        label="Показывать диагонали на плане"
+        checked={diagonals}
+        onChange={(roomDiagonals) => {
+          savePrefs({ roomDiagonals });
+          useEditor.setState({ roomDiagonals });
+        }}
+      />
 
       {/* дополнительные разделы закрыты; новый объект — все закрыты (ТЗ «Регрессии» §13.2) */}
-      <SectionGroup key={room.key}>
+      <SectionGroup key={room.key + (levelFocus ?? '')} initial={levelFocus ? 'levels' : null}>
+        <Section id="levels" title="Уровни" summary={levelsSummary(getActiveVariant(project), room)}>
+          <RoomLevelsBlock room={room} />
+        </Section>
         <Section title="Стены" summary={`несущие ${Math.round(thick('bearing'))} · перегородки ${Math.round(thick('partition'))} мм`}>
           <RoomWallsBlock room={room} bearing={thick('bearing')} partition={thick('partition')} />
         </Section>
         <Section title="Пол и отделка">
-          <p className="muted small">Покрытие пола, слои и отметки — в рабочем пространстве «Отделка» (комната останется выбранной).</p>
+          <p className="muted small">Покрытие пола и слои — в рабочем пространстве «Отделка» (комната останется выбранной).</p>
           <button onClick={() => setWorkspace('finish')}>Открыть в «Отделке»</button>
         </Section>
         {room.zones.length > 0 && (
@@ -142,13 +170,17 @@ export function RoomsList() {
   const mains = d.rooms.filter((r) => !r.partOf);
   return (
     <div className="rooms-list">
-      <div className="segmented small-seg sort-seg" role="group" aria-label="Порядок комнат">
-        <span className="sort-seg-label">Порядок:</span>
-        {SORTS.map((s) => (
-          <button aria-pressed={!!(sort === s.id)} key={s.id} title={s.hint} className={sort === s.id ? 'active' : ''} onClick={() => setSettings({ roomSort: s.id })}>
-            {s.label}
-          </button>
-        ))}
+      <div className="sort-row">
+        <span className="sort-seg-label" id="room-sort-label">
+          Порядок:
+        </span>
+        <div className="segmented small-seg sort-seg" role="group" aria-labelledby="room-sort-label">
+          {SORTS.map((s) => (
+            <button aria-pressed={!!(sort === s.id)} key={s.id} title={s.hint} className={sort === s.id ? 'active' : ''} onClick={() => setSettings({ roomSort: s.id })}>
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
       {d.rooms.length === 0 && <p className="muted">Комнат пока нет: замкните контур стенами или нарисуйте «Комнату».</p>}
       <ul className="rooms">

@@ -3,7 +3,7 @@
 import { openingName } from '../model/items';
 import { useState } from 'react';
 import { getDerived } from '../geometry/derived';
-import { heatLayout } from '../geometry/heating';
+import { heatLayout } from '../geometry/eng/heating';
 import { pointLayer, pointPos, routePoints } from '../model/eng';
 import { pointType, SYSTEM_NAMES, systemLayer } from '../model/engCatalog';
 import { getActiveVariant } from '../model/factory';
@@ -77,12 +77,12 @@ function groups(v: Variant, unit: Parameters<typeof formatLength>[1]): Group[] {
   });
   out.push({
     id: 'boxes',
-    title: 'Короба',
+    title: 'Короба, колонны, балки',
     layer: 'walls',
     rows: Object.values(v.boxes).map((b) => ({
       key: b.id,
       text: b.name || 'Короб',
-      note: b.shape === 'rect' ? `${L(b.width)} × ${L(b.depth)}` : 'по контуру',
+      note: b.round ? `⌀ ${L(b.width)}` : b.shape === 'rect' ? `${L(b.width)} × ${L(b.depth)}` : 'по контуру',
       sel: { kind: 'box', ids: [b.id] },
       at: b.shape === 'rect' ? { x: b.x, y: b.y } : center(b.points),
     })),

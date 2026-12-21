@@ -3,10 +3,10 @@
 import { useRef, useState } from 'react';
 import { floorForRooms, floorSwapCompares, swapOptions } from '../commands/floorActions';
 import { ceilingForRooms, roomWallFinishes, wallsForRooms } from '../commands/wallCeilingActions';
-import { ceilingLines } from '../geometry/ceiling';
+import { ceilingLines } from '../geometry/finish/ceiling';
 import { getDerived, type NamedRoom } from '../geometry/derived';
-import { floorPieces } from '../geometry/floorFinish';
-import { wallPieces } from '../geometry/wallFinish';
+import { floorPieces } from '../geometry/finish/floorFinish';
+import { wallPieces } from '../geometry/finish/wallFinish';
 import { getActiveVariant } from '../model/factory';
 import type { FinishMaterial } from '../model/finish';
 import { allMaterials, CATEGORY_INFO, getMaterial } from '../model/finishCatalog';

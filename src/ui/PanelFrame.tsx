@@ -1,4 +1,5 @@
 // Правая панель: закреплённая шапка (что это, «Новый» / «Редактирование», свернуть) и закреплённые действия внизу.
+import { boxRoleName } from '../geometry/walls/boxes';
 import { openingName } from '../model/items';
 import { CATEGORY_INFO, getMaterial } from '../model/finishCatalog';
 import { alignSelectionToWall, deleteSelection, duplicateSelection, rotateSelection, selectedRoom } from '../commands/actions';
@@ -6,7 +7,7 @@ import { saveAsMyModule } from '../commands/myModuleActions';
 import { mirrorCabinet, mirrorKind } from '../commands/cabinetActions';
 import { cabinetOf } from '../model/cabinet';
 import { rotateRoomBy } from '../commands/roomActions';
-import { DOOR_STYLES, DOOR_TYPES, doorLeafStyle, doorMechanism } from '../geometry/doors';
+import { DOOR_STYLES, DOOR_TYPES, doorLeafStyle, doorMechanism } from '../geometry/walls/doors';
 import { catalogEntry } from '../model/catalog';
 import { pointType, SYSTEM_NAMES } from '../model/engCatalog';
 import { pointSystem } from '../model/eng';
@@ -15,6 +16,7 @@ import { roomType } from '../model/roomTypes';
 import { setPanelCollapsed, useEditor, type ToolId } from '../store/editor';
 import { switchTool, TOOL_NAMES } from '../tools';
 import { Icon } from './icons';
+import { hasBalconyDoor } from '../model/windowLayout';
 
 type EditorState = ReturnType<typeof useEditor.getState>;
 
@@ -46,7 +48,7 @@ function headOf(s: EditorState): Head {
     }
     if (s.tool === 'opening') return { title: openingName(s.openingTemplate, true), type: 'Инструмент', status: 'new' };
     if (s.tool === 'wall') return { title: s.newWall.kind === 'virtual' ? 'Граница' : 'Стена', type: 'Инструмент' };
-    return { title: TOOL_NAMES[s.tool], type: 'Инструмент' };
+    return { title: s.tool === 'box' ? boxRoleName(s.boxTemplate) : TOOL_NAMES[s.tool], type: 'Инструмент' };
   }
   const v = getActiveVariant(s.project);
   const sel = s.selection;
@@ -75,7 +77,7 @@ function headOf(s: EditorState): Head {
         o.kind === 'door'
           ? `${DOOR_TYPES.find((t) => t.id === doorMechanism(o))?.label ?? ''}${look !== 'solid' ? ', ' + (DOOR_STYLES.find((t) => t.id === look)?.label.toLowerCase() ?? '') : ''}`
           : undefined;
-      return edit(openingName(o, true), o.kind === 'door' ? `${o.entrance ? 'входная, ' : ''}${door ?? ''}` : o.kind === 'window' && o.balconyDoor ? 'с балконной дверью' : undefined);
+      return edit(openingName(o, true), o.kind === 'door' ? `${o.entrance ? 'входная, ' : ''}${door ?? ''}` : hasBalconyDoor(o) ? 'с балконной дверью' : undefined);
     }
     case 'furniture': {
       const f = v.furniture[sel.ids[0]];
@@ -83,7 +85,7 @@ function headOf(s: EditorState): Head {
       return edit(f?.name ?? 'Мебель', f ? `${catalogEntry(f.type)?.category ?? 'Мебель'} · ${dims(f)}` : undefined);
     }
     case 'box':
-      return edit(sel.ids.length > 1 ? `Коробов: ${sel.ids.length}` : 'Короб', 'Шахта, стояк');
+      return edit(sel.ids.length > 1 ? `Выбрано: ${sel.ids.length}` : boxRoleName(v.boxes[sel.ids[0]] ?? {}), sel.ids.length > 1 ? 'Короба, колонны, балки' : v.boxes[sel.ids[0]]?.role ? 'Конструкция' : 'Шахта, стояк');
     case 'countertop':
       return edit('Столешница', 'Кухня');
     case 'points': {

@@ -2,8 +2,8 @@
 // у выбранного — прямые швы тянутся мышью, ниже таблица кусков и плит.
 import { useRef, useState } from 'react';
 import { updateCountertopAction } from '../commands/countertopActions';
-import { cutoutPolygon } from '../geometry/countertop';
-import { slabChoices, slabToWorld, type SlabPart, type SlabVariant } from '../geometry/countertopSlabs';
+import { cutoutPolygon } from '../geometry/kitchen/countertop';
+import { slabChoices, slabToWorld, type SlabPart, type SlabVariant } from '../geometry/kitchen/countertopSlabs';
 import type { SlabSpec } from '../model/estimateSettings';
 import type { Countertop, Point } from '../model/types';
 

@@ -2,7 +2,7 @@
 // Ссылка — только http(s), открывается в новой вкладке; «Для всех таких (N)» — та же цена и ссылка у одинаковых предметов.
 import { useEffect, useState } from 'react';
 import { setGoodsPrice, sameIds } from '../commands/goodsActions';
-import type { GoodsTarget } from '../geometry/estimateGoods';
+import type { GoodsTarget } from '../geometry/finish/estimateGoods';
 import { getActiveVariant } from '../model/factory';
 import type { Id } from '../model/types';
 import { flash, useEditor } from '../store/editor';
@@ -103,7 +103,7 @@ export function PriceLinkFields({
 /** Раздел «Цена и ссылка» предмета мебели / столешницы / точки / трассы — читает и пишет само поле предмета. */
 export function GoodsShopSection({ target, id }: { target: GoodsTarget; id: Id }) {
   const v = useEditor((s) => getActiveVariant(s.project));
-  const coll: Record<Id, { price?: number; url?: string; paid?: boolean }> = target === 'furniture' ? v.furniture : target === 'countertop' ? v.countertops : target === 'point' ? v.points : v.routes;
+  const coll: Record<Id, { price?: number; url?: string; paid?: boolean }> = target === 'furniture' ? v.furniture : target === 'countertop' ? v.countertops : target === 'point' ? v.points : target === 'opening' ? v.openings : v.routes;
   const o = coll[id];
   if (!o) return null;
   const same = sameIds(target, id, v);

@@ -21,13 +21,15 @@ import {
   updateCeilingZone,
   updateWallFinish,
 } from '../commands/wallCeilingActions';
-import { ceilingInfo, ceilingLines, ceilingOfRoom, decorAmount, DECOR_NAMES } from '../geometry/ceiling';
+import { setRoomCeiling } from '../commands/levelActions';
+import { ownCeiling, roomSlab } from '../geometry/walls/levels';
+import { ceilingInfo, ceilingLines, ceilingOfRoom, decorAmount, DECOR_NAMES } from '../geometry/finish/ceiling';
 import type { NamedRoom } from '../geometry/derived';
-import { roomSurfaces, wallSideRooms } from '../geometry/surfaces';
+import { roomSurfaces, wallSideRooms } from '../geometry/walls/surfaces';
 import { chooseOnLeft } from './FinishMulti';
-import { coatsOf, regionName, sideFrame, sideNetArea, wallPieces, wallQuantity, type Quantity } from '../geometry/wallFinish';
+import { coatsOf, regionName, sideFrame, sideNetArea, wallPieces, wallQuantity, type Quantity } from '../geometry/finish/wallFinish';
 import { getActiveVariant } from '../model/factory';
-import { isWallTile } from '../geometry/wallLayout';
+import { isWallTile } from '../geometry/finish/wallLayout';
 import { WallLayoutPanel } from './WallLayoutPanel';
 import type { CeilingDecorKind, FinishCategory, FinishSurfaceKind, WallFinish, WallRegion } from '../model/finish';
 import { allMaterials, CATEGORY_INFO, getMaterial, UNIT_NAMES } from '../model/finishCatalog';
@@ -152,23 +154,23 @@ export function WallSideFinish({ wallId }: { wallId: Id }) {
       ))}
       <div className="floor-actions">
         <button onClick={() => applyToWall(wallId, [side], list.find((w) => w.region.kind === 'full')?.materialId ?? def)} title="Основная отделка всей стороны (прежняя основная заменяется)">
-          + Вся сторона
+          + Вся сторона
         </button>
         <button
           onClick={() => addWallFinish(wallId, side, { kind: 'band', from: 850, to: 1450 }, 'std-wallTile', { apron: roomType === 'kitchen' || roomType === 'kitchenLiving' })}
           title="Полоса по высоте: фартук, панели низа"
         >
-          + Полоса
+          + Полоса
         </button>
         <button onClick={() => addWallFinish(wallId, side, { kind: 'rect', x0: frame.from + 200, x1: frame.from + 1200, y0: 900, y1: 1900 }, def)} title="Прямоугольный участок (акцент, панно)">
-          + Участок
+          + Участок
         </button>
       </div>
       <div className="floor-actions">
         <button onClick={() => applyToWall(wallId, ['min', 'max'], list.find((w) => w.region.kind === 'full')?.materialId ?? def)} title="Основная отделка с обеих сторон стены">
           Обе стороны стены
         </button>
-        <button onClick={() => openElevation(wallId)}>▭ Развёртка</button>
+        <button onClick={() => openElevation(wallId)}>▭ Развёртка</button>
       </div>
     </div>
   );
@@ -375,14 +377,15 @@ export function RoomCeilingBlock({ room }: { room: NamedRoom }) {
   const c = ceilingOfRoom(v, labelId);
   const locked = project.layers.finish?.locked;
   const m = getMaterial(project, c?.materialId);
-  const wallH = Math.max(0, ...room.sides.map((s) => v.walls[s.wallId]?.height ?? 0));
+  const wallH = roomSlab(v, room);
+  const ownH = ownCeiling(v, labelId);
   const head = (
     <div className="floor-main open">
       <div className="floor-main-head static">
         <span className="mat-swatch big" style={m ? swatchStyle(m, c?.color) : { background: 'transparent', borderStyle: 'dashed' }} />
         <span className="mat-text">
           <b>{c ? (m?.name ?? 'основное покрытие снято') : 'Потолок не задан'}</b>
-          <small>Основное покрытие{c ? ` · высота ${Math.round(c.height ?? wallH)} мм` : ''}</small>
+          <small>Основное покрытие{c ? ` · высота ${Math.round(ownH ?? wallH)} мм` : ''}</small>
         </span>
       </div>
       <div className="pair-buttons">
@@ -404,14 +407,20 @@ export function RoomCeilingBlock({ room }: { room: NamedRoom }) {
         <Section id="main" title="Основное покрытие" summary={info ? formatArea(info.zones.length ? info.main.area : info.roomArea) : undefined}>
           <ColorRow value={c.color} base={m?.color} onChange={(color) => setCeiling(labelId, { color }, 'Цвет потолка')} />
           {m?.usage && <NumberField label="Слоёв" value={coatsOf(m, c.coats)} suffix="" decimals={0} min={1} max={5} onCommit={(coats) => setCeiling(labelId, { coats: Math.round(coats) })} />}
-          <OptNumberField label="Высота потолка" value={c.height} suffix="мм" decimals={0} placeholder={`${wallH}`} onCommit={(height) => setCeiling(labelId, { height }, 'Высота потолка')} />
+          <OptNumberField label="Высота потолка" value={ownH} suffix="мм" decimals={0} placeholder={`${wallH}`} onCommit={(height) => setRoomCeiling(labelId, height)} />
           <p className="muted small">
-            {c.height === undefined ? `По высоте стен (${wallH} мм).` : 'Задана вручную — очистите поле, чтобы снова считать по стенам.'}
+            {ownH === undefined ? `По высоте стен (${wallH} мм).` : 'Задана вручную — очистите поле, чтобы снова считать по стенам.'}
             {info ? ` Площадь ${formatArea(info.roomArea)}${info.zones.length ? `, основной уровень ${formatArea(info.main.area)}` : ''} · периметр ${num(info.perimeter / 1000)} м` : ''}
           </p>
         </Section>
         <Section id="zones" title="Зоны и уровни" summary={`${info?.zones.length ?? 0}`}>
           {info?.zones.map((z, i) => {
+            if (z.fromLevel)
+              return (
+                <p key={z.zone.id} className="muted small">
+                  {z.zone.name} −{Math.round(z.zone.drop)} мм · {formatArea(z.area)} — уровень задан в «Проектировании» (комната → «Уровни»).
+                </p>
+              );
             const open = zoneOpen === z.zone.id;
             const zm = getMaterial(project, z.zone.materialId ?? c.materialId);
             return (
@@ -471,10 +480,10 @@ export function RoomCeilingBlock({ room }: { room: NamedRoom }) {
           ) : (
             <div className="pair-buttons">
               <button onClick={() => setFrame({ w: 300, drop: 100 })} title="Полоса у стен ниже основного уровня">
-                + Короб по периметру
+                + Короб по периметру
               </button>
               <button onClick={() => switchTool('ceilingArea')} title="Обвести часть потолка: свой материал, цвет или уровень">
-                + Зона мышью
+                + Зона мышью
               </button>
             </div>
           )}

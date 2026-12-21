@@ -1,6 +1,6 @@
 import { getDerived } from '../geometry/derived';
-import { roomAt } from '../geometry/rooms';
-import { mechanismGeom } from '../geometry/mechanism';
+import { roomAt } from '../geometry/walls/rooms';
+import { mechanismGeom } from '../geometry/kitchen/mechanism';
 import { getActiveVariant } from '../model/factory';
 import { View3D, type CameraView, type WallMode } from '../render/View3D';
 import { useEditor } from '../store/editor';
@@ -175,7 +175,7 @@ export function View3DArea() {
             onClick={() => set({ camera, reset: v3.reset + 1, ...(camera === 'wall' && wallSel ? { wall: wallSel } : {}) })}
             title={`Вернуть стандартный ракурс (${VIEW_NAMES[camera].toLowerCase()}) для того, что показано: ${scope === 'flat' ? 'вся квартира' : scope === 'room' ? 'комната' : 'выбранное'}`}
           >
-            ⟲ Сбросить ракурс
+            ⟲ Сбросить ракурс
           </button>
         </div>
         <div className="segmented">

@@ -1,6 +1,6 @@
 // Тёплый пол: вкладка в каталоге «Инженерия», параметры инструмента, свойства выбранной зоны.
 import { deleteHeatZone, newHeatGroup, updateHeatZone } from '../commands/heatActions';
-import { heatAngle, heatLayout, heatObstacle } from '../geometry/heating';
+import { heatAngle, heatLayout, heatObstacle } from '../geometry/eng/heating';
 import { getActiveVariant } from '../model/factory';
 import type { HeatZone, Id } from '../model/types';
 import { setSelection, useEditor } from '../store/editor';
@@ -12,7 +12,7 @@ const m2 = (mm2: number) => num(mm2 / 1e6, 2);
 
 /** Пометка: это не проект электрика. */
 export function HeatDisclaimer() {
-  return <p className="muted small heat-note">⚠ Проектная визуализация: раскладку, мощность и подключение проверяет специалист (электрик).</p>;
+  return <p className="muted small heat-note">⚠ Проектная визуализация: раскладку, мощность и подключение проверяет специалист (электрик).</p>;
 }
 
 function TemplatePicker() {
@@ -193,7 +193,7 @@ export function HeatProps({ id }: { id: Id }) {
               {v.groups[g]?.name}
             </option>
           ))}
-          <option value="__new">+ новая группа «Тёплый пол»</option>
+          <option value="__new">+ новая группа «Тёплый пол»</option>
         </select>
       </label>
       {blockers.length > 0 && <p className="muted small">Под мебелью не греем. Предмет на ножках (кровать, диван) — у предмета галочка «Можно над тёплым полом».</p>}

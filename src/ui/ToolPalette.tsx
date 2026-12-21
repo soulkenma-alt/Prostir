@@ -1,5 +1,6 @@
+import { startWindowFill } from './WindowFill';
 // Слева: узкая полоса значков-категорий и раскрывающийся рядом каталог (инструменты, библиотека мебели, инженерия).
-// На телефоне полоса — внизу, каталог выезжает над ней.
+// На телефоне полоса — внизу, каталог выезжает над ней.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { WORKSPACE_CATALOGS, WORKSPACE_NAMES } from './workspace';
 import { defaultNiche, defaultOpening } from '../model/factory';
@@ -18,12 +19,16 @@ import { Icon, type IconName } from './icons';
 
 type EditorState = ReturnType<typeof useEditor.getState>;
 
+import { boxTemplateFor } from '../geometry/walls/boxes';
+
 interface Item {
   key: string;
   icon: IconName;
   label: string;
   hint: string;
   hotkey?: string;
+  /** Заголовок группы в списке категории. */
+  group?: string;
   active: (s: EditorState) => boolean;
   run: () => void;
 }
@@ -45,12 +50,12 @@ const opening = (kind: OpeningKind, icon: IconName, label: string, hint: string)
   hint,
   active: (s) => s.tool === 'opening' && s.openingTemplate.kind === kind,
   run: () => {
-    if (useEditor.getState().openingTemplate.kind !== kind) useEditor.setState({ openingTemplate: defaultOpening(kind) });
+    if (useEditor.getState().openingTemplate.kind !== kind) useEditor.setState({ openingTemplate: defaultOpening(kind), openingAuto: true });
     switchTool('opening');
   },
 });
 
-/** Отверстие (сквозное) или ниша (несквозная): форма, размеры, высота — в панели и на развёртке. */
+/** Отверстие (сквозное) или ниша (несквозная): форма, размеры, высота — в панели и на развёртке. */
 const hole = (niche: boolean): Item => ({
   key: niche ? 'opening-niche' : 'opening-hole',
   icon: niche ? 'niche' : 'hole',
@@ -59,17 +64,30 @@ const hole = (niche: boolean): Item => ({
   active: (s) => s.tool === 'opening' && s.openingTemplate.kind === 'hole' && (s.openingTemplate.cut?.kind === 'recess') === niche,
   run: () => {
     const t = useEditor.getState().openingTemplate;
-    if (t.kind !== 'hole' || (t.cut?.kind === 'recess') !== niche) useEditor.setState({ openingTemplate: niche ? defaultNiche() : defaultOpening('hole') });
+    if (t.kind !== 'hole' || (t.cut?.kind === 'recess') !== niche) useEditor.setState({ openingTemplate: niche ? defaultNiche() : defaultOpening('hole'), openingAuto: true });
     switchTool('opening');
   },
 });
 
-/** Комната произвольной формы: стены кликами по углам, замкнуть — клик по первой точке (тот же инструмент «Стена»). */
+/** Короб, колонна или балка — один инструмент с разными заготовками. */
+const boxKind = (role: 'column' | 'beam' | undefined, icon: IconName, label: string, hint: string): Item => ({
+  key: role ?? 'box',
+  icon,
+  label,
+  hint,
+  active: (s) => s.tool === 'box' && s.boxTemplate.role === role,
+  run: () => {
+    if (useEditor.getState().boxTemplate.role !== role) useEditor.setState({ boxTemplate: boxTemplateFor(role) });
+    switchTool('box');
+  },
+});
+
+/** Комната произвольной формы: стены кликами по углам, замкнуть — клик по первой точке (тот же инструмент «Стена»). */
 const roomPoly: Item = {
   key: 'roomPoly',
   icon: 'roomPoly',
   label: 'Комната по контуру',
-  hint: 'Г-, Т-образная, многоугольная: клик в каждом углу, замкнуть — по первой точке',
+  hint: 'Клик в каждом углу, замкнуть — по первой точке',
   active: () => false,
   run: () => {
     const s = useEditor.getState();
@@ -78,12 +96,15 @@ const roomPoly: Item = {
   },
 };
 
+/** Те же инструменты под общим заголовком группы. */
+const inGroup = (group: string, items: Item[]): Item[] => items.map((it) => ({ ...it, group }));
+
 /** Стена нужного вида: обычная или условная граница. */
 const wallKind = (virtual: boolean): Item => ({
   key: virtual ? 'boundary' : 'wall',
   icon: virtual ? 'boundary' : 'wall',
   label: virtual ? 'Граница' : 'Стена',
-  hint: virtual ? 'Пунктир без толщины: делит пространство на комнаты или комнату на зоны' : 'Кликами по точкам; длину можно набрать цифрами',
+  hint: virtual ? 'Пунктир без толщины: делит на комнаты или зоны' : 'Кликами по точкам, длину — цифрами',
   hotkey: virtual ? undefined : 'W',
   active: (s) => s.tool === 'wall' && (s.newWall.kind === 'virtual') === virtual,
   run: () => {
@@ -99,7 +120,7 @@ interface Category {
   icon: IconName;
   label: string;
   title: string;
-  /** Инструменты категории; у мебели и инженерии вместо списка — своя библиотека. */
+  /** Инструменты категории; у мебели и инженерии вместо списка — своя библиотека. */
   items?: Item[];
   /** Какие инструменты относятся к категории (подсветка значка). */
   tools: ToolId[];
@@ -113,10 +134,10 @@ export const CATEGORIES: Category[] = [
     title: 'Выбор',
     tools: ['select', 'marquee', 'pan', 'calibrate', 'measure'],
     items: [
-      tool('select', 'select', 'Выбор', 'Клик — выбрать, перетащить — сдвинуть', 'V'),
+      tool('select', 'select', 'Выбор', 'Клик — выбрать, перетащить — сдвинуть', 'V'),
       tool('marquee', 'marquee', 'Рамкой', 'Выбрать несколько: мебель, иначе стены; Shift — добавить к выбранным'),
       tool('pan', 'pan', 'Рука', 'Двигать план; также пробел или ПКМ', 'H'),
-      tool('measure', 'measure', 'Рулетка', 'Два клика — расстояние между точками', 'M'),
+      tool('measure', 'measure', 'Рулетка', 'Два клика — расстояние между точками', 'M'),
     ],
   },
   {
@@ -124,16 +145,28 @@ export const CATEGORIES: Category[] = [
     icon: 'wall',
     label: 'Планировка',
     title: 'Планировка',
-    tools: ['wall', 'rect', 'split', 'splitRoom', 'parallel', 'box'],
+    tools: ['wall', 'rect', 'split', 'splitRoom', 'parallel', 'box', 'floorLevel', 'ceilingLevel'],
     items: [
-      wallKind(false),
-      tool('rect', 'rect', 'Комната прямоугольником', 'Два клика или «ширина × длина»'),
-      roomPoly,
-      tool('parallel', 'parallel-wall', 'Параллельная стена', 'Клик по стене, затем расстояние в свету — стена через всю комнату'),
-      tool('splitRoom', 'split-room', 'Разделить комнату', 'Перегородка поперёк комнаты от выбранной стены до противоположной'),
-      tool('split', 'split', 'Разделить стену', 'Клик по стене — разделить в этой точке'),
-      tool('box', 'shaft', 'Короб', 'Шахта, стояк: прямоугольный или по контуру'),
-      wallKind(true),
+      ...inGroup('Стены и комнаты', [
+        wallKind(false),
+        tool('rect', 'rect', 'Комната прямоугольником', 'Два клика или «ширина × длина»'),
+        roomPoly,
+        tool('parallel', 'parallel-wall', 'Параллельная стена', 'На заданном расстоянии через всю комнату'),
+        wallKind(true),
+      ]),
+      ...inGroup('Разделить', [
+        tool('splitRoom', 'split-room', 'Разделить комнату', 'Перегородка от стены до противоположной'),
+        tool('split', 'split', 'Разделить стену', 'Клик по стене — разрез в этой точке'),
+      ]),
+      ...inGroup('Короба, колонны, балки', [
+        boxKind(undefined, 'shaft', 'Короб', 'Шахта, стояк: прямоугольник или контур'),
+        boxKind('column', 'column', 'Колонна', 'Прямоугольная, круглая или контур'),
+        boxKind('beam', 'beam', 'Балка', 'Под потолком: начало и конец'),
+      ]),
+      ...inGroup('Перепады', [
+        tool('floorLevel', 'floorLevel', 'Перепад пола', 'Подиум, ступенька, приямок'),
+        tool('ceilingLevel', 'ceilingLevel', 'Перепад потолка', 'Часть комнаты с потолком ниже'),
+      ]),
     ],
   },
   {
@@ -145,6 +178,17 @@ export const CATEGORIES: Category[] = [
     items: [
       opening('door', 'door', 'Дверь', 'Межкомнатная или входная; клик по стене'),
       opening('window', 'window', 'Окно', 'Створки, подоконник, балконный блок'),
+      {
+        key: 'window-fill',
+        icon: 'window',
+        label: 'Окна на стены',
+        hint: 'Ряд окон на выбранные стены или сплошное остекление балкона',
+        active: () => false,
+        run: () => {
+          switchTool('select');
+          startWindowFill();
+        },
+      },
       opening('passage', 'passage', 'Проём', 'Без двери: прямоугольный, арка, скруглённый'),
       hole(false),
       hole(true),
@@ -156,14 +200,14 @@ export const CATEGORIES: Category[] = [
 ];
 
 /** Каталоги-библиотеки не закрываются после каждого добавления. */
-const LIBRARY: CatalogId[] = ['furniture', 'eng', 'finish', 'fcolor', 'froller', 'ffloor', 'fwalls', 'fceiling', 'fzones', 'flayout'];
+const LIBRARY: CatalogId[] = ['furniture', 'eng', 'finish', 'fcolor', 'froller', 'fstyle', 'ffloor', 'fwalls', 'fceiling', 'fzones', 'flayout'];
 
 /** Полоса значков-категорий. */
 export function ToolPalette() {
   const curTool = useEditor((s) => s.tool);
   const catalog = useEditor((s) => s.catalog);
   const ws = useEditor((s) => s.workspace);
-  // «Отделка» — своё меню из 10 разделов с иконками Lucide (FinishMenu.tsx)
+  // «Отделка» — своё меню из 10 разделов с иконками Lucide (FinishMenu.tsx)
   if (ws === 'finish') return <FinishPalette curTool={curTool} catalog={catalog} />;
   return (
     <nav className="tool-palette" aria-label={WORKSPACE_NAMES[ws]}>
@@ -173,7 +217,7 @@ export function ToolPalette() {
           data-cat={c.id}
           className={`tp-btn ${catalog === c.id ? 'open' : ''} ${c.tools.includes(curTool) ? 'active' : ''}`}
           onClick={() => {
-            // «Выбор» — сразу инструмент выбора; категория раскрывается как у остальных
+            // «Выбор» — сразу инструмент выбора; категория раскрывается как у остальных
             if (c.id === 'select' && catalog !== 'select') switchTool('select');
             toggleCatalog(c.id);
           }}
@@ -189,10 +233,10 @@ export function ToolPalette() {
   );
 }
 
-/** Положение прокрутки каждой категории — пока приложение открыто. */
+/** Положение прокрутки каждой категории — пока приложение открыто. */
 const scrollPos = new Map<CatalogId, number>();
 
-/** Раскрытый каталог выбранной категории. Закрыть — инструмент остаётся. */
+/** Раскрытый каталог выбранной категории. Закрыть — инструмент остаётся. */
 export function CatalogDrawer() {
   const catalog = useEditor((s) => s.catalog);
   const pinned = useEditor((s) => s.catalogPinned);
@@ -201,7 +245,7 @@ export function CatalogDrawer() {
   const panelCollapsed = useEditor((s) => s.panelCollapsed);
   const panelWide = useEditor((s) => s.panelWide);
   const win = useWindowWidth();
-  // закреплённый, но плану не хватает места (планшет) — поверх плана, как незакреплённый
+  // закреплённый, но плану не хватает места (планшет) — поверх плана, как незакреплённый
   const docked = pinned && layoutFit(win, width, panelCollapsed ? 34 : panelWidth(win, panelWide, useEditor.getState().panelUserWidth)).catalogDocked;
   const state = useEditor();
   const body = useRef<HTMLDivElement>(null);
@@ -210,7 +254,7 @@ export function CatalogDrawer() {
     if (catalog && body.current) body.current.scrollTop = scrollPos.get(catalog) ?? 0;
   }, [catalog]);
 
-  // незакреплённый каталог инструментов закрывается кликом по плану (у библиотек — нет: ставим подряд)
+  // незакреплённый каталог инструментов закрывается кликом по плану (у библиотек — нет: ставим подряд)
   useEffect(() => {
     if (!catalog || docked || LIBRARY.includes(catalog)) return;
     const onDown = (e: PointerEvent) => {
@@ -241,7 +285,7 @@ export function CatalogDrawer() {
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
-    // палец ушёл в жест браузера / окно потеряло указатель — завершить так же, иначе край «залипает» за указателем
+    // палец ушёл в жест браузера / окно потеряло указатель — завершить так же, иначе край «залипает» за указателем
     window.addEventListener('pointercancel', up);
   };
 
@@ -256,7 +300,12 @@ export function CatalogDrawer() {
   } else if (cat.items) {
     content = (
       <div className="cat-tools">
-        {cat.items.map((it) => (
+        {cat.items.map((it, i) => [
+          it.group && it.group !== cat.items![i - 1]?.group && (
+            <div key={`g-${it.group}`} className="cat-group-head">
+              {it.group}
+            </div>
+          ),
           <button
             key={it.key}
             data-item={it.key}
@@ -274,10 +323,10 @@ export function CatalogDrawer() {
                 {it.label}
                 {it.hotkey && <kbd>{it.hotkey}</kbd>}
               </b>
-              <small>{it.key === 'select' && state.workspace === 'finish' ? 'Клик — выбрать объект; форма и положение меняются в «Проектировании»' : it.hint}</small>
+              <small>{it.key === 'select' && state.workspace === 'finish' ? 'Клик — выбрать объект; форма и положение меняются в «Проектировании»' : it.hint}</small>
             </span>
-          </button>
-        ))}
+          </button>,
+        ])}
         {cat.id === 'select' && <ObjectTree />}
       </div>
     );
@@ -291,7 +340,7 @@ export function CatalogDrawer() {
 
   return (
     <div className={`catalog ${docked ? 'pinned' : 'floating'} sheet-${sheet}`} style={{ width }}>
-      <div className="sheet-handle" {...sheetGrab()} title="Провести вверх — больше, вниз — закрыть">
+      <div className="sheet-handle" {...sheetGrab()} title="Провести вверх — больше, вниз — закрыть">
         <span />
       </div>
       <div className="flyout-head catalog-head">
@@ -330,7 +379,7 @@ function EngCatalog() {
   return <EngTree />;
 }
 
-/** На телефоне в «Отделке» — главный ряд «Выбор · Пол · Стены · Потолок · Ещё» (разбор «Отделки», этап 4). */
+/** На телефоне в «Отделке» — главный ряд «Выбор · Пол · Стены · Потолок · Ещё» (разбор «Отделки», этап 4). */
 const PHONE_MAIN = ['select', 'floor', 'walls', 'ceiling'];
 
 function usePhone(): boolean {
@@ -372,7 +421,7 @@ function FinishPalette({ curTool, catalog }: { curTool: string; catalog: Catalog
         <span className="tp-icon">
           <LIcon icon={m.icon} />
         </span>
-        <span className="tp-label">{m.label}</span>
+        <span className="tp-label">{m.short ?? m.label}</span>
       </button>
     );
   };

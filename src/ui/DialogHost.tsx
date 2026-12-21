@@ -244,6 +244,7 @@ function ChecklistDialog({ d, close }: { d: Extract<Dialog, { kind: 'checklist' 
   const [name, setName] = useState(d.name?.initial ?? '');
   const empty = !!d.needOne && checked.size === 0;
   const problem = d.problem?.([...checked]) ?? null;
+  const groups = [...new Set(d.items.map((i) => i.group ?? ''))];
   return (
     <>
       <h3>{d.title}</h3>
@@ -254,17 +255,45 @@ function ChecklistDialog({ d, close }: { d: Extract<Dialog, { kind: 'checklist' 
           <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </label>
       )}
-      <div className="check-list">
-        {d.items.map((i) => (
-          <label key={i.id} className="check">
-            <input type="checkbox" checked={checked.has(i.id)} disabled={i.disabled} onChange={() => toggle(i.id)} />
-            <span>
-              {i.label}
-              {i.hint && <span className="muted small"> — {i.hint}</span>}
-            </span>
-          </label>
-        ))}
-      </div>
+      {groups.map((g) => {
+        const items = d.items.filter((i) => (i.group ?? '') === g);
+        const free = items.filter((i) => !i.disabled);
+        const setAll = (on: boolean) =>
+          setChecked((cur) => {
+            const next = new Set(cur);
+            for (const i of free) if (on) next.add(i.id);
+            else next.delete(i.id);
+            return next;
+          });
+        return (
+          <div key={g || 'all'} className="check-group">
+            {d.groupButtons && g && (
+              <div className="check-group-head">
+                <strong>{g}</strong>
+                <span className="check-group-buttons">
+                  <button type="button" className="link-btn" disabled={free.every((i) => checked.has(i.id))} onClick={() => setAll(true)}>
+                    Выбрать все
+                  </button>
+                  <button type="button" className="link-btn" disabled={free.every((i) => !checked.has(i.id))} onClick={() => setAll(false)}>
+                    Снять все
+                  </button>
+                </span>
+              </div>
+            )}
+            <div className="check-list">
+              {items.map((i) => (
+                <label key={i.id} className="check">
+                  <input type="checkbox" checked={checked.has(i.id)} disabled={i.disabled} onChange={() => toggle(i.id)} />
+                  <span>
+                    {i.label}
+                    {i.hint && <span className="muted small"> — {i.hint}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+      })}
       {problem && (
         <p className="warn-text small" role="alert">
           {problem}

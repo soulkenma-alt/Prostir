@@ -198,7 +198,7 @@ function SnapToggles() {
       <Toggle label="Сетка" on={st.snapGrid} onClick={() => setSettings({ snapGrid: !st.snapGrid })} title="Привязка к сетке" />
       <Toggle label="45°" on={st.snapAngle} onClick={() => setSettings({ snapAngle: !st.snapAngle })} title="Привязка к углам 45°/90°" />
       <Toggle label="Объекты" on={st.snapObjects} onClick={() => setSettings({ snapObjects: !st.snapObjects })} title="Привязка к концам и серединам стен" />
-      <Toggle label="∟ 90°" on={st.lock90} onClick={() => setSettings({ lock90: !st.lock90 })} title="Жёсткая фиксация прямых углов 90°" />
+      <Toggle label="∟ 90°" on={st.lock90} onClick={() => setSettings({ lock90: !st.lock90 })} title="Жёсткая фиксация прямых углов 90°" />
       <Toggle
         label={
           <>

@@ -1,6 +1,6 @@
 // Смета отделки (п. 57): окно с таблицей — помещение [Все ▾], по помещениям / сводно, цены правятся прямо в таблице
 // (пусто — не задана, не 0), работы и доп. расходы, итог; скопировать (TSV) или скачать CSV.
-import { countertopSlabs } from '../geometry/countertopSlabs';
+import { countertopSlabs } from '../geometry/kitchen/countertopSlabs';
 import { estimateSettings, slabFor } from '../model/estimateSettings';
 import { FurniturePartsBlock, SlabsBlock } from './EstimateParts';
 import { useEffect, useRef, useState } from 'react';
@@ -9,8 +9,8 @@ import { createPortal } from 'react-dom';
 import { addAreaWorks, addExtra, areaWorksToAdd, deleteExtra, setMaterialPrice, updateExtra } from '../commands/estimateActions';
 import { finishList } from '../commands/finishOptionActions';
 import { getDerived } from '../geometry/derived';
-import { buildEstimate, estimateTable, SECTION_NAMES, type EstimateRow } from '../geometry/estimate';
-import { buildGoods, mergeGoods } from '../geometry/estimateGoods';
+import { buildEstimate, estimateTable, SECTION_NAMES, type EstimateRow } from '../geometry/finish/estimate';
+import { buildGoods, mergeGoods } from '../geometry/finish/estimateGoods';
 import { updateMaterial } from '../commands/finishActions';
 import { GoodsBlock, GoodsLink } from './EstimateGoods';
 import { getActiveVariant } from '../model/factory';
@@ -420,10 +420,10 @@ export function EstimateDialog({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="floor-actions">
             <button onClick={askWorks} title="Укладка пола, стены, потолок, плинтус — количество из сметы, цены пустые">
-              + Работы по площадям…
+              + Работы по площадям…
             </button>
-            <button onClick={() => addExtra('work')}>+ Работа</button>
-            <button onClick={() => addExtra('extra')}>+ Доп. расход</button>
+            <button onClick={() => addExtra('work')}>+ Работа</button>
+            <button onClick={() => addExtra('extra')}>+ Доп. расход</button>
           </div>
         )}
 

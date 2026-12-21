@@ -1,3 +1,4 @@
+import { WindowFillSection } from './WindowFill';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { MaterialProps } from './FinishPanels';
 import { FinishProperties } from './FinishProps';
@@ -12,6 +13,7 @@ import {
   addParallelWallAction,
   clearRelationAction,
   makeRelationAction,
+  alignToLineAction,
   setRoomAngleAction,
   toggleLengthLock,
   setCornerAngleAction,
@@ -27,16 +29,17 @@ import {
   setWallKindAction,
 } from '../commands/actions';
 import { dist } from '../geometry/vec';
-import { corners } from '../geometry/corners';
+import { corners } from '../geometry/walls/corners';
 import { getActiveVariant, LAYER_IDS, LAYER_NAMES } from '../model/factory';
 import { formatLength, formatLengthWithUnit } from '../model/units';
 import { stepNeighbor, wallAngleDeg, type WallAnchor } from '../model/ops';
-import { partnersOf } from '../geometry/pairs';
+import { partnersOf } from '../geometry/walls/pairs';
 import { angleBetween, cornerWalls, roomAngleAt, type CornerTurn } from '../model/wallConstraints';
 import { getDerived } from '../geometry/derived';
-import { straightRuns } from '../geometry/runs';
+import { straightRuns } from '../geometry/walls/runs';
+import { defaultLineMove, lineGap, type LineOptions } from '../model/wallLine';
 import type { Id, LengthUnit, WallKind } from '../model/types';
-import { commitUnderlay, setLayer, setPanelCollapsed, setPanelWidth, setProjectName, setSelection, setSettings, useEditor, type Selection, type ToolId } from '../store/editor';
+import { commitUnderlay, setLayer, setPanelCollapsed, setPanelWidth, setProjectName, setSelection, setSettings, useEditor, type ToolId } from '../store/editor';
 import { PanelFooter, PanelHeader, toolMode } from './PanelFrame';
 import { switchTool } from '../tools';
 import { Check, LengthField, NumberField, Section, SectionGroup, TextField } from './fields';
@@ -64,7 +67,6 @@ export function SidePanel() {
   const selection = useEditor((s) => s.selection);
   const panelWide = useEditor((s) => s.panelWide);
   const userW = useEditor((s) => s.panelUserWidth);
-  const draft = useEditor((s) => s.furnitureDraft);
   const isTool = useEditor(toolMode);
   const sheet = useEditor((s) => s.sheet);
   const catalogOpen = useEditor((s) => !!s.catalog);
@@ -112,9 +114,8 @@ export function SidePanel() {
       <div className="panel-scroll">
         {isTool && <ToolOptions tool={tool} />}
         {/* в режиме добавления панель — только про новый предмет; у инструмента выбранное — ниже, своим блоком */}
-        {!((tool === 'furniture' || tool === 'kitchen') && draft) && (!isTool || selection.kind !== 'none') && (
+        {!isTool && (
           <div className="panel-block">
-            {isTool && <h3 className="panel-title">Выбрано: {SELECTION_TITLE[selection.kind]}</h3>}
             <Properties />
           </div>
         )}
@@ -157,21 +158,6 @@ function PanelResize({ width }: { width: number }) {
     />
   );
 }
-
-const SELECTION_TITLE: Record<Selection['kind'], string> = {
-  none: 'Комнаты',
-  walls: 'Стена',
-  node: 'Узел',
-  room: 'Комната',
-  opening: 'Проём',
-  furniture: 'Мебель',
-  box: 'Короб',
-  countertop: 'Столешница',
-  points: 'Инженерная точка',
-  route: 'Трасса',
-  heat: 'Тёплый пол',
-  material: 'Материал',
-};
 
 /** Параметры активного инструмента (что именно будет нарисовано/поставлено). */
 function ToolOptions({ tool }: { tool: ToolId }) {
@@ -257,6 +243,7 @@ const KIND_NAMES: Record<WallKind, string> = { bearing: 'Несущая', partit
 
 function WallProps({ ids }: { ids: Id[] }) {
   const project = useEditor((s) => s.project);
+  const fillOpen = useEditor((s) => s.fillOpen);
   const v = getActiveVariant(project);
   const unit = project.settings.unit;
   const walls = ids.map((id) => v.walls[id]).filter(Boolean);
@@ -279,13 +266,14 @@ function WallProps({ ids }: { ids: Id[] }) {
         unit={unit}
         onCommit={(mm) => changeWallLength(first.id, mm)}
       />
+      <AnchorPicker />
     </>
   );
   return (
     <div className="props">
       {single && !boundary && (
         <button onClick={() => openElevation(first.id)} title="Вид на эту стену изнутри помещения: мебель, проёмы, розетки — с высотами">
-          ▭ Развёртка стены
+          ▭ Развёртка стены
         </button>
       )}
       {boundary && (
@@ -336,7 +324,7 @@ function WallProps({ ids }: { ids: Id[] }) {
         </div>
       )}
 
-      <SectionGroup key={ids.join(',')}>
+      <SectionGroup key={`${ids.join(',')}:${fillOpen}`} initial={fillOpen && !boundary ? 'fill' : null}>
         <Section title="Геометрия" summary={single ? `направление ${Math.round(wallAngleDeg(v, first.id))}°` : undefined}>
           {single && <NumberField label="Направление стены (0° — вправо, 90° — вверх)" value={wallAngleDeg(v, first.id)} suffix="°" onCommit={(deg) => changeWallAngle(first.id, deg)} />}
           {single && !boundary && <RoomAngles id={first.id} />}
@@ -356,7 +344,7 @@ function WallProps({ ids }: { ids: Id[] }) {
               </label>
               <div className="btn-row">
                 <button onClick={() => flipSelection()} title="Толщина уйдёт на другую сторону опорной линии">
-                  ⇄ Перевернуть сторону (F)
+                  ⇄ Перевернуть сторону (F)
                 </button>
               </div>
             </>
@@ -368,8 +356,7 @@ function WallProps({ ids }: { ids: Id[] }) {
             </div>
           )}
         </Section>
-        <Section title="Привязки и перенос">
-          {single && <AnchorPicker />}
+        <Section title="Перенос">
           <MoveControls ids={ids} />
           {single && !boundary && <ParallelWall id={first.id} />}
         </Section>
@@ -381,11 +368,12 @@ function WallProps({ ids }: { ids: Id[] }) {
           </Section>
         )}
         {single && !boundary && (
-          <Section title="Ограничения" summary={[first.lockLength ? '🔒 длина' : '', first.rel ? (first.rel.kind === 'parallel' ? '∥' : '⊥') : ''].filter(Boolean).join(' · ') || 'нет'}>
-            <Check label="🔒 Закрепить длину" checked={!!first.lockLength} onChange={() => toggleLengthLock(first.id)} />
+          <Section title="Ограничения" summary={[first.lockLength ? '🔒 длина' : '', first.rel ? (first.rel.kind === 'parallel' ? '∥' : '⊥') : ''].filter(Boolean).join(' · ') || 'нет'}>
+            <Check label="🔒 Закрепить длину" checked={!!first.lockLength} onChange={() => toggleLengthLock(first.id)} />
             <RelationInfo id={first.id} />
           </Section>
         )}
+        {!boundary && <WindowFillSection ids={ids} />}
       </SectionGroup>
     </div>
   );
@@ -439,7 +427,7 @@ function RelationInfo({ id }: { id: Id }) {
   if (!w?.rel || !v.walls[w.rel.to]) return null;
   return (
     <div className="kv">
-      <span>{w.rel.kind === 'parallel' ? '∥ Закреплена параллельно другой стене' : '⊥ Закреплена перпендикулярно другой стене'}</span>
+      <span>{w.rel.kind === 'parallel' ? '∥ Закреплена параллельно другой стене' : '⊥ Закреплена перпендикулярно другой стене'}</span>
       <button className="link-btn" onClick={() => setSelection({ kind: 'walls', ids: [w.rel!.to] })}>
         показать
       </button>
@@ -452,24 +440,61 @@ function RelationInfo({ id }: { id: Id }) {
 
 /** Две выбранные стены: угол между ними, сделать параллельными / перпендикулярными (поворачивается вторая). */
 function TwoWalls({ a, b }: { a: Id; b: Id }) {
+  const unit = useEditor((s) => s.project.settings.unit);
   const v = getActiveVariant(useEditor((s) => s.project));
+  const [face, setFace] = useState<LineOptions['face']>('outer');
+  const [own, setMove] = useState<LineOptions['move'] | null>(null);
   const ang = angleBetween(v, a, b);
   if (ang === null) return null;
+  const move = own ?? defaultLineMove(v, a, b);
+  const gap = lineGap(v, a, b, face);
   return (
     <div className="field">
       <div className="kv">
         <span>Угол между стенами</span>
         <b>{Math.round(ang * 100) / 100}°</b>
       </div>
+      <AnchorPicker />
       <div className="btn-row">
         <button onClick={() => makeRelationAction(a, b, 'parallel')} title="Вторая выбранная стена повернётся и будет держаться параллельно первой">
-          ∥ Параллельно
+          ∥ Параллельно
         </button>
         <button onClick={() => makeRelationAction(a, b, 'perp')} title="Вторая выбранная стена повернётся и будет держаться перпендикулярно первой">
-          ⊥ Перпендикулярно
+          ⊥ Перпендикулярно
         </button>
       </div>
       <p className="muted small">Поворачивается вторая выбранная стена (вокруг точки «от A / от центра / от B»), закрепление держится при правке.</p>
+      <div className="kv">
+        <span>В одну линию</span>
+        <b>{gap === null ? 'не параллельны' : gap < 0.5 ? 'уже на линии' : `сдвиг ${formatLengthWithUnit(gap, unit)}`}</b>
+      </div>
+      <div className="segmented" role="group" aria-label="По каким граням">
+        <button className={face === 'outer' ? 'active' : ''} aria-pressed={face === 'outer'} onClick={() => setFace('outer')}>
+          Снаружи
+        </button>
+        <button className={face === 'inner' ? 'active' : ''} aria-pressed={face === 'inner'} onClick={() => setFace('inner')}>
+          Изнутри
+        </button>
+      </div>
+      <div className="segmented" role="group" aria-label="Что двигать">
+        <button className={move === 'room' ? 'active' : ''} aria-pressed={move === 'room'} onClick={() => setMove('room')}>
+          Вся комната
+        </button>
+        <button className={move === 'wall' ? 'active' : ''} aria-pressed={move === 'wall'} onClick={() => setMove('wall')}>
+          Только стена
+        </button>
+      </div>
+      <div className="btn-row">
+        <button onClick={() => alignToLineAction(a, b, { face, move })} title="Вторая выбранная стена встанет на линию первой">
+          В линию
+        </button>
+        {move === 'room' && (
+          <button onClick={() => alignToLineAction(a, b, { face, move, join: true })} title="На линию первой стены и вплотную к ней — как продолжение">
+            Вплотную, продолжением
+          </button>
+        )}
+      </div>
+      <p className="muted small">Первая выбранная стена стоит, двигается вторая. Вся комната — её размеры прежние.</p>
     </div>
   );
 }
@@ -555,7 +580,7 @@ function AnchorPicker() {
   const anchor = useEditor((s) => s.wallAnchor);
   return (
     <div className="field">
-      <span className="field-label">Длину и угол менять — точка на месте:</span>
+      <span className="field-label">Менять длину и угол (точка на месте):</span>
       <div className="segmented">
         {ANCHORS.map((a) => (
           <button aria-pressed={!!(anchor === a.id)} key={a.id} className={anchor === a.id ? 'active' : ''} onClick={() => useEditor.setState({ wallAnchor: a.id })}>
@@ -644,7 +669,7 @@ function CornerAngle({ id, angleDeg, locked, right }: { id: Id; angleDeg: number
           <p className="muted small">Длины незакреплённых стен меняются: конец скользит по следующей стене, остальная квартира стоит.</p>
         </>
       )}
-      <Check label={locked ? `∟ Угол закреплён (${Math.round(angleDeg * 10) / 10}°)` : 'Закрепить угол'} checked={locked} onChange={() => toggleCornerLock(id)} />
+      <Check label={locked ? `∟ Угол закреплён (${Math.round(angleDeg * 10) / 10}°)` : 'Закрепить угол'} checked={locked} onChange={() => toggleCornerLock(id)} />
       {!right && angleDeg < 179.5 && (
         <div className="btn-row">
           <button onClick={() => squareCornerAction(id, turn)}>Сделать 90°</button>
@@ -785,6 +810,7 @@ export function DisplaySettings() {
     <div className="props">
       <Check label="Названия комнат на плане" checked={st.showRoomNames !== false} onChange={(showRoomNames) => setSettings({ showRoomNames })} />
       <Check label="Площади комнат на плане" checked={st.showRoomAreas !== false} onChange={(showRoomAreas) => setSettings({ showRoomAreas })} />
+      <Check label="Уровни пола и потолка на плане" checked={st.showLevels !== false} onChange={(showLevels) => setSettings({ showLevels })} />
       <div className="field">
         <span className="field-label">Заливка комнат</span>
         <div className="segmented" role="radiogroup" aria-label="Заливка комнат">

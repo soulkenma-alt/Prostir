@@ -1,8 +1,8 @@
 // Наглядные схемы проёма в панели: направление открывания двери (вид сверху, кликабельные четверти)
 // и окно с балконной дверью (вид спереди). Рисунок строится той же геометрией, что и план.
-import { doorDrawing, doorMechanism } from '../geometry/doors';
-import type { WallGeom, WallGeometry } from '../geometry/joints';
-import { openingGeom } from '../geometry/openings';
+import { doorDrawing, doorMechanism } from '../geometry/walls/doors';
+import type { WallGeom, WallGeometry } from '../geometry/walls/joints';
+import { openingGeom } from '../geometry/walls/openings';
 import { openingTotalWidth } from '../model/items';
 import type { Opening, Point, Wall } from '../model/types';
 
@@ -28,12 +28,15 @@ export function DoorDirectionScheme({
   wall,
   angle = 0,
   sides,
+  roomSides,
   onChange,
 }: {
   o: OpeningValue;
   wall?: Pick<Wall, 'thickness' | 'alignment'>;
   /** Направление стены на плане, радианы. */
   angle?: number;
+  /** С каких сторон стены комнаты — от них отсчитано место окна в стене. */
+  roomSides?: { min: boolean; max: boolean };
   /** Что по сторонам стены (названия комнат). */
   sides?: { min: string; max: string };
   onChange: (patch: Patch) => void;
@@ -41,7 +44,7 @@ export function DoorDirectionScheme({
   const L = openingTotalWidth(o) + 2 * MARGIN;
   const w: Wall = { id: 's', startNodeId: 'a', endNodeId: 'b', thickness: wall?.thickness ?? 150, alignment: wall?.alignment ?? 'center', kind: 'partition' } as Wall;
   const wg = { wall: w, a: { x: 0, y: 0 }, b: { x: L, y: 0 }, length: L } as WallGeom;
-  const og = openingGeom({ walls: new Map([['s', wg]]) } as WallGeometry, { ...o, id: 's', wallId: 's', offset: L / 2 } as Opening);
+  const og = openingGeom({ walls: new Map([['s', wg]]), ...(roomSides ? { roomSides: new Map([['s', roomSides]]) } : {}) } as WallGeometry, { ...o, id: 's', wallId: 's', offset: L / 2 } as Opening);
   if (!og) return null;
   const door = og.parts.find((p) => p.kind === 'door');
   if (!door) return null;
@@ -67,7 +70,7 @@ export function DoorDirectionScheme({
       }
     } else {
       const inset = (og.oMax - og.oMin) * 0.2;
-      for (const t of [og.oMin + inset, (og.oMin + og.oMax) / 2, og.oMax - inset]) lines.push({ pts: [P(part.s0, t), P(part.s1, t)], kind: 'glass' });
+      for (const t of og.block ? [og.block[0], (og.block[0] + og.block[1]) / 2, og.block[1]] : [og.oMin + inset, (og.oMin + og.oMax) / 2, og.oMax - inset]) lines.push({ pts: [P(part.s0, t), P(part.s1, t)], kind: 'glass' });
     }
   }
   const ts = lines.flatMap((l) => l.pts.map((p) => p.y));
@@ -146,55 +149,3 @@ export function DoorDirectionScheme({
   );
 }
 
-/** Окно с балконной дверью спереди: части отдельно, створки, подоконник, размеры. */
-export function WindowScheme({ o }: { o: OpeningValue }) {
-  const bd = o.balconyDoor;
-  const parts: { kind: 'window' | 'door'; w: number }[] = bd
-    ? bd.side === 'start'
-      ? [
-          { kind: 'door', w: bd.width },
-          { kind: 'window', w: o.width },
-        ]
-      : [
-          { kind: 'window', w: o.width },
-          { kind: 'door', w: bd.width },
-        ]
-    : [{ kind: 'window', w: o.width }];
-  const total = parts.reduce((a, p) => a + p.w, 0);
-  const top = Math.max(o.sill + o.height, bd?.height ?? 0);
-  const W = 240;
-  const H = 150;
-  const k = Math.min((W - 40) / total, (H - 10) / top);
-  const ox = (W - total * k) / 2;
-  const floor = H;
-  let x = ox;
-  return (
-    <svg className="sketch" viewBox={`0 0 ${W} ${H + 30}`} width="100%" role="img" aria-label="Эскиз окна">
-      <rect x="0" y="0" width={W} height={H} fill="#eceae6" />
-      {parts.map((p, i) => {
-        const px = x;
-        x += p.w * k;
-        const pw = p.w * k;
-        const y1 = p.kind === 'door' ? floor : floor - o.sill * k;
-        const ph = (p.kind === 'door' ? (bd?.height ?? 0) : o.height) * k;
-        const n = p.kind === 'door' ? 1 : Math.max(1, o.sections);
-        return (
-          <g key={i}>
-            <rect x={px} y={y1 - ph} width={pw} height={ph} fill="#dcecf6" stroke={INK} strokeWidth="1.5" />
-            {Array.from({ length: n - 1 }, (_, j) => (
-              <line key={j} x1={px + (pw * (j + 1)) / n} y1={y1 - ph} x2={px + (pw * (j + 1)) / n} y2={y1} stroke={INK} />
-            ))}
-            {p.kind === 'door' && <rect x={px + pw * 0.12} y={y1 - ph * 0.35} width={pw * 0.76} height={ph * 0.3} fill="#ffffff" stroke={INK} strokeWidth="0.6" />}
-            <text x={px + pw / 2} y={H + 12} textAnchor="middle" fontSize="10" fill="#4a5059">
-              {Math.round(p.w)}
-            </text>
-            <text x={px + pw / 2} y={H + 24} textAnchor="middle" fontSize="9" fill="#6b7280">
-              {p.kind === 'door' ? 'дверь' : `окно, створок ${n}`}
-            </text>
-          </g>
-        );
-      })}
-      <line x1="0" y1={floor} x2={W} y2={floor} stroke={INK} />
-    </svg>
-  );
-}

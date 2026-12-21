@@ -83,7 +83,7 @@ export function BackupsDialog() {
             });
           }}
         >
-          + Сохранить версию сейчас
+          + Сохранить версию сейчас
         </button>
         <div className="backup-list">
           {list === null ? (

@@ -10,7 +10,7 @@ import { switchTool } from '../tools';
 /** Разделы левой полосы по пространствам. */
 export const WORKSPACE_CATALOGS: Record<Workspace, readonly CatalogId[]> = {
   design: ['select', 'plan', 'openings', 'furniture', 'eng'],
-  finish: ['select', 'fcolor', 'froller', 'finish', 'ffloor', 'fwalls', 'fceiling', 'fzones', 'flayout'],
+  finish: ['select', 'fcolor', 'froller', 'fstyle', 'finish', 'ffloor', 'fwalls', 'fceiling', 'fzones', 'flayout'],
 };
 
 export const WORKSPACE_NAMES: Record<Workspace, string> = { design: 'Проектирование', finish: 'Отделка' };

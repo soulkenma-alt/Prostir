@@ -1,10 +1,10 @@
 // Зоны отделки одним списком (разбор «Отделки», этап 3): участки и зоны пола, области стен (фартук, полоса, акцент), зоны потолка —
 // с комнатой, поверхностью и площадью. Без React: из этого строится каталог «Зоны отделки» и тест.
-import { ceilingInfo } from '../geometry/ceiling';
+import { ceilingInfo } from '../geometry/finish/ceiling';
 import { getDerived } from '../geometry/derived';
-import { areaRoom, floorPieces } from '../geometry/floorFinish';
-import { wallSideRooms } from '../geometry/surfaces';
-import { wallPieces } from '../geometry/wallFinish';
+import { areaRoom, floorPieces } from '../geometry/finish/floorFinish';
+import { wallSideRooms } from '../geometry/walls/surfaces';
+import { wallPieces } from '../geometry/finish/wallFinish';
 import type { Id, Variant } from '../model/types';
 
 export type ZoneSurface = 'floor' | 'walls' | 'ceiling';

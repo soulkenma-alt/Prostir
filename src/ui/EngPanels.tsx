@@ -25,7 +25,7 @@ import {
   unlinkLightAction,
   updateRouteAction,
 } from '../commands/engActions';
-import { groupRows, groupStats, groupTableText, panelModules, pointTieDims, routeLength } from '../geometry/eng';
+import { groupRows, groupStats, groupTableText, panelModules, pointTieDims, routeLength } from '../geometry/eng/eng';
 import { BREAKERS, CABLES, GROUP_COLORS, POINT_CATALOG, POINT_CATEGORIES, SYSTEM_COLORS, SYSTEM_NAMES, pointType } from '../model/engCatalog';
 import { pointSystem, routePoints } from '../model/eng';
 import { getActiveVariant } from '../model/factory';
@@ -34,8 +34,8 @@ import { flash, setSelection, setSettings, toggleCatalog, useEditor } from '../s
 import { isLight, isSwitch, lightsOf, switchesNear, switchKeys, switchName } from '../model/lightSwitch';
 import { switchTool } from '../tools';
 import { LengthField, NumberField, OptNumberField, Section, SectionGroup, TextField } from './fields';
-import { drainProfile } from '../geometry/drainSlope';
-import { heatLabel, heatLayout } from '../geometry/heating';
+import { drainProfile } from '../geometry/eng/drainSlope';
+import { heatLabel, heatLayout } from '../geometry/eng/heating';
 import { updateHeatZone } from '../commands/heatActions';
 
 /** Открыть каталог «Инженерия» на нужной вкладке. */
@@ -273,7 +273,7 @@ export function PointProps({ ids }: { ids: Id[] }) {
                   {v.groups[id]?.name}
                 </option>
               ))}
-              <option value="__new">+ новая группа из выбранных</option>
+              <option value="__new">+ новая группа из выбранных</option>
             </select>
           </label>
           {single && <NumberField label="Мощность" value={p.power ?? 0} suffix="Вт" onCommit={(power) => updatePointsAction([p.id], { power }, 'Мощность точки')} />}
@@ -378,7 +378,7 @@ export function RouteProps({ id, vertex, segment }: { id: Id; vertex?: number; s
         )}
         {!r.zone && (
           <button onClick={() => reverseRoute(id)} title="Начало ↔ конец">
-            ⇄ Развернуть направление
+            ⇄ Развернуть направление
           </button>
         )}
         {!r.closed && (
@@ -414,7 +414,7 @@ export function GroupsCatalog() {
   return (
     <div className="groups-catalog">
       <div className="btn-row">
-        <button onClick={() => addGroupAction(selPoints)}>{selPoints.length ? `+ Группа из выбранных (${selPoints.length})` : '+ Группа'}</button>
+        <button onClick={() => addGroupAction(selPoints)}>{selPoints.length ? `+ Группа из выбранных (${selPoints.length})` : '+ Группа'}</button>
       </div>
       {v.groupOrder.map((id, i) => {
         const g = v.groups[id];

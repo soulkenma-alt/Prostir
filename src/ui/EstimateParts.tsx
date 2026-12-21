@@ -3,9 +3,9 @@
 import { Icon } from './icons';
 import { useState } from 'react';
 import { setEstimateSettings, setHwKit } from '../commands/goodsActions';
-import { apronSlabs, countertopSlabs, type SlabPlan } from '../geometry/countertopSlabs';
-import { furnitureMaterials, materialsCost } from '../geometry/estimateCabinet';
-import { wallPieces } from '../geometry/wallFinish';
+import { apronSlabs, countertopSlabs, type SlabPlan } from '../geometry/kitchen/countertopSlabs';
+import { furnitureMaterials, materialsCost } from '../geometry/finish/estimateCabinet';
+import { wallPieces } from '../geometry/finish/wallFinish';
 import { estimateSettings, HW_NAMES, HW_ORDER, slabFor, type SheetSpec, type SlabSpec } from '../model/estimateSettings';
 import { getActiveVariant } from '../model/factory';
 import { getMaterial } from '../model/finishCatalog';
@@ -260,7 +260,7 @@ function SlabEditor({ spec, onSpec }: { spec: SlabSpec; onSpec: (s: SlabSpec) =>
         </div>
       ))}
       <button className="link-btn" onClick={() => onSpec({ ...spec, sizes: [...spec.sizes, { length: 3050, width: 600 }] })}>
-        ＋ размер плиты
+        ＋ размер плиты
       </button>
     </div>
   );

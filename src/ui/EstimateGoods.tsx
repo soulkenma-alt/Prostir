@@ -3,7 +3,7 @@
 // То же значение — в свойствах предмета, раздел «Цена и ссылка». Щелчок по названию — выбрать предметы на плане.
 import { useEffect, useState } from 'react';
 import { setGoodsPrice } from '../commands/goodsActions';
-import { GOODS_NAMES, GOODS_ORDER, type GoodsRow } from '../geometry/estimateGoods';
+import { GOODS_NAMES, GOODS_ORDER, type GoodsRow } from '../geometry/finish/estimateGoods';
 import { flash, setSelection, useEditor } from '../store/editor';
 import { parseNumber } from './fields';
 import { safeUrl, urlHost } from './PriceLinkFields';
@@ -89,7 +89,7 @@ export function GoodsLink({ url, onCommit }: { url: string | undefined; onCommit
         }}
         title={href ? 'Изменить ссылку' : 'Добавить ссылку на товар'}
       >
-        {href ? '✎' : '+ ссылка'}
+        {href ? '✎' : '+ ссылка'}
       </button>
     </span>
   );
@@ -102,6 +102,7 @@ export function GoodsBlock({ rows, byRoom, onPick }: { rows: GoodsRow[]; byRoom:
     if (r.target === 'furniture') setSelection({ kind: 'furniture', ids: r.ids });
     else if (r.target === 'point') setSelection({ kind: 'points', ids: r.ids });
     else if (r.target === 'countertop') setSelection({ kind: 'countertop', id: r.ids[0] });
+    else if (r.target === 'opening') setSelection({ kind: 'opening', id: r.ids[0] });
     else setSelection({ kind: 'route', id: r.ids[0] });
   };
   const sections = GOODS_ORDER.filter((s) => rows.some((r) => r.section === s));

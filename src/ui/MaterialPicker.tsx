@@ -111,7 +111,7 @@ export function MaterialPicker({
       <input className="mat-search" type="search" placeholder="Найти материал…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Найти материал" />
       {favShown.length > 0 && (
         <div className="mat-group">
-          <span className="muted small">★ Избранное</span>
+          <span className="muted small">★ Избранное</span>
           <div className="mat-row">{favShown.map(swatchBtn)}</div>
         </div>
       )}

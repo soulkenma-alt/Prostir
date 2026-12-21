@@ -99,7 +99,7 @@ export function FinishCatalog({ q = '', source = 'all' }: { q?: string; source?:
       {source !== 'mine' && !list.length && <p className="muted small">{source === 'fav' ? 'В избранном пусто — отмечайте ★ у материалов.' : 'Ничего не нашлось.'}</p>}
       {(source === 'all' || source === 'project') && (
         <button className="wide" onClick={() => newMaterial(firstCat)}>
-          + Свой материал
+          + Свой материал
         </button>
       )}
       {(source === 'mine' || (source === 'all' && q)) && (
@@ -375,7 +375,7 @@ export function MaterialProps({ id }: { id: Id }) {
       <div className="btn-row">
         <button onClick={() => newMaterial(m.category, m)}>⧉ Копия</button>
         <button onClick={() => void addToMyMaterials(id)} title="Сохранить в браузере — будет доступен во всех проектах">
-          ☆ В «Мои материалы»
+          ☆ В «Мои материалы»
         </button>
         {edited && (
           <button

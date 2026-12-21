@@ -3,14 +3,14 @@
 // Редакторы те же, что были в панелях проектирования (MaterialPicker, BodyMaterials, RoomFloorBlock, MaterialProps) — данные прежние.
 import { useEffect, useMemo, useState } from 'react';
 import { saveCabinetTemplate } from '../commands/brushActions';
-import { cabinetParts, type CabinetPart } from '../geometry/cabinetParts';
+import { cabinetParts, type CabinetPart } from '../geometry/furniture/cabinetParts';
 import { baseKey, groupKey, groupName, isFrontPart, lookColor, lookGroupOf, presentGroups, withLook, type LookGroup, type PartLook } from '../model/partLooks';
 import { ParamLooks } from './furniture/ParamEditor';
 import { ctxOf } from '../geometry/families';
 import { selectedRoom, updateOpeningAction } from '../commands/actions';
 import { editCabinet, editCabinets } from '../commands/cabinetActions';
 import { updateCountertopAction } from '../commands/countertopActions';
-import { facadeSuffixes } from '../geometry/cabinetParts';
+import { facadeSuffixes } from '../geometry/furniture/cabinetParts';
 import { applyFacadeLook, cabinetOf, type CabinetSpec } from '../model/cabinet';
 import { getActiveVariant } from '../model/factory';
 import { groupMembers } from '../model/items';

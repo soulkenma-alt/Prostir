@@ -69,14 +69,14 @@ export function FinishVariantMenu() {
           <span className="menu-note">копия «{cur.name}» — меняйте цвета, прежняя сохранится</span>
         </button>
         <button className="menu-two" onClick={askEmptyFinish}>
-          ＋ Создать без покрытий…
+          ＋ Создать без покрытий…
           <span className="menu-note">пол, стены, потолок пустые; мебель как сейчас</span>
         </button>
-        <button onClick={() => renameFinish(cur.id)}>✎ Переименовать «{cur.name}»…</button>
+        <button onClick={() => renameFinish(cur.id)}>✎ Переименовать «{cur.name}»…</button>
         {o.list.length > 1 && <button onClick={() => setDlg('compare')}>⇆ Сравнить…</button>}
         {lost > 0 && (
           <button className="menu-two warn-text" onClick={() => setDlg('check')}>
-            ⚠ Проверьте отделку после изменения планировки ({lost})<span className="menu-note">стены, комнаты или предметы изменились</span>
+            ⚠ Проверьте отделку после изменения планировки ({lost})<span className="menu-note">стены, комнаты или предметы изменились</span>
           </button>
         )}
         {o.list.length > 1 && (

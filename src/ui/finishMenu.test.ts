@@ -4,8 +4,8 @@ import { FINISH_MENU } from './FinishMenu';
 import { WORKSPACE_CATALOGS } from './workspace';
 
 describe('боковое меню «Отделка»', () => {
-  it('10 разделов по порядку, у каждого иконка-компонент Lucide и описание; каталоги есть в пространстве «Отделка»', () => {
-    expect(FINISH_MENU.map((m) => m.label)).toEqual(['Выбор', 'Цвет', 'Шаблоны', 'Материалы', 'Пол', 'Стены', 'Потолок', 'Зоны отделки', 'Раскладка', 'Смета']);
+  it('11 разделов по порядку (с 15.12.2026 — и «Стили»), у каждого иконка-компонент Lucide и описание; каталоги есть в пространстве «Отделка»', () => {
+    expect(FINISH_MENU.map((m) => m.label)).toEqual(['Выбор', 'Цвет', 'Шаблоны', 'Стили', 'Материалы', 'Пол', 'Стены', 'Потолок', 'Зоны отделки', 'Раскладка', 'Смета']);
     for (const m of FINISH_MENU) {
       expect(typeof m.icon === 'function' || typeof m.icon === 'object', m.label).toBe(true);
       expect(m.description.length).toBeGreaterThan(10);
@@ -18,7 +18,7 @@ describe('боковое меню «Отделка»', () => {
     const { loadProject, commitVariant, useEditor } = await import('../store/editor');
     const { createProject, getActiveVariant } = await import('../model/factory');
     const { addPolyline, rectangleCorners } = await import('../model/ops');
-    const { wallSideAt } = await import('../geometry/wallFinish');
+    const { wallSideAt } = await import('../geometry/finish/wallFinish');
     const { getDerived } = await import('../geometry/derived');
     const { applyLookAt } = await import('../commands/brushActions');
     const { marqueePick } = await import('../tools/marqueeTool');

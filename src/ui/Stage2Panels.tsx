@@ -1,3 +1,4 @@
+import { GoodsShopSection } from './PriceLinkFields';
 // Панели этапа 2: проёмы, короба, проверки. Мебель — в ui/furniture/.
 import { addRevealSocket, REVEAL_SOCKET_ABOVE_SILL } from '../commands/revealActions';
 import { SegmentedControl } from './kit';
@@ -6,38 +7,47 @@ import { Icon } from './icons';
 import { fillGap, growCabinetIntoGap, leaveGap } from '../commands/fillerActions';
 import { countertopForItems, deleteCountertop } from '../commands/countertopActions';
 import { moveHoodToHob } from '../commands/kitchenApplianceActions';
-import { getDerived, getWarnings, passageRule } from '../geometry/derived';
-import type { PlanWarning } from '../geometry/clearance';
-import { bounds } from '../geometry/polygon';
-import { DOOR_WIDTHS, defaultOpening, getActiveVariant } from '../model/factory';
+import { getDerived, getWarnings, passageRule, type NamedRoom } from '../geometry/derived';
+import { roomSlab } from '../geometry/walls/levels';
+import { roomAt } from '../geometry/walls/rooms';
+import type { PlanWarning } from '../geometry/furniture/clearance';
+import { bounds, centroid } from '../geometry/polygon';
+import { unionBoxes } from '../geometry/walls/contourSnap';
+import { getActiveVariant } from '../model/factory';
+import { doorSize, quickWidths } from '../model/standardSizes';
+import { WidthPicks } from './WidthPicks';
 import { openingTotalWidth } from '../model/items';
 import type { Id, Opening, Wall } from '../model/types';
 import { centerOn, commitVariant, flash, setSelection, useEditor } from '../store/editor';
-import { setOpeningEdgeDistance, updateBoxes } from '../model/items';
-import { openingDimSide, openingEdges, openingGeom } from '../geometry/openings';
-import { boxArea, boxOnFloor, boxPolygon } from '../geometry/boxes';
-import { boxAsPoly, boxSetEdgeLength } from '../geometry/boxShape';
-import { DOOR_STYLES, DOOR_TYPES, doorLeafStyle, doorMechanism } from '../geometry/doors';
-import { DoorDirectionScheme, WindowScheme } from './OpeningScheme';
+import { deleteBoxes, setOpeningEdgeDistance, updateBoxes } from '../model/items';
+import { openingDimSide, openingEdges, openingGeom } from '../geometry/walls/openings';
+import { boxArea, boxOnFloor, boxPolygon, boxRoleName } from '../geometry/walls/boxes';
+import { boxAsPoly, boxSetEdgeLength } from '../geometry/walls/boxShape';
+import { DOOR_STYLES, DOOR_TYPES, doorLeafStyle, doorMechanism } from '../geometry/walls/doors';
+import { DoorDirectionScheme } from './OpeningScheme';
+import { WindowGlazingEditor } from './WindowGlazing';
+import { hasBalconyDoor } from '../model/windowLayout';
+import { OpeningSeat } from './OpeningSeat';
 import { MaterialPicker } from './MaterialPicker';
 import { materialDef } from '../model/materials';
 import { formatArea } from '../model/units';
 import { refreshOpeningPreview, switchTool } from '../tools';
 import { Check, LengthField, NumberField, OptNumberField, Section, SectionGroup } from './fields';
 import type { ReactNode } from 'react';
-import { defaultCasingSides, hasSill, openingTrim, REVEAL_NAMES } from '../geometry/openingTrim';
+import { defaultCasingSides, hasSill, openingTrim, REVEAL_NAMES } from '../geometry/walls/openingTrim';
 import type { OpeningTrimSpec } from '../model/types';
 import { openSettings } from './Overlays';
-import { editablePoints, NICHE_MIN_BACK, openingOutline, polygonPatch, polygonProblem, PROFILE_NAMES, type ProfileShape } from '../geometry/openingProfile';
+import { editablePoints, NICHE_MIN_BACK, openingOutline, polygonPatch, polygonProblem, PROFILE_NAMES, type ProfileShape } from '../geometry/walls/openingProfile';
 import { openElevation } from './workspace';
 
 type OpeningValue = Omit<Opening, 'id' | 'wallId' | 'offset'>;
 
 /** Где стоит выбранный проём: стена, её направление и что по сторонам — для схемы открывания. */
 interface OpeningPlace {
-  wall: Pick<Wall, 'thickness' | 'alignment'>;
+  wall: Pick<Wall, 'thickness' | 'alignment'> & { height?: number };
   angle: number;
   sides: { min: string; max: string };
+  roomSides?: { min: boolean; max: boolean };
 }
 
 /** Поля проёма — общие для шаблона инструмента и выбранного проёма. */
@@ -59,15 +69,15 @@ function OpeningEditor({
 }) {
   const unit = useEditor((s) => s.project.settings.unit);
   const o = value;
-  const bd = o.balconyDoor;
+  const defaultHeight = useEditor((s) => s.project.settings.defaultHeight);
   const mech = doorMechanism(o);
   const look = doorLeafStyle(o);
   // старые «стеклянная»/«скрытая» были типами двери — при правке становятся распашной с явным видом
   const legacy = o.doorType === 'glass' || o.doorType === 'hidden';
-  const scheme = (o.kind === 'door' || bd) && (
+  const scheme = (o.kind === 'door' || hasBalconyDoor(o)) && (
     <div className="field">
       <span className="field-label">Направление открывания</span>
-      <DoorDirectionScheme o={o} wall={place?.wall} angle={place?.angle} sides={place?.sides} onChange={(patch) => onChange(patch, 'Открывание двери')} />
+      <DoorDirectionScheme o={o} wall={place?.wall} angle={place?.angle} sides={place?.sides} roomSides={place?.roomSides} onChange={(patch) => onChange(patch, 'Открывание двери')} />
       <p className="muted small">
         {o.kind === 'door' && mech === 'double'
           ? 'Нажмите на сторону, куда открываются створки.'
@@ -92,15 +102,15 @@ function OpeningEditor({
     </div>
   );
   const sizes = (
-    <div className="dim-fields">
-      <LengthField label="Ширина" value={o.width} unit={unit} min={200} onCommit={(width) => onChange({ width }, 'Ширина проёма')} />
-      <LengthField label="Высота" value={o.height} unit={unit} min={200} onCommit={(height) => onChange({ height }, 'Высота проёма')} />
-      {o.kind === 'window' && <LengthField label="От пола" value={o.sill} unit={unit} min={0} onCommit={(sill) => onChange({ sill }, 'Высота подоконника')} />}
-    </div>
+    <>
+      {o.kind !== 'hole' && <WidthPicks value={o.width} widths={quickWidths(o)} onPick={(width) => onChange({ width }, 'Ширина проёма')} />}
+      <div className="dim-fields">
+        <LengthField label="Ширина" value={o.width} unit={unit} min={200} onCommit={(width) => onChange({ width }, 'Ширина проёма')} />
+        <LengthField label="Высота" value={o.height} unit={unit} min={200} onCommit={(height) => onChange({ height }, 'Высота проёма')} />
+        {o.kind === 'window' && <LengthField label="От пола" value={o.sill} unit={unit} min={0} onCommit={(sill) => onChange({ sill }, 'Высота подоконника')} />}
+      </div>
+    </>
   );
-  const balcony = (side: 'start' | 'end') => ({
-    balconyDoor: { width: bd?.width ?? 700, height: bd?.height ?? 2100, side },
-  });
   // ТЗ «Регрессии» §13.4–13.5: основные параметры — сверху, остальное — в разделах (открыт один)
   return (
     <>
@@ -120,6 +130,8 @@ function OpeningEditor({
                       {
                         doorType: t.id,
                         ...(legacy ? { leafStyle: look } : {}),
+                        // размер не меняли — типовой для нового типа (балконная 700 × 2100, французская 1400 × 2100…)
+                        ...(sameSize(o, doorSize(mech, o.entrance)) ? sizeOf(doorSize(t.id, o.entrance)) : {}),
                       },
                       'Тип двери',
                     )
@@ -161,39 +173,18 @@ function OpeningEditor({
             label="Входная дверь"
             checked={o.entrance}
             onChange={(entrance) => {
-              const d = defaultOpening('door', entrance);
-              onChange({ entrance, width: d.width, height: d.height }, 'Входная дверь');
+              onChange({ entrance, ...sizeOf(doorSize(entrance ? undefined : mech, entrance)) }, 'Входная дверь');
             }}
           />
-          <div className="field">
-            <span className="field-label">Ширина: быстрый выбор</span>
-            <SegmentedControl
-              label="Ширина двери: быстрый выбор"
-              value={o.width}
-              options={(mech === 'double' ? [1000, 1200, 1400, 1600] : DOOR_WIDTHS).map((w) => ({ value: w, label: String(w) }))}
-              onChange={(width) => onChange({ width }, 'Ширина двери')}
-            />
-          </div>
           {sizes}
           {scheme}
         </>
       )}
       {o.kind === 'window' && (
         <>
-          <WindowScheme o={o} />
-          <div className="field">
-            <span className="field-label">Тип</span>
-            <SegmentedControl
-              label="Тип окна"
-              value={!!bd}
-              options={[
-                { value: false, label: 'окно' },
-                { value: true, label: 'окно + балконная дверь' },
-              ]}
-              onChange={(withDoor) => onChange(withDoor ? balcony('start') : { balconyDoor: null }, 'Балконная дверь')}
-            />
-          </div>
+          <WindowGlazingEditor o={o} unit={unit} wallHeight={place?.wall.height || defaultHeight} onChange={onChange} />
           {sizes}
+          {hasBalconyDoor(o) && scheme}
         </>
       )}
       {o.kind === 'passage' && (
@@ -205,41 +196,6 @@ function OpeningEditor({
       {o.kind === 'hole' && <HoleShape value={o} place={place} onChange={onChange} drawOutline={drawOutline} />}
       <p className="muted small">Ширина блока: {Math.round(openingTotalWidth(o))} мм.</p>
       <SectionGroup key={groupKey}>
-        {o.kind === 'window' && (
-          <Section title={bd ? 'Створки и балконная дверь' : 'Створки'} summary={`${o.sections ?? 1} шт.${bd ? ' + дверь' : ''}`}>
-            <div className="field">
-              <span className="field-label">Створок окна</span>
-              <SegmentedControl
-                label="Створок окна"
-                wrap={false}
-                value={o.sections}
-                options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
-                onChange={(sections) => onChange({ sections }, 'Створки окна')}
-              />
-            </div>
-            {bd && (
-              <>
-                <div className="field">
-                  <span className="field-label">Балконная дверь</span>
-                  <SegmentedControl
-                    label="Сторона балконной двери"
-                    value={bd.side}
-                    options={[
-                      { value: 'start', label: 'с одной стороны' },
-                      { value: 'end', label: 'с другой' },
-                    ]}
-                    onChange={(side) => onChange(balcony(side), 'Балконная дверь')}
-                  />
-                </div>
-                <div className="dim-fields">
-                  <LengthField label="Ширина двери" value={bd.width} unit={unit} min={300} onCommit={(width) => onChange({ balconyDoor: { ...bd, width } }, 'Балконная дверь')} />
-                  <LengthField label="Высота двери" value={bd.height} unit={unit} min={500} onCommit={(height) => onChange({ balconyDoor: { ...bd, height } }, 'Балконная дверь')} />
-                </div>
-                {scheme}
-              </>
-            )}
-          </Section>
-        )}
         {extra}
         {o.kind === 'door' && (
           <Section title="Вид и материал" summary={`${DOOR_STYLES.find((s) => s.id === look)?.label ?? ''} · ${materialDef(o.leafMaterial)?.name ?? 'материал по умолчанию'}`}>
@@ -281,7 +237,9 @@ export function OpeningTemplatePanel() {
       <OpeningEditor
         value={tmpl}
         onChange={(patch) => {
-          useEditor.setState({ openingTemplate: { ...tmpl, ...patch } });
+          // свой размер или тип — дверь больше не подбирается по комнатам
+          const own = 'width' in patch || 'height' in patch || 'doorType' in patch || 'entrance' in patch;
+          useEditor.setState({ openingTemplate: { ...tmpl, ...patch }, ...(own ? { openingAuto: false } : {}) });
           refreshOpeningPreview();
         }}
       />
@@ -302,6 +260,7 @@ export function OpeningProps({ id }: { id: Id }) {
         wall: wg.wall,
         angle: Math.atan2(wg.b.y - wg.a.y, wg.b.x - wg.a.x),
         sides: { min: roomOn('min'), max: roomOn('max') },
+        roomSides: d.roomSides.get(o.wallId),
       }
     : undefined;
   return (
@@ -322,7 +281,9 @@ export function OpeningProps({ id }: { id: Id }) {
               <OpeningPosition id={id} />
               <OpeningMeasureSide id={id} />
             </Section>
+            <OpeningSeat id={id} />
             {wg && o.kind !== 'hole' && <OpeningTrimPanel o={o} wallThickness={wg.wall.thickness} />}
+            {(o.kind === 'window' || o.kind === 'door') && <GoodsShopSection target="opening" id={id} />}
           </>
         }
       />
@@ -355,7 +316,7 @@ function OpeningTrimPanel({ o, wallThickness }: { o: Opening; wallThickness: num
   const unsure = [...tr.assumed].filter((k) => (k.startsWith('sill') ? hasSill(o) : k === 'casingSides' || casing || k === 'frameDepth'));
   return (
     <Section title={hasSill(o) ? 'Монтаж: наличники и подоконник' : 'Монтаж: коробка и наличники'} summary={unsure.length ? 'типовые размеры — уточнить' : undefined}>
-      {o.kind !== 'window' && (
+      {(o.kind === 'passage' || (o.kind === 'door' && doorMechanism(o) === 'sliding')) && (
         <OptNumberField
           label={lab('frameDepth', 'Глубина коробки')}
           value={o.trim?.frameDepth}
@@ -444,23 +405,13 @@ function OpeningTrimPanel({ o, wallThickness }: { o: Opening; wallThickness: num
               ))}
             </div>
           </div>
-          {(tr.reveal !== 'none' || o.kind === 'window') && (
-            <OptNumberField
-              label={lab('revealDepth', 'Глубина откоса (до рамы)')}
-              value={o.trim?.revealDepth}
-              suffix="мм"
-              decimals={0}
-              placeholder={typ('revealDepth', tr.revealDepth)}
-              onCommit={(revealDepth) => set({ revealDepth }, 'Откосы')}
-            />
-          )}
-          {tr.revealDepth < 40 && tr.reveal !== 'none' && <p className="muted small">Откоса почти нет: рама (коробка) на всю толщину стены. Впишите глубину откоса, если она больше.</p>}
+          {tr.revealDepth < 40 && tr.reveal !== 'none' && <p className="muted small">Откоса почти нет: рама (коробка) на всю толщину стены. Если рама стоит глубже — задайте это в «Месте в стене».</p>}
           {tr.revealDepth >= 40 && (
             <div className="field">
               <span className="field-label">Розетка в откосе{o.kind === 'window' ? ` (на ${o.sill + REVEAL_SOCKET_ABOVE_SILL} мм — подоконник + 150)` : ''}</span>
               <div className="pair-buttons">
-                <button onClick={() => addRevealSocket(o.id, 'start')}>＋ в левом откосе</button>
-                <button onClick={() => addRevealSocket(o.id, 'end')}>＋ в правом откосе</button>
+                <button onClick={() => addRevealSocket(o.id, 'start')}>＋ в левом откосе</button>
+                <button onClick={() => addRevealSocket(o.id, 'end')}>＋ в правом откосе</button>
               </div>
             </div>
           )}
@@ -643,19 +594,46 @@ export function BoxTemplatePanel() {
     useEditor.setState({ boxTemplate: { ...t, ...patch } });
     switchTool('box');
   };
+  const series = <Check label="Ставить несколько подряд" checked={!!t.series} onChange={(x) => useEditor.setState({ boxTemplate: { ...t, series: x } })} />;
+  if (t.role === 'beam')
+    return (
+      <div className="props">
+        <SegmentedControl
+          label="Форма балки"
+          value={t.shape}
+          options={[
+            { value: 'rect', label: 'Прямая' },
+            { value: 'poly', label: 'По контуру' },
+          ]}
+          onChange={(shape) => set({ shape })}
+        />
+        <div className="dim-fields">
+          {t.shape === 'rect' && <LengthField label="Ширина" value={t.width} unit={unit} min={20} onCommit={(width) => set({ width })} />}
+          <LengthField label="Ниже потолка на" value={t.depth} unit={unit} min={10} onCommit={(depth) => set({ depth })} />
+        </div>
+        <p className="muted small">
+          {t.shape === 'rect' ? 'Кликните начало и конец балки на плане.' : 'Балка любой формы: обведите её кликами по углам стен и колонн.'} Высота считается от перекрытия — по высоте стен комнаты.
+        </p>
+        {series}
+      </div>
+    );
+  const col = t.role === 'column';
   return (
     <div className="props">
       <SegmentedControl
-        label="Форма короба"
-        wrap={false}
-        value={t.shape}
+        label={col ? 'Сечение колонны' : 'Форма короба'}
+        wrap={col}
+        value={t.shape === 'rect' && t.round ? 'round' : t.shape}
         options={[
-          { value: 'rect', label: 'Прямоугольный' },
-          { value: 'poly', label: 'Произвольный' },
+          { value: 'rect', label: col ? 'Прямоугольная' : 'Прямоугольный' },
+          ...(col ? [{ value: 'round' as const, label: 'Круглая' }] : []),
+          { value: 'poly', label: col ? 'По контуру' : 'Произвольный' },
         ]}
-        onChange={(shape) => set({ shape })}
+        onChange={(shape) => set(shape === 'round' ? { shape: 'rect', round: true } : { shape, round: false })}
       />
-      {t.shape === 'rect' ? (
+      {t.shape === 'rect' && t.round ? (
+        <LengthField label="Диаметр" value={t.width} unit={unit} min={20} onCommit={(width) => set({ width })} />
+      ) : t.shape === 'rect' ? (
         <div className="grid2">
           <LengthField label="Ширина" value={t.width} unit={unit} min={20} onCommit={(width) => set({ width })} />
           <LengthField label="Глубина" value={t.depth} unit={unit} min={20} onCommit={(depth) => set({ depth })} />
@@ -664,7 +642,7 @@ export function BoxTemplatePanel() {
         <p className="muted small">Обведите контур кликами — подойдёт для выступов любой формы.</p>
       )}
       <BoxHeight value={t.height} onChange={(height) => set({ height })} />
-      <Check label="Ставить несколько подряд" checked={!!t.series} onChange={(series) => useEditor.setState({ boxTemplate: { ...t, series } })} />
+      {series}
     </div>
   );
 }
@@ -713,7 +691,7 @@ function BoxHeight({ value, onChange }: { value: number | null; onChange: (h: nu
   return (
     <>
       <Check label="Высота до потолка" checked={value === null} onChange={(c) => onChange(c ? null : 300)} />
-      {value !== null && <LengthField label="Высота короба" value={value} unit={unit} min={10} onCommit={onChange} />}
+      {value !== null && <LengthField label="Высота" value={value} unit={unit} min={10} onCommit={onChange} />}
     </>
   );
 }
@@ -725,25 +703,53 @@ export function BoxProps({ ids }: { ids: Id[] }) {
   const boxes = ids.map((id) => v.boxes[id]).filter(Boolean);
   if (!boxes.length) return null;
   const b = boxes[0];
+  const one = boxes.length === 1;
+  const beam = one && b.role === 'beam';
+  const room = beam ? (roomAt(getDerived(v).rooms, centroid(boxPolygon(b))) as NamedRoom | null) : null;
+  const slab = (room && roomSlab(v, room)) || project.settings.defaultHeight;
+  const merged = boxes.length > 1 ? unionBoxes(boxes) : null;
   const set = (patch: Partial<typeof b>, label: string) => commitVariant(label, updateBoxes(getActiveVariant(useEditor.getState().project), ids, patch));
   return (
     <div className="props">
-      {boxes.length === 1 && b.shape === 'rect' && (
+      {beam && (
+        <div className="dim-fields">
+          {b.shape === 'rect' && <LengthField label="Длина" value={b.width} unit={unit} min={20} onCommit={(width) => set({ width }, 'Длина балки')} />}
+          {b.shape === 'rect' && <LengthField label="Ширина" value={b.depth} unit={unit} min={20} onCommit={(depth) => set({ depth }, 'Ширина балки')} />}
+          <LengthField label="Ниже потолка на" value={slab - (b.elevation ?? 0)} unit={unit} min={10} max={slab} onCommit={(x) => set({ elevation: slab - x }, 'Высота балки')} />
+          <LengthField label="Низ от пола" value={b.elevation ?? 0} unit={unit} min={0} onCommit={(elevation) => set({ elevation }, 'Высота балки')} />
+        </div>
+      )}
+      {one && b.round && (
+        <div className="dim-fields">
+          <LengthField label="Диаметр" value={b.width} unit={unit} min={20} onCommit={(x) => set({ width: x, depth: x }, 'Диаметр колонны')} />
+          <LengthField label="Низ от пола" value={b.elevation ?? 0} unit={unit} min={0} onCommit={(elevation) => set({ elevation }, 'Высота от пола')} />
+        </div>
+      )}
+      {one && b.shape === 'rect' && !beam && !b.round && (
         <div className="dim-fields">
           <LengthField label="Ширина" value={b.width} unit={unit} min={20} onCommit={(width) => set({ width }, 'Размер короба')} />
           <LengthField label="Глубина" value={b.depth} unit={unit} min={20} onCommit={(depth) => set({ depth }, 'Размер короба')} />
           <LengthField label="Низ от пола" value={b.elevation ?? 0} unit={unit} min={0} onCommit={(elevation) => set({ elevation }, 'Высота короба от пола')} />
         </div>
       )}
-      {!(boxes.length === 1 && b.shape === 'rect') && (
-        <LengthField label="Низ от пола" value={b.elevation ?? 0} unit={unit} min={0} onCommit={(elevation) => set({ elevation }, 'Высота короба от пола')} />
+      {merged && (
+        <button
+          onClick={() => {
+            const cur = getActiveVariant(useEditor.getState().project);
+            commitVariant('Объединить в одну форму', updateBoxes(deleteBoxes(cur, ids.slice(1)), [b.id], { shape: 'poly', points: merged, rotation: 0 }));
+            setSelection({ kind: 'box', ids: [b.id] });
+          }}
+        >
+          Объединить в одну форму
+        </button>
       )}
-      <BoxHeight value={b.height} onChange={(height) => set({ height }, 'Высота короба')} />
+      {!(one && b.shape === 'rect') && !beam && <LengthField label="Низ от пола" value={b.elevation ?? 0} unit={unit} min={0} onCommit={(elevation) => set({ elevation }, 'Высота короба от пола')} />}
+      {!beam && <BoxHeight value={b.height} onChange={(height) => set({ height }, 'Высота короба')} />}
       <div className="kv">
-        <span>{boxes.every(boxOnFloor) ? 'Площадь (вычтена из комнаты)' : 'Площадь (короб над полом — из комнаты не вычитается)'}</span>
+        <span>{boxes.every(boxOnFloor) ? 'Площадь (вычтена из комнаты)' : `Площадь (${boxRoleName(b).toLowerCase()} над полом — из комнаты не вычитается)`}</span>
         <b>{formatArea(boxes.reduce((s, x) => s + boxArea(x), 0))}</b>
       </div>
-      {boxes.length === 1 && (
+      {one && !b.round && (
         <SectionGroup key={b.id}>
           <Section title={b.shape === 'rect' ? 'Поворот и стороны' : 'Стороны'} summary={b.shape === 'rect' ? `${Math.round(b.rotation)}°` : undefined}>
             {b.shape === 'rect' && <NumberField label="Поворот" value={b.rotation} suffix="°" onCommit={(rotation) => set({ rotation }, 'Поворот короба')} />}
@@ -1005,9 +1011,9 @@ function HoleShape({
               setPoints([...pts, { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) }], 'Точка контура');
             }}
           >
-            ＋ Точка (между последней и первой)
+            ＋ Точка (между последней и первой)
           </button>
-          {drawOutline && <button onClick={drawOutline}>✎ Нарисовать контур на развёртке</button>}
+          {drawOutline && <button onClick={drawOutline}>✎ Нарисовать контур на развёртке</button>}
         </div>
       )}
       <HoleSketch o={o} />
@@ -1045,3 +1051,6 @@ function HoleSketch({ o }: { o: OpeningValue }) {
     </svg>
   );
 }
+
+const sizeOf = (x: { width: number; height: number }) => ({ width: x.width, height: x.height });
+const sameSize = (o: { width: number; height: number }, x: { width: number; height: number }) => Math.round(o.width) === x.width && Math.round(o.height) === x.height;

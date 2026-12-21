@@ -1,10 +1,10 @@
 // Раскладка пола, плинтус и пороги в свойствах покрытия (ТЗ 29.11.2026, п. 51). Расчёт — geometry/floorLayout.ts, skirting.ts.
 import { useState } from 'react';
-import { autoGroup, floorNeighbours } from '../geometry/floorSeams';
+import { autoGroup, floorNeighbours } from '../geometry/finish/floorSeams';
 import { doorJoinSeams, joinAtDoor, setOwnGrid, canvasMembers, detachFromCanvas, joinFloorCanvas, optimizeFloorLayout, setFloorLayout, setSkirting, splitCanvas, updateFloorFinish } from '../commands/floorActions';
-import { defaultLayout, floorLayoutOf, isSupported, LAYOUT_PATTERNS, layoutMaster, MODULAR_NAMES, patternName, patternsFor, type ModularKind, type SupportedPattern } from '../geometry/floorLayout';
-import { floorPieces } from '../geometry/floorFinish';
-import { skirtingOf, thresholdsOf } from '../geometry/skirting';
+import { defaultLayout, floorLayoutOf, isSupported, LAYOUT_PATTERNS, layoutMaster, MODULAR_NAMES, patternName, patternsFor, type ModularKind, type SupportedPattern } from '../geometry/finish/floorLayout';
+import { floorPieces } from '../geometry/finish/floorFinish';
+import { skirtingOf, thresholdsOf } from '../geometry/finish/skirting';
 import { getActiveVariant } from '../model/factory';
 import type { FloorFinish } from '../model/finish';
 import { allMaterials, getMaterial } from '../model/finishCatalog';

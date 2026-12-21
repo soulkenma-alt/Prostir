@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadPrefs, savePrefs } from '../store/uiPrefs';
 import { Icon } from './icons';
+import { boxRoleName } from '../geometry/walls/boxes';
 import { getDerived } from '../geometry/derived';
 import { getActiveVariant } from '../model/factory';
 import { formatArea, formatLength, UNIT_LABEL } from '../model/units';
@@ -52,6 +53,7 @@ export function StatusBar() {
     return () => window.clearTimeout(t);
   }, [message]);
 
+  const box = useEditor((s) => s.boxTemplate);
   const unit = project.settings.unit;
   const total = getDerived(getActiveVariant(project)).totalArea;
   const w = cursor ? screenToWorld(cursor, view) : null;
@@ -67,7 +69,7 @@ export function StatusBar() {
     <footer className="statusbar">
       {viewMode === '2d' && (
         <button className="tool-chip" onClick={() => openHelp('tools', tool)} title={helpTitle(tool)}>
-          {TOOL_NAMES[tool]} <span className="help-q">?</span>
+          {tool === 'box' ? boxRoleName(box) : TOOL_NAMES[tool]} <span className="help-q">?</span>
         </button>
       )}
       {placing && viewMode === '2d' && (
@@ -125,7 +127,7 @@ export function StatusBar() {
         )}
         {building && (
           <button onClick={() => currentTool().cancel()} title="Отменить текущее построение, инструмент остаётся (Esc)">
-            ✕ Построение <kbd>Esc</kbd>
+            ✕ Построение <kbd>Esc</kbd>
           </button>
         )}
         {tool !== 'select' && !building && (

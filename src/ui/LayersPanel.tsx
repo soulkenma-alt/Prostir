@@ -73,7 +73,7 @@ export function LayersFlyout() {
         </div>
       ))}
       <button className="wide" onClick={addUserLayer}>
-        + Новый слой
+        + Новый слой
       </button>
     </div>
   );

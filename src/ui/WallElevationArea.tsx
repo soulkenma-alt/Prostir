@@ -1,3 +1,4 @@
+import { sashMarks } from '../model/windowLayout';
 // Развёртка стены (ТЗ 29.11.2026, п. 61): рабочая область вида «Развёртка». Рисунок — из geometry/elevation (те же данные,
 // что план и 3D); выбор — общий (Selection); в «Проектировании» перетаскивание меняет общую модель одной записью истории:
 // мебель — вдоль стены и по высоте (низ от пола), розетки и другие точки — вдоль стены и по высоте, проёмы — вдоль стены,
@@ -20,9 +21,9 @@ import { COLORS, FONT } from '../render/style';
 import { flash, setSelection, useEditor, type ElevDraw, type ElevationTarget, type Selection } from '../store/editor';
 import { setViewMode } from './workspace';
 import { applyMove, holeFromOutline, placeHoleAt } from '../commands/elevationActions';
-import { elevationFinish, regionName, sideFrame } from '../geometry/wallFinish';
-import { elevationTiles } from '../geometry/wallLayout';
-import { dragRegion, elevMap, regionBox, regionFromDrag, regionHandles, type RegionHandle } from '../geometry/wallRegionEdit';
+import { elevationFinish, regionName, sideFrame } from '../geometry/finish/wallFinish';
+import { elevationTiles } from '../geometry/finish/wallLayout';
+import { dragRegion, elevMap, regionBox, regionFromDrag, regionHandles, type RegionHandle } from '../geometry/finish/wallRegionEdit';
 import { addWallFinish, defaultWallMaterial, updateWallFinish } from '../commands/wallCeilingActions';
 import { getMaterial } from '../model/finishCatalog';
 
@@ -508,6 +509,22 @@ export function WallElevationArea() {
                 </Group>
               );
             }
+            if (it.kind === 'opening' && it.panes)
+              return (
+                <Group key={it.key} onPointerDown={down}>
+                  {it.panes.map((p, k) => {
+                    const [px0, px1, py0, py1] = [sx(p.x0 + o.dx), sx(p.x1 + o.dx), sy(p.z1 + o.dz), sy(p.z0 + o.dz)];
+                    return (
+                      <Group key={k}>
+                        <Rect x={px0} y={py0} width={px1 - px0} height={py1 - py0} fill="#ffffff" stroke={stroke} strokeWidth={sw} />
+                        {sashMarks(p.type, p.hingeLeft, px0, py0, px1, py1).map((pts, m) => (
+                          <Line key={m} points={pts} stroke={COLORS.partition} strokeWidth={1} listening={false} />
+                        ))}
+                      </Group>
+                    );
+                  })}
+                </Group>
+              );
             if (it.kind === 'opening')
               return (
                 <Group key={it.key} onPointerDown={down}>
@@ -844,7 +861,7 @@ function ElevationBar({
           onClick={() => toggle({ mode: 'region' })}
           title="Новая область отделки: протяните рамку по стене"
         >
-          ▭ Область
+          ▭ Область
         </button>
       )}
       {design && (
@@ -863,7 +880,7 @@ function ElevationBar({
             onClick={() => toggle({ mode: 'place', niche: true })}
             title="Ниша с этой стороны стены: клик — центр"
           >
-            ◫ Ниша
+            ◫ Ниша
           </button>
           <button
             aria-pressed={on({ mode: 'outline' })}
@@ -871,7 +888,7 @@ function ElevationBar({
             onClick={() => toggle({ mode: 'outline' })}
             title="Отверстие произвольной формы: контур по точкам"
           >
-            ✎ По точкам
+            ✎ По точкам
           </button>
         </div>
       )}

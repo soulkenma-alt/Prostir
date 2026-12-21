@@ -1,4 +1,4 @@
-// Боковое меню «Отделки» (30.11.2026): 10 разделов с иконками Lucide — Выбор, Цвет, Шаблоны, Материалы, Пол, Стены, Потолок,
+// Боковое меню «Отделки» (30.11.2026): разделы с иконками Lucide — Выбор, Цвет, Шаблоны, Стили (15.12.2026), Материалы, Пол, Стены, Потолок,
 // Зоны отделки, Раскладка, Смета. Разделы — каталоги рядом с полосой (как в «Проектировании»); «Смета» открывает окно сметы.
 // Здесь только интерфейс: данные и правки — те же команды (brushActions, wallCeilingActions, floorActions), что и в панели справа.
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
@@ -19,6 +19,7 @@ import {
   Plus,
   Ruler,
   Scan,
+  Sofa,
   SquareDashed,
   SquareMousePointer,
   SwatchBook,
@@ -31,9 +32,9 @@ import { swatchStyle } from './MatTiles';
 import { MarkedRoomsBlock, setMarked, toggleMarked } from './FinishMulti';
 import { setFloorLayout } from '../commands/floorActions';
 import { getDerived, type NamedRoom } from '../geometry/derived';
-import { areaRoom } from '../geometry/floorFinish';
-import { floorLayoutOf, LAYOUT_PATTERNS } from '../geometry/floorLayout';
-import { regionName } from '../geometry/wallFinish';
+import { areaRoom } from '../geometry/finish/floorFinish';
+import { floorLayoutOf, LAYOUT_PATTERNS } from '../geometry/finish/floorLayout';
+import { regionName } from '../geometry/finish/wallFinish';
 import type { RollerTemplate } from '../io/rollerTemplates';
 import { cabinetOf } from '../model/cabinet';
 import { getActiveVariant } from '../model/factory';
@@ -49,6 +50,7 @@ import { FinishCatalog } from './FinishPanels';
 import { matches } from './help';
 import { finishZoneRows, SURFACE_NAMES, type FinishZoneRow, type ZoneSurface } from './finishZones';
 import { ObjectTree } from './ObjectTree';
+import { StylesCatalog } from './StylesCatalog';
 import { openElevation, setViewMode } from './workspace';
 import { catalogCovers, isPhone } from './sheet';
 
@@ -62,17 +64,20 @@ export interface FinishMenuItem {
   /** Каталог раздела; нет — у раздела действие (смета). */
   catalog?: CatalogId;
   action?: () => void;
+  /** Подпись в узкой полосе слева, если полная не помещается в одну строку. */
+  short?: string;
 }
 
 export const FINISH_MENU: FinishMenuItem[] = [
   { id: 'select', icon: MousePointer2, label: 'Выбор', description: 'Выбор объекта, поверхности, множественный выбор, рука, рулетка', catalog: 'select' },
   { id: 'color', icon: Palette, label: 'Цвет', description: 'Палитра, пользовательские цвета, пипетка', catalog: 'fcolor' },
   { id: 'templates', icon: PaintRoller, label: 'Шаблоны', description: 'Валик, шаблоны поверхностей и объектов', catalog: 'froller' },
+  { id: 'styles', icon: Sofa, label: 'Стили', description: 'Стили интерьера: пол, стены, потолок и мебель одним набором', catalog: 'fstyle' },
   { id: 'materials', icon: SwatchBook, label: 'Материалы', description: 'Библиотека материалов, текстуры, избранное', catalog: 'finish' },
   { id: 'floor', icon: Grid2X2, label: 'Пол', description: 'Покрытия, раскладка, плинтусы, пороги', catalog: 'ffloor' },
   { id: 'walls', icon: BrickWall, label: 'Стены', description: 'Краска, обои, плитка, панели, фартук', catalog: 'fwalls' },
   { id: 'ceiling', icon: Layers, label: 'Потолок', description: 'Покрытия, уровни, декоративные элементы', catalog: 'fceiling' },
-  { id: 'zones', icon: Scan, label: 'Зоны отделки', description: 'Создание и редактирование зон', catalog: 'fzones' },
+  { id: 'zones', icon: Scan, label: 'Зоны отделки', short: 'Зоны', description: 'Создание и редактирование зон', catalog: 'fzones' },
   { id: 'layout', icon: LayoutGrid, label: 'Раскладка', description: 'Направление, смещение, швы, подрезка', catalog: 'flayout' },
   { id: 'estimate', icon: Calculator, label: 'Смета', description: 'Количество материалов, цены, стоимость', action: () => useEditor.setState({ estimateOpen: true }) },
 ];
@@ -89,6 +94,8 @@ export function FinishMenuCatalog({ id, pinned, close }: { id: CatalogId; pinned
       return <ColorCatalog />;
     case 'froller':
       return <TemplatesCatalog />;
+    case 'fstyle':
+      return <StylesCatalog />;
     case 'finish':
       return <MaterialsCatalog />;
     case 'ffloor':
@@ -402,7 +409,7 @@ const LIB_SOURCES: { id: MatSource; label: string }[] = [
   { id: 'std', label: 'Стандартные' },
   { id: 'project', label: 'Свои в проекте' },
   { id: 'mine', label: 'Мои материалы' },
-  { id: 'fav', label: '★ Избранное' },
+  { id: 'fav', label: '★ Избранное' },
 ];
 
 /** «Материалы» (разбор «Отделки», этап 2): вкладки «Библиотека / Текстуры», сразу под ними поиск, затем «Категория ▾» и «Источник ▾». */
