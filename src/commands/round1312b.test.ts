@@ -8,9 +8,9 @@ import { addFurniture, furnitureFromCatalog, manualFromCatalog } from '../model/
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { turnsBackToWall } from '../model/backToWall';
 import { shoeFlaps } from '../model/cabinetPresets';
-import { keepOverCabinets } from '../geometry/counterSeat';
-import { openingZones } from '../geometry/cabinetZones';
-import { HANDLE_REACH, cabinetParts } from '../geometry/cabinetParts';
+import { keepOverCabinets } from '../geometry/kitchen/counterSeat';
+import { openingZones } from '../geometry/furniture/cabinetZones';
+import { HANDLE_REACH, cabinetParts } from '../geometry/furniture/cabinetParts';
 import { getWarnings } from '../geometry/derived';
 import { groupFrame, placeItem } from '../tools/furniturePlace';
 import { commitVariant, loadProject, useEditor } from '../store/editor';

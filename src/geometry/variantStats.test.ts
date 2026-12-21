@@ -4,7 +4,7 @@ import type { FloorFinish } from '../model/finish';
 import { CATEGORY_INFO, FLOOR_TEMPLATES, getMaterial } from '../model/finishCatalog';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import type { HeatZone, Point, Variant } from '../model/types';
-import { HEAT_DEFAULTS } from './heating';
+import { HEAT_DEFAULTS } from './eng/heating';
 import { finishStats, NO_COVER } from './variantStats';
 
 const partition: WallProps = { thickness: 100, kind: 'partition', alignment: 'right', height: 2700 };

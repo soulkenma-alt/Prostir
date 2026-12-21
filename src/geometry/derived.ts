@@ -1,24 +1,26 @@
-import { frontConflicts } from './frontConflicts';
-import { gadgetIssues } from './gadgetChecks';
-import { holeIssues } from './openingProfile';
-import { openingGeom } from './openings';
-import { kitchenIssues } from './kitchenChecks';
+import { windowCorners } from './walls/windowCorner';
+import { frontConflicts } from './kitchen/frontConflicts';
+import { gadgetIssues } from './furniture/gadgetChecks';
+import { holeIssues } from './walls/openingProfile';
+import { openingGeom } from './walls/openings';
+import { kitchenIssues } from './kitchen/kitchenChecks';
 import { DEFAULT_ROOM_NAME, detectRoomType, roomType, type RoomTypeId } from '../model/roomTypes';
-import { cabinetIssues } from './cabinetChecks';
-import { countertopIssues } from './countertopBuild';
-import { mechanismIssues } from './mechanismChecks';
-import { floorIssues, type FinishIssue } from './floorFinish';
-import { layoutIssues } from './floorLayout';
+import { cabinetIssues } from './furniture/cabinetChecks';
+import { countertopIssues } from './kitchen/countertopBuild';
+import { mechanismIssues } from './kitchen/mechanismChecks';
+import { floorIssues, type FinishIssue } from './finish/floorFinish';
+import { heightIssues } from './walls/levels';
+import { layoutIssues } from './finish/floorLayout';
 import type { Id, Point, Project, ProjectSettings, Variant } from '../model/types';
-import { boxArea, boxOnFloor, boxPolygon } from './boxes';
-import { checkPlan, DEFAULT_HEIGHT, type PassageRule, type PlanWarning } from './clearance';
-import { computeWallGeometry, type WallGeometry } from './joints';
+import { boxArea, boxOnFloor, boxPolygon } from './walls/boxes';
+import { checkPlan, DEFAULT_HEIGHT, type PassageRule, type PlanWarning } from './furniture/clearance';
+import { computeWallGeometry, type WallGeometry } from './walls/joints';
 import { centroid, pointInPolygon } from './polygon';
-import { findRooms, roomAt, wallRoomSides, type Room } from './rooms';
-import { findZones } from './zones';
-import { diagnose, type Diagnostic } from './diagnostics';
+import { findRooms, roomAt, wallRoomSides, type Room } from './walls/rooms';
+import { findZones } from './walls/zones';
+import { diagnose, type Diagnostic } from './walls/diagnostics';
 import { dist } from './vec';
-import { drainIssues } from './drainSlope';
+import { drainIssues } from './eng/drainSlope';
 import { pointPos } from '../model/eng';
 
 /** Зона комнаты с названием (метка — variant.zoneLabels). */
@@ -31,6 +33,10 @@ export interface NamedZone {
   contour: Room['contour'];
   holes: Room['holes'];
   labelPoint: Room['labelPoint'];
+  /** Грани стен и границ зоны, обращённые в неё. */
+  sides: Room['sides'];
+  refPolygon: Room['refPolygon'];
+  perimeter: number;
   floor?: string;
 }
 
@@ -77,6 +83,8 @@ interface ShapeEntry {
   bySort: Map<RoomSort, Derived>;
 }
 const shapeCache = new WeakMap<object, ShapeEntry>();
+/** По каким проёмам посчитано угловое остекление результата. */
+const cornersFrom = new WeakMap<Derived, object>();
 const sameShape = (e: ShapeEntry, v: Variant) => e.nodes === v.nodes && e.boxes === v.boxes && e.roomLabels === v.roomLabels && e.zoneLabels === v.zoneLabels && e.roomOrder === v.roomOrder;
 const warningsCache = new WeakMap<Variant, { key: string; materials: unknown; list: PlanWarning[] }>();
 
@@ -89,6 +97,7 @@ export function getWarnings(v: Variant, rule: PassageRule, materials: Project['m
     ...checkPlan(v, getDerived(v).geom, rule),
     ...diagnose(v).map(diagWarning),
     ...floorIssues(v, { materials }).map(finishWarning),
+    ...heightIssues(v).map(finishWarning),
     ...layoutIssues(v, { materials }).map(finishWarning),
     ...cabinetIssues(v),
     ...kitchenIssues(v),
@@ -197,7 +206,17 @@ export function getDerived(v: Variant, sort: RoomSort = 'manual'): Derived {
   const hit = bySort?.get(sort);
   if (hit) return hit;
   const shared = shapeCache.get(v.walls);
-  const reuse = shared && sameShape(shared, v) ? shared.bySort.get(sort) : undefined;
+  let reuse = shared && sameShape(shared, v) ? shared.bySort.get(sort) : undefined;
+  // те же стены, другие окна — пересчитать только угловое остекление
+  if (reuse && cornersFrom.get(reuse) !== v.openings) {
+    const geom2 = { ...reuse.geom };
+    geom2.windowCorners = windowCorners(v, geom2);
+    reuse = { ...reuse, geom: geom2 };
+    cornersFrom.set(reuse, v.openings);
+    if (!bySort) cache.set(v, (bySort = new Map()));
+    bySort.set(sort, reuse);
+    return reuse;
+  }
   if (reuse) {
     if (!bySort) cache.set(v, (bySort = new Map()));
     bySort.set(sort, reuse);
@@ -237,6 +256,9 @@ export function getDerived(v: Variant, sort: RoomSort = 'manual'): Derived {
       contour: z.contour,
       holes: z.holes,
       labelPoint: z.labelPoint,
+      sides: z.sides,
+      refPolygon: z.refPolygon,
+      perimeter: z.perimeter,
       ...(label?.floor ? { floor: label.floor } : {}),
     });
   }
@@ -289,17 +311,23 @@ export function getDerived(v: Variant, sort: RoomSort = 'manual'): Derived {
     });
   });
 
+  const roomSides = wallRoomSides(named);
+  geom.roomSides = roomSides;
+  // угловое остекление — после сторон комнат (место рамы в толще стены)
+  geom.windowCorners = windowCorners(v, geom);
+  const cornersOpenings = v.openings;
   const result: Derived = {
     geom,
     rooms: list,
     totalArea: named.reduce((s, r) => s + r.area, 0),
-    roomSides: wallRoomSides(named),
+    roomSides,
   };
   if (!bySort) {
     bySort = new Map();
     cache.set(v, bySort);
   }
   bySort.set(sort, result);
+  cornersFrom.set(result, cornersOpenings);
   const entry = shapeCache.get(v.walls);
   if (entry && sameShape(entry, v)) entry.bySort.set(sort, result);
   else shapeCache.set(v.walls, { nodes: v.nodes, boxes: v.boxes, roomLabels: v.roomLabels, zoneLabels: v.zoneLabels, roomOrder: v.roomOrder, bySort: new Map([[sort, result]]) });

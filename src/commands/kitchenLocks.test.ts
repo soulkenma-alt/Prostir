@@ -6,7 +6,7 @@ import { kitchensOf } from '../model/kitchenLayout';
 import { keptInRebuild, protectReasons } from '../model/ownership';
 import { commitVariant, loadProject, useEditor } from '../store/editor';
 import { applyWithLocks, openKitchenWizard, proposeVariants, setNeeds, setPreviewLock } from './kitchenWizardActions';
-import { compromiseOf, pickDistinct, priorityValue, type SmartCandidate } from '../geometry/kitchenSmart';
+import { compromiseOf, pickDistinct, priorityValue, type SmartCandidate } from '../geometry/kitchen/kitchenSmart';
 
 const props: WallProps = { thickness: 100, kind: 'partition', alignment: 'left', height: 2700 };
 const v = () => getActiveVariant(useEditor.getState().project);

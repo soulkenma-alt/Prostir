@@ -1,5 +1,5 @@
 // Действия с инженерией: точки, трассы, группы (из панелей и меню).
-import { autoRoute, contextHeight, pointTieDims, routeTargets, sourcesFor } from '../geometry/eng';
+import { autoRoute, contextHeight, pointTieDims, routeTargets, sourcesFor } from '../geometry/eng/eng';
 import { pointType, systemLayer } from '../model/engCatalog';
 import { addGroup, addRoute, deleteGroup, deletePoints, deleteRoutes, pointPos, pointSystem, routePoints, updateGroup, updatePoints, updateRoute } from '../model/eng';
 import { getActiveVariant, uid } from '../model/factory';
@@ -7,7 +7,7 @@ import type { CircuitGroup, EngPoint, EngRoute, EngSystem, Id, Variant } from '.
 import { commitVariant, flash, setSelection, useEditor } from '../store/editor';
 import { cleanLightLinks, isLight, linkLights, unlinkLight } from '../model/lightSwitch';
 import { getDerived } from '../geometry/derived';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 
 const v = () => getActiveVariant(useEditor.getState().project);
 const settings = () => useEditor.getState().project.settings;

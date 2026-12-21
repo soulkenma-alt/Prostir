@@ -2,8 +2,8 @@
 // цель кнопки «Нанести на …», «Частичный итог» сметы, предпросмотр работ по площадям.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDerived } from '../geometry/derived';
-import { patternsFor, defaultLayout } from '../geometry/floorLayout';
-import { skirtingRuns } from '../geometry/skirting';
+import { patternsFor, defaultLayout } from '../geometry/finish/floorLayout';
+import { skirtingRuns } from '../geometry/finish/skirting';
 import { createProject, getActiveVariant } from '../model/factory';
 import { STD_MATERIALS } from '../model/finishCatalog';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';

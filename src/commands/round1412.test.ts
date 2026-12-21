@@ -11,11 +11,11 @@ import { placeItem } from '../tools/furniturePlace';
 import { clampIntoRoom, RoomLock, roomContourAt } from '../tools/roomLock';
 import { formConfigs, sizeVariants } from '../ui/furniture/pageModel';
 import { isPlumbingItem, presetOptions } from '../render/exportPresets';
-import { alignedOrigin, seamToLine } from '../geometry/floorSeams';
-import { cabinetBreakdown, nestSheets } from '../geometry/estimateCabinet';
+import { alignedOrigin, seamToLine } from '../geometry/finish/floorSeams';
+import { cabinetBreakdown, nestSheets } from '../geometry/finish/estimateCabinet';
 import { DEFAULT_ESTIMATE, DEFAULT_SLAB, hingesFor } from '../model/estimateSettings';
-import { countertopSlabs } from '../geometry/countertopSlabs';
-import { makeCountertop } from '../geometry/countertop';
+import { countertopSlabs } from '../geometry/kitchen/countertopSlabs';
+import { makeCountertop } from '../geometry/kitchen/countertop';
 import { pointInPolygon } from '../geometry/polygon';
 
 const props: WallProps = { thickness: 100, kind: 'partition', alignment: 'left', height: 2700 };

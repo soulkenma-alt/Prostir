@@ -11,10 +11,11 @@ import { createSurround } from '../commands/fridgeFitActions';
 import { catalogEntry } from '../model/catalog';
 import { addFurniture, furnitureFromCatalog } from '../model/items';
 import { nicheSnap } from '../tools/furniturePlace';
-import { furniturePieces } from './furnitureShape';
-import { convexOverlap } from './furniture';
-import { cutoutPolygon } from './countertop';
+import { furniturePieces } from './furniture/furnitureShape';
+import { convexOverlap } from './furniture/furniture';
+import { cutoutPolygon } from './kitchen/countertop';
 import { pointInPolygon } from './polygon';
+import { sinksOver } from "./kitchen/countertopLink";
 import { isHob } from '../model/kitchenAppliance';
 
 const props: WallProps = { thickness: 100, kind: 'partition', alignment: 'left', height: 2700 };
@@ -177,7 +178,10 @@ describe('2D и 3D согласованы', () => {
     openKitchenWizard(Object.values(v().kitchens ?? {})[0].id);
     proposeVariants();
     applyVariant(0);
-    expect(v().countertops[ct.id].cutouts).toEqual(moved.cutouts);
+    // правленая столешница остаётся как есть; вырез мойки уходит, только если мойки над ним больше нет (её переставила сборка)
+    const sinkCut = moved.cutouts.find((x) => x.kind === "sink")!;
+    const stays = sinksOver(v(), v().countertops[ct.id], sinkCut.id).length > 0;
+    expect(v().countertops[ct.id].cutouts).toEqual(stays ? moved.cutouts : moved.cutouts.filter((x) => x.kind !== "sink"));
   });
 
   it("угловой под мойку — круглый вырез у угла", () => {
@@ -205,7 +209,7 @@ describe('2D и 3D согласованы', () => {
 describe('окна и столешница', () => {
   it('столешница под окном с подоконником ниже её верха — критично; выступ подоконника 0 — без замечания', async () => {
     const { getWarnings, passageRule } = await import('./derived');
-    const { makeCountertop } = await import('./countertop');
+    const { makeCountertop } = await import('./kitchen/countertop');
     const { addCountertop } = await import('../model/countertops');
     const vv = v();
     const win = Object.values(vv.openings).find((o) => o.kind === 'window' && !o.balconyDoor)!; // окно в стене y = 0, центр x = 1800
@@ -233,7 +237,7 @@ describe('окна и столешница', () => {
   });
 
   it("дверь — наличник сверху; «Открыть двери и окна» — полотно и створки поворачиваются в комнату", async () => {
-    const { allTrimPieces } = await import("./openingTrim");
+    const { allTrimPieces } = await import("./walls/openingTrim");
     const vv0 = v();
     const door = addOpening(vv0, { ...defaultOpening("door"), wallId: wallAlong(vv0, false, 0).id, offset: 1400 });
     commitVariant("Дверь", door.variant);

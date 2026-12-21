@@ -1,7 +1,7 @@
 // Действия со столешницами из панели свойств.
-import { ctEdge, ctRemoveVertex, ctSetEdgeLength, cutoutPolygon } from '../geometry/countertop';
-import { footprint } from '../geometry/furniture';
-import { anchorCutouts, autoCutouts, counterContours, ctRoom, overlap, countertopsFromPieces, rebuildCountertop, seamLine, underCounter, type CounterPiece } from '../geometry/countertopBuild';
+import { ctEdge, ctRemoveVertex, ctSetEdgeLength, cutoutPolygon } from '../geometry/kitchen/countertop';
+import { footprint } from '../geometry/furniture/furniture';
+import { anchorCutouts, autoCutouts, counterContours, ctRoom, overlap, countertopsFromPieces, rebuildCountertop, seamLine, underCounter, type CounterPiece } from '../geometry/kitchen/countertopBuild';
 import { signedArea } from '../geometry/polygon';
 import { kitchenOfItem, kitchensOf } from '../model/kitchenLayout';
 import { getDerived } from '../geometry/derived';

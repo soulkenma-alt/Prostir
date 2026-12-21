@@ -8,7 +8,7 @@ import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { commitVariant, loadProject, useEditor } from '../store/editor';
 import { applyVariant, chooseVariantMod, needsFromKitchen, openKitchenWizard, proposeVariants, setNeeds, showMoreVariants, toggleVariant, variantMods, viewVariant } from './kitchenWizardActions';
 import { cabinetOf } from '../model/cabinet';
-import { choiceCombos, DEFAULT_NEEDS, exactKey, groupLayouts, layoutKey, modOptions, type KitchenNeeds, type SmartCandidate } from '../geometry/kitchenSmart';
+import { choiceCombos, DEFAULT_NEEDS, exactKey, groupLayouts, layoutKey, modOptions, type KitchenNeeds, type SmartCandidate } from '../geometry/kitchen/kitchenSmart';
 import { CORNER_TYPE, SINK_CORNER_TYPES } from '../model/kitchenLayout';
 import { isHood } from '../model/kitchenAppliance';
 

@@ -5,7 +5,7 @@ import { cabinetOf } from '../model/cabinet';
 import { createProject, getActiveVariant } from '../model/factory';
 import { addFurniture, furnitureFromCatalog, manualFromCatalog } from '../model/items';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
-import { kitchenIssues } from '../geometry/kitchenChecks';
+import { kitchenIssues } from '../geometry/kitchen/kitchenChecks';
 import { commitVariant, loadProject, useEditor } from '../store/editor';
 import { alignRowHeightAction } from './actions';
 import { countertopForItems } from './countertopActions';

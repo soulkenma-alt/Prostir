@@ -5,7 +5,7 @@ import { createProject, getActiveVariant } from '../model/factory';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { loadProject, commitVariant, useEditor } from '../store/editor';
 import { openKitchenWizard, proposeVariants, setNeeds } from './kitchenWizardActions';
-import { missingRequired, previewApplianceList, previewLabels, previewShort, previewTier, workSurface, type KitchenNeeds } from '../geometry/kitchenSmart';
+import { missingRequired, previewApplianceList, previewLabels, previewShort, previewTier, workSurface, type KitchenNeeds } from '../geometry/kitchen/kitchenSmart';
 import { isHood } from '../model/kitchenAppliance';
 import { catalogEntry } from '../model/catalog';
 import { addFurniture, furnitureFromCatalog } from '../model/items';

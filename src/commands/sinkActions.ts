@@ -4,7 +4,7 @@ import { cabinetOf, type CabinetSpec } from '../model/cabinet';
 import { getActiveVariant } from '../model/factory';
 import { defaultSink, type DrawerNotch, type SinkBox, type SinkSpec, type SinkVolumeKind } from '../model/sink';
 import type { Id } from '../model/types';
-import { notchAround, sinkCutoutsOver, sinkPlace } from '../geometry/sink';
+import { notchAround, sinkCutoutsOver, sinkPlace } from '../geometry/kitchen/sink';
 import { flash, useEditor } from '../store/editor';
 import { editCabinet } from './cabinetActions';
 import { stackLayout } from '../model/cabinetStack';

@@ -2,7 +2,7 @@
 // не меняются никогда; неподходящий механизм не ставится — сообщение с причиной (F06). Одна правка — одна команда истории.
 import { cabinetOf, withCornerSide } from '../model/cabinet';
 import { defaultMechanism, MECH_NAMES, mechanismCompat, type CornerMechanism, type MechanismKind, type MechanismPassport } from '../model/cornerMechanism';
-import { mechanismGeom } from '../geometry/mechanism';
+import { mechanismGeom } from '../geometry/kitchen/mechanism';
 import type { Id } from '../model/types';
 import { flash, itemById } from '../store/editor';
 import { editCabinet } from './cabinetActions';

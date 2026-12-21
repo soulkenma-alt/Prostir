@@ -6,7 +6,7 @@ import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import type { Opening } from '../model/types';
 import { getDerived } from './derived';
 import { buildScene } from './solids';
-import { wallBands, wallPieces } from './wallFinish';
+import { wallBands, wallPieces } from './finish/wallFinish';
 
 const partition: WallProps = { thickness: 100, kind: 'partition', alignment: 'right', height: 2700 };
 

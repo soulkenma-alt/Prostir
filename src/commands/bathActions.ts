@@ -3,7 +3,7 @@
 // Раковина садится на тумбу при записи (`syncMounted`). Один шаг отмены.
 import { ctxOf, paramOf } from '../geometry/families';
 import { basinAbove } from '../geometry/families/bath';
-import { toWorld } from '../geometry/furniture';
+import { toWorld } from '../geometry/furniture/furniture';
 import { fitResize } from '../model/cabinet';
 import { catalogEntry } from '../model/catalog';
 import { getActiveVariant } from '../model/factory';

@@ -1,4 +1,5 @@
 // Правка конструкции корпусной мебели: каждая правка — команда (отмена/повтор), геометрия строится заново.
+import { clearHeightAt } from '../geometry/walls/levels';
 import {
   cabinetOf,
   cornerSideOf,
@@ -26,7 +27,7 @@ import type { Id } from '../model/types';
 import { commitVariant, DRAFT_ID, flash, itemById, useEditor } from '../store/editor';
 import { patchDraft } from './draftActions';
 import { cornerLegPatch, type CornerLeg } from '../model/cornerLegs';
-import { ceilingAt } from '../geometry/cabinetExtras';
+import { ceilingAt } from '../geometry/furniture/cabinetExtras';
 import { updateFurnitureAction } from './actions';
 
 const v = () => getActiveVariant(useEditor.getState().project);
@@ -300,7 +301,7 @@ export function cabinetToCeiling(id: Id, gap = 10): void {
   if (!f) return;
   const s = useEditor.getState();
   const v = getActiveVariant(s.project);
-  const ceil = ceilingAt(v, f, s.project.settings.defaultHeight);
+  const ceil = Math.min(ceilingAt(v, f, s.project.settings.defaultHeight), clearHeightAt(v, f) ?? Infinity);
   const h = Math.round(ceil - f.elevation - gap);
   if (h <= 100) return flash('Нельзя: до потолка слишком мало места');
   if (Math.abs(h - f.height) < 1) return flash(`Уже до потолка: ${h} мм`);

@@ -1,6 +1,6 @@
 // Цена и ссылка предмета для сметы (12.12.2026): мебель / техника / сантехника, столешницы, точки, трассы — с историей отмен.
 // Пусто — не задано (поле удаляется, не 0). «Для всех таких» — тот же тип, название и размер (точки — тот же тип).
-import { sameKey, type GoodsTarget } from '../geometry/estimateGoods';
+import { openingGoodsKey, sameKey, type GoodsTarget } from '../geometry/finish/estimateGoods';
 import { getActiveVariant } from '../model/factory';
 import type { Id, Variant } from '../model/types';
 import { commitVariant, setSettings, useEditor } from '../store/editor';
@@ -32,7 +32,7 @@ function patchOf<T extends PriceLink>(o: T, patch: PriceLink): T {
   return n;
 }
 
-const KEY: Record<GoodsTarget, 'furniture' | 'countertops' | 'points' | 'routes'> = { furniture: 'furniture', countertop: 'countertops', point: 'points', route: 'routes' };
+const KEY: Record<GoodsTarget, 'furniture' | 'countertops' | 'points' | 'routes' | 'openings'> = { furniture: 'furniture', countertop: 'countertops', point: 'points', route: 'routes', opening: 'openings' };
 
 /** Записать цену и/или ссылку у предметов (одной правкой). */
 export function setGoodsPrice(target: GoodsTarget, ids: Id[], patch: PriceLink, label = 'Цена и ссылка'): void {
@@ -57,6 +57,14 @@ export function sameIds(target: GoodsTarget, id: Id, v: Variant = variant()): Id
     const k = sameKey(f);
     return Object.values(v.furniture)
       .filter((x) => sameKey(x) === k)
+      .map((x) => x.id);
+  }
+  if (target === 'opening') {
+    const o = v.openings[id];
+    if (!o) return [id];
+    const k = openingGoodsKey(o);
+    return Object.values(v.openings)
+      .filter((x) => openingGoodsKey(x) === k)
       .map((x) => x.id);
   }
   if (target === 'point') {

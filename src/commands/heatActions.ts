@@ -1,5 +1,5 @@
 // Действия с тёплым полом: зона по комнате или по контуру, правка параметров, удаление.
-import { defaultHeatPower, HEAT_DEFAULTS, heatRoom } from '../geometry/heating';
+import { defaultHeatPower, HEAT_DEFAULTS, heatRoom } from '../geometry/eng/heating';
 import { addGroup, updateGroup } from '../model/eng';
 import { getActiveVariant, uid } from '../model/factory';
 import type { HeatZone, Id, Point, Variant } from '../model/types';

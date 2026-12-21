@@ -1,11 +1,11 @@
-import { nearestEdge } from './countertop';
+import { nearestEdge } from './kitchen/countertop';
 import type { Id, Point, Variant } from '../model/types';
-import { boxPolygon } from './boxes';
-import { inFurniture } from './furnitureShape';
-import { doorDrawing } from './doors';
-import { allOpenings } from './openings';
+import { boxPolygon } from './walls/boxes';
+import { inFurniture } from './furniture/furnitureShape';
+import { doorDrawing } from './walls/doors';
+import { allOpenings } from './walls/openings';
 import { midpoint } from './vec';
-import type { WallGeometry } from './joints';
+import type { WallGeometry } from './walls/joints';
 import { pointInPolygon } from './polygon';
 import { projectOnSegment } from './segment';
 import { dist } from './vec';

@@ -23,7 +23,7 @@ describe('3D-модель из данных плана', () => {
     const cut = s.prisms.filter((p) => p.kind === 'wall' && p.pick?.kind === 'walls' && p.pick.id === w.id);
     const before = full.reduce((a, p) => a + vol(p), 0);
     const after = cut.reduce((a, p) => a + vol(p), 0);
-    expect(before - after).toBeCloseTo(1200 * 200 * 1400, -3);
+    expect(before - after).toBeCloseTo(1300 * 200 * 1400, -3); // типовое окно 1300 × 1400
     expect(cut.length).toBe(4); // слева, под окном, над окном, справа
     expect(s.prisms.some((p) => p.kind === 'glass')).toBe(true);
   });

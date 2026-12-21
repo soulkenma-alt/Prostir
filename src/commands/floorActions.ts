@@ -1,15 +1,15 @@
 // Отделка пола: назначить покрытие (комната / зона / участок), слои, отметки, выравнивание стяжкой — с историей отмен.
-import { alignedOrigin, autoGroup, continuousArea, doorJoin, doorSeams, floorNeighbours, seamToLine, smallerSide, thresholdBetween, type DoorJoinMode } from '../geometry/floorSeams';
-import { doorSteps } from '../geometry/floorFinish';
+import { alignedOrigin, autoGroup, continuousArea, doorJoin, doorSeams, floorNeighbours, seamToLine, smallerSide, thresholdBetween, type DoorJoinMode } from '../geometry/finish/floorSeams';
+import { doorSteps, withFloorBase } from '../geometry/finish/floorFinish';
 import type { Point } from '../model/types';
 import { getActiveVariant, uid } from '../model/factory';
-import { floorBuild, type FloorFinish, type FloorLayer, type FloorLayerKind, type FloorLayout, type FloorTarget } from '../model/finish';
-import { bestOrigin, defaultLayout, floorLayoutOf, layoutForMaterial, layoutMaster } from '../geometry/floorLayout';
+import { floorBuild, type FinishMaterial, type FloorFinish, type FloorLayer, type FloorLayerKind, type FloorLayout, type FloorTarget } from '../model/finish';
+import { bestOrigin, defaultLayout, floorLayoutOf, layoutForMaterial, layoutMaster } from '../geometry/finish/floorLayout';
 import { FLOOR_TEMPLATES, getMaterial, LAYER_KIND_NAMES, type FloorTemplateId } from '../model/finishCatalog';
 import type { Id, Variant } from '../model/types';
 import { askChoice, commitVariant, flash, useEditor } from '../store/editor';
 import type { CompareRow, LayerCompare } from '../store/editor';
-import { floorPieces } from '../geometry/floorFinish';
+import { floorPieces } from '../geometry/finish/floorFinish';
 
 const project = () => useEditor.getState().project;
 const variant = () => getActiveVariant(project());
@@ -28,7 +28,7 @@ function commitFloors(label: string, floors: Record<Id, FloorFinish>): void {
 /** Шаблон по типу комнаты: ванная и санузел — плитка с гидроизоляцией, прихожая, коридор, балкон — плитка, остальное — ламинат. */
 export function defaultFloorTemplate(roomType: string | undefined): FloorTemplateId {
   if (roomType === 'bathroom' || roomType === 'toilet') return 'bathTile';
-  if (roomType === 'hall' || roomType === 'corridor' || roomType === 'balcony') return 'tile';
+  if (roomType === 'hallway' || roomType === 'corridor' || roomType === 'balcony') return 'tile';
   return 'laminate';
 }
 
@@ -227,7 +227,7 @@ export const MIN_SCREED = 10;
 export function screedFor(f: FloorFinish, target: number): { layer: FloorLayer; thickness: number } | { error: string } {
   const screed = [...f.layers].reverse().find((l) => l.kind === 'screed');
   if (!screed) return { error: 'Нет слоя «Стяжка» — выровнять можно только им (покрытие не меняем)' };
-  const t = Math.round((screed.thickness + target - floorBuild(f).level) * 10) / 10;
+  const t = Math.round((screed.thickness + target - floorBuild(withFloorBase(variant(), f)).level) * 10) / 10;
   if (t < MIN_SCREED) return { error: `Стяжка стала бы ${String(t).replace('.', ',')} мм — меньше ${MIN_SCREED} мм. Понизьте основание или выровняйте соседа.` };
   return { layer: screed, thickness: t };
 }
@@ -361,8 +361,8 @@ const WET = new Set(['bathroom', 'toilet']);
  * Слои пола под выбранный материал (снизу вверх) — как шаблоны: стяжка 50; плитка — клей 5, в ванной и санузле ещё
  * гидроизоляция 2; ламинат и доска — подложка 3; остальное (винил, линолеум, ковролин, наливной) — прямо на стяжку.
  */
-export function layersFor(materialId: Id, roomType: string | undefined): FloorLayer[] {
-  const m = getMaterial(project(), materialId);
+export function layersFor(materialId: Id, roomType: string | undefined, mat?: FinishMaterial): FloorLayer[] {
+  const m = mat ?? getMaterial(project(), materialId);
   const cat = m?.category ?? 'laminate';
   const fin: FloorLayer = { id: uid(), kind: 'finish', thickness: m?.thickness ?? 10, materialId };
   const screed: FloorLayer = { id: uid(), kind: 'screed', thickness: 50, materialId: 'std-screed' };

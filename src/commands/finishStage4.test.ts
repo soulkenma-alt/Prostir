@@ -2,7 +2,7 @@
 // перепад у двери начинается с названий комнат.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDerived } from '../geometry/derived';
-import { floorIssues } from '../geometry/floorFinish';
+import { floorIssues } from '../geometry/finish/floorFinish';
 import { getActiveVariant } from '../model/factory';
 import { sampleProject } from '../model/sampleProject';
 import { loadProject, useEditor } from '../store/editor';

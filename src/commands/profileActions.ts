@@ -4,7 +4,7 @@ import { fitCabinet, isCabinet, cabinetOf, sectionWidthError } from '../model/ca
 import { syncCabinet, zonesError } from '../model/cabinetStack';
 import { catalogEntry } from '../model/catalog';
 import { getActiveVariant } from '../model/factory';
-import { axes } from '../geometry/furniture';
+import { axes } from '../geometry/furniture/furniture';
 import {
   PROFILE_NAMES,
   UKRAINE,

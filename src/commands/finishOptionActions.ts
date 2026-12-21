@@ -1,7 +1,7 @@
 // Варианты отделки (ТЗ 29.11.2026, п. 55): создать, копировать, переименовать, переключить, удалить, сравнить, убрать потерянные.
 // Все — одна запись в истории отмен (commitVariant). Модель — model/finishOptions.ts.
 import { ctxOf } from '../geometry/families';
-import { floorPieces } from '../geometry/floorFinish';
+import { floorPieces } from '../geometry/finish/floorFinish';
 import { getActiveVariant, uid } from '../model/factory';
 import { getMaterial } from '../model/finishCatalog';
 import {
@@ -19,7 +19,7 @@ import {
 import type { FurnitureItem, Id, Variant } from '../model/types';
 import type { Finishes } from '../model/finish';
 import { getDerived } from '../geometry/derived';
-import { wallSideRooms } from '../geometry/surfaces';
+import { wallSideRooms } from '../geometry/walls/surfaces';
 import { askConfirm, commitVariant, flash, useEditor } from '../store/editor';
 
 const v = () => getActiveVariant(useEditor.getState().project);

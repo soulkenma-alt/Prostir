@@ -8,9 +8,9 @@ import { addFloorWithMaterial, floorForRooms } from './floorActions';
 import { ceilingForRooms, wallsForRooms } from './wallCeilingActions';
 import { defaultOpening } from '../model/factory';
 import { addOpening } from '../model/items';
-import { doorwayStrips } from '../geometry/doorwayFloor';
-import { floorPieces } from '../geometry/floorFinish';
-import { gridLayouts } from '../geometry/floorLayout';
+import { doorwayStrips } from '../geometry/finish/doorwayFloor';
+import { floorPieces } from '../geometry/finish/floorFinish';
+import { gridLayouts } from '../geometry/finish/floorLayout';
 
 const bearing: WallProps = { thickness: 200, kind: 'bearing', alignment: 'right', height: 2700 };
 const v = () => getActiveVariant(useEditor.getState().project);

@@ -8,7 +8,7 @@ import { furnitureSig } from '../model/ownership';
 import type { Variant } from '../model/types';
 import { commitVariant, loadProject, undo, useEditor } from '../store/editor';
 import { getWarnings, passageRule } from '../geometry/derived';
-import { kitchenRooms, roomSides, sideKey } from '../geometry/kitchenSmart';
+import { kitchenRooms, roomSides, sideKey } from '../geometry/kitchen/kitchenSmart';
 import { addBoughtItems, applyVariant, openKitchenWizard, proposeVariants, setNeeds } from './kitchenWizardActions';
 
 const props: WallProps = { thickness: 100, kind: 'partition', alignment: 'left', height: 2700 };

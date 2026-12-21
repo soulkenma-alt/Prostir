@@ -1,7 +1,7 @@
 // «Мебель → Кухня → Собрать кухню»: выбор стен, параметры, решения по препятствиям, правка мест — без истории (это
 // ещё не план); «Создать» — одна команда истории (все шкафы, доборы, угловые и группа кухни разом, Ctrl+Z убирает всё).
-import { planKitchen, autoSlots, isGuideBoundary, type KitchenPlan, withoutOld } from '../geometry/kitchenPlan';
-import { autoCutouts, counterContours, ctRoom, countertopsFromPieces, ctRebuildable, underCounter } from '../geometry/countertopBuild';
+import { planKitchen, autoSlots, isGuideBoundary, type KitchenPlan, withoutOld } from '../geometry/kitchen/kitchenPlan';
+import { autoCutouts, counterContours, ctRoom, countertopsFromPieces, ctRebuildable, underCounter } from '../geometry/kitchen/countertopBuild';
 import type { Countertop } from '../model/types';
 import { cabinetOf } from '../model/cabinet';
 import { captureFridges, fitFridgeHousings, syncHosted } from '../model/niches';
@@ -15,7 +15,7 @@ import { askChoice, commitVariant, flash, setSelection, useEditor, activeProfile
 import { switchTool } from '../tools';
 import { refreshKitchenPreview } from '../tools/kitchenTool';
 import { openKitchenWizard } from './kitchenWizardActions';
-import { seatCounterItems } from '../geometry/counterSeat';
+import { seatCounterItems } from '../geometry/kitchen/counterSeat';
 
 const variant = () => getActiveVariant(useEditor.getState().project);
 
@@ -175,7 +175,9 @@ export function buildKitchenInto(v0: Variant, spec: KitchenBuildSpec, plan: Kitc
   for (const id of replaced) delete furniture[id];
   // новые модули на месте прежних того же типа получают их id (ссылки и выделение не рвутся)
   const idMap = matchIds(v, replaced, plan.items.filter((f) => !ownIds.has(f.id)));
-  const items = plan.items.map((f) => (ownIds.has(f.id) ? f : withKitchenSig(idMap.has(f.id) ? { ...f, id: idMap.get(f.id)! } : f)));
+  // встроенная техника следует за своим шкафом: ссылка host — на id шкафа после замены (иначе духовка теряет нишу нового пенала)
+  const rehost = (f: FurnitureItem): FurnitureItem => (f.host && idMap.has(f.host.cabinetId) ? { ...f, host: { ...f.host, cabinetId: idMap.get(f.host.cabinetId)! } } : f);
+  const items = plan.items.map((f) => rehost(ownIds.has(f.id) ? f : withKitchenSig(idMap.has(f.id) ? { ...f, id: idMap.get(f.id)! } : f)));
   const newId = (id: Id) => idMap.get(id) ?? id;
   const cornerIds = new Set(plan.cornerItems.map((f) => newId(f.id)));
   for (const f of items) furniture[f.id] = f;

@@ -1,6 +1,6 @@
 // Команды модуля под посудомойку (п. 39–42): настройки модуля (ширина машины, хранение, фасад, петли общей двери) и
 // «Поставить посудомойку» в его нишу. Каждая — один шаг отмены; машина в нише едет за модулем (syncHosted в commit).
-import { axes } from '../geometry/furniture';
+import { axes } from '../geometry/furniture/furniture';
 import { cabinetOf } from '../model/cabinet';
 import { dwRebuild } from '../model/cabinetPresets';
 import { DW_PRESETS, type DishwasherModuleSpec } from '../model/dishwasherModule';

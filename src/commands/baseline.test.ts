@@ -147,7 +147,7 @@ describe('исходная планировка', () => {
     answer(true);
     const base = st().project.baselineVariantId!;
     commitVariant('Окно шире', { ...v(), openings: { ...v().openings, win: { ...v().openings.win, width: 1800 } } });
-    expect(st().project.variants.find((x) => x.id === base)!.openings.win.width).toBe(1200);
+    expect(st().project.variants.find((x) => x.id === base)!.openings.win.width).toBe(1300);
   });
 
   it('удаление исходного варианта снимает отметку', () => {

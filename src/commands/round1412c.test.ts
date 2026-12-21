@@ -8,7 +8,7 @@ import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { commitVariant, loadProject, useEditor } from '../store/editor';
 import { placeItem } from '../tools/furniturePlace';
 import { roomContourAt } from '../tools/roomLock';
-import { WALL_TV_GAP, isWallTv, syncMounted } from '../geometry/fixtureMount';
+import { WALL_TV_GAP, isWallTv, syncMounted } from '../geometry/furniture/fixtureMount';
 import type { FurnitureItem } from '../model/types';
 
 const props: WallProps = { thickness: 100, kind: 'partition', alignment: 'left', height: 2700 };

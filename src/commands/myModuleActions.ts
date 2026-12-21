@@ -1,7 +1,7 @@
 // Сохранение шкафа в «Мои модули» и расстановка из них.
 import { loadMyModules, mergeModules, modulesToJson, parseModules, saveMyModules, type MyModule } from '../io/myModules';
 import { pickFile, saveGenerated } from '../io/projectFile';
-import { cabinetParts } from '../geometry/cabinetParts';
+import { cabinetParts } from '../geometry/furniture/cabinetParts';
 import { zonesError } from '../model/cabinetStack';
 import { catalogEntry, type CatalogItem } from '../model/catalog';
 import { cabinetOf } from '../model/cabinet';
@@ -10,7 +10,7 @@ import type { FurnitureItem, Id } from '../model/types';
 import { askChoice, flash, useEditor } from '../store/editor';
 import { pickFurnitureTemplate } from './draftActions';
 import { updateFurnitureAction } from './actions';
-import { footprint } from '../geometry/furniture';
+import { footprint } from '../geometry/furniture/furniture';
 import { ALL_PARTS, applyModuleParts, MODULE_KIND_NAMES, MODULE_PARTS, moduleKind, moduleParts, placeable, type ModulePart } from '../model/moduleParts';
 import { GROUP_TYPE, type MyGroupItem } from '../io/myModules';
 

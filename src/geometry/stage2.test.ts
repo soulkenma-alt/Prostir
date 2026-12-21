@@ -5,11 +5,11 @@ import { addFurniture, addOpening, furnitureFromCatalog, setOpeningEdgeDistance 
 import { addPolyline, addWall, openingCenter, rectangleCorners, settle, translateWalls, type WallProps } from '../model/ops';
 import type { Point, Variant } from '../model/types';
 import { normalizeProject } from '../io/projectFile';
-import { checkPlan } from './clearance';
-import { edgeDistances, footprint } from './furniture';
-import { snapFurniture, wallSnapLines, furnitureSnapLines } from './furnitureSnap';
-import { computeWallGeometry } from './joints';
-import { doorSwing, openingEdges, openingGeom } from './openings';
+import { checkPlan } from './furniture/clearance';
+import { edgeDistances, footprint } from './furniture/furniture';
+import { snapFurniture, wallSnapLines, furnitureSnapLines } from './furniture/furnitureSnap';
+import { computeWallGeometry } from './walls/joints';
+import { doorSwing, openingEdges, openingGeom } from './walls/openings';
 
 const bearingIn: WallProps = { thickness: 200, kind: 'bearing', alignment: 'right', height: 2700 };
 const partition: WallProps = { thickness: 100, kind: 'partition', alignment: 'center', height: 2700 };
@@ -71,7 +71,7 @@ describe('проёмы', () => {
     });
     const og = openingGeom(computeWallGeometry(r.variant), r.variant.openings[r.id])!;
     expect(og.parts.map((p) => p.kind)).toEqual(['window', 'door']);
-    expect(og.s1 - og.s0).toBeCloseTo(1900, 6);
+    expect(og.s1 - og.s0).toBeCloseTo(2000, 6); // окно 1300 + дверь 700
   });
 });
 

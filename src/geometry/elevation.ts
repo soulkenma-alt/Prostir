@@ -1,3 +1,5 @@
+import { windowCells } from '../model/windowLayout';
+import type { SashType } from '../model/types';
 // Развёртка стены (ТЗ 29.11.2026, п. 61): вид на сторону стены изнутри помещения, из тех же данных, что план и 3D.
 // Ось X развёртки — вправо для зрителя, стоящего в помещении лицом к стене; Z — вверх от пола.
 // «Все стены» — стороны помещения подряд в реальном порядке обхода, в ту же сторону (слева направо), начиная с выбранной.
@@ -10,16 +12,16 @@ import { pointPos } from '../model/eng';
 import { pointType } from '../model/engCatalog';
 import { openingTotalWidth, openingName } from '../model/items';
 import type { FurnitureItem, Id, Opening, Point, Variant } from '../model/types';
-import { boxPolygon } from './boxes';
-import { cabinetParts, type PartRole } from './cabinetParts';
+import { boxPolygon, boxRoleName } from './walls/boxes';
+import { cabinetParts, type PartRole } from './furniture/cabinetParts';
 import { getDerived, type NamedRoom } from './derived';
-import { axes, toWorld } from './furniture';
-import { furniturePieces } from './furnitureShape';
-import { openingGeom, wallPoint } from './openings';
-import { openingOutline } from './openingProfile';
+import { axes, toWorld } from './furniture/furniture';
+import { furniturePieces } from './furniture/furnitureShape';
+import { openingGeom, wallPoint } from './walls/openings';
+import { openingOutline } from './walls/openingProfile';
 import { pointInPolygon } from './polygon';
-import { roomAt } from './rooms';
-import { roomSurfaces, wallSideRooms, type WallSurface } from './surfaces';
+import { roomAt } from './walls/rooms';
+import { roomSurfaces, wallSideRooms, type WallSurface } from './walls/surfaces';
 import { cross, dot, normalize, sub } from './vec';
 
 /** Насколько далеко от грани стены предмет ещё показывается на её развёртке, мм. */
@@ -40,6 +42,16 @@ export interface ElevWall {
   label: string;
   /** Номер стороны в обходе помещения (1…). */
   number: number;
+}
+
+export interface ElevPane {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  type: SashType;
+  /** Петли (куда уезжает раздвижная) — у края x0. */
+  hingeLeft: boolean;
 }
 
 export type ElevKind = 'opening' | 'furniture' | 'point' | 'box' | 'countertop';
@@ -72,6 +84,8 @@ export interface ElevItem {
   outline?: Point[];
   /** Ниша: 'open' — открыта к зрителю, 'behind' — с другой стороны стены (пунктиром). */
   niche?: 'open' | 'behind';
+  /** Окно: створки по отдельности (по общей оси развёртки) — для обозначений открывания (21.12.2026). */
+  panes?: ElevPane[];
   fronts?: ElevFront[];
   /** Хозяин встроенного прибора. */
   host?: Id;
@@ -233,6 +247,18 @@ function itemsOn(v: Variant, w: ElevWall, idx: number): ElevItem[] {
       const half = openingTotalWidth(o) / 2;
       const shaped = o.kind === 'hole' || (o.kind === 'passage' && !!o.shape && o.shape !== 'rect');
       if (!shaped) {
+        if (o.kind === 'window') {
+          // створки — каждая на своём месте; балконная дверь — от пола
+          const mid = (og.oMin + og.oMax) / 2;
+          const X = (s: number) => w.x0 + proj(w, wallPoint(og, og.s0 + s, mid)).x;
+          const panes: ElevPane[] = windowCells(o).map((cell) => {
+            const [a, b] = [X(cell.x0), X(cell.x1)];
+            return { x0: Math.min(a, b), x1: Math.max(a, b), z0: cell.z0, z1: cell.z1, type: cell.sash.type, hingeLeft: ((cell.sash.hinge ?? 'start') === 'start') === a < b };
+          });
+          const z0 = Math.min(...panes.map((p) => p.z0));
+          push({ key: `o:${o.id}`, kind: 'opening', id: o.id, x0: c - half, x1: c + half, z0, z1: o.sill + o.height, d: 0, label: openingName(o), openingKind: o.kind, panes });
+          continue;
+        }
         push({ key: `o:${o.id}`, kind: 'opening', id: o.id, x0: c - half, x1: c + half, z0: o.sill, z1: o.sill + o.height, d: 0, label: openingName(o), openingKind: o.kind });
         continue;
       }
@@ -258,7 +284,7 @@ function itemsOn(v: Variant, w: ElevWall, idx: number): ElevItem[] {
     const r = rangeOf(w, boxPolygon(b));
     if (r.d1 < -2 || r.d0 > ELEV_NEAR) continue;
     const z0 = b.elevation ?? 0;
-    push({ key: `b:${b.id}`, kind: 'box', id: b.id, x0: r.x0, x1: r.x1, z0, z1: b.height ?? w.height, d: Math.max(0, r.d0), label: 'Короб' });
+    push({ key: `b:${b.id}`, kind: 'box', id: b.id, x0: r.x0, x1: r.x1, z0, z1: b.height === null ? Math.max(w.height, z0) : z0 + b.height, d: Math.max(0, r.d0), label: boxRoleName(b) });
   }
   // столешницы
   for (const ct of Object.values(v.countertops ?? {})) {

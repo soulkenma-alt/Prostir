@@ -17,10 +17,10 @@ import {
 } from '../model/ops';
 import type { Point, Variant } from '../model/types';
 import { getDerived } from './derived';
-import { computeWallGeometry } from './joints';
+import { computeWallGeometry } from './walls/joints';
 import { interiorPoint, pointInPolygon, signedArea, simplifyPolygon } from './polygon';
-import { findRooms } from './rooms';
-import { snapRoomDelta } from './roomSnap';
+import { findRooms } from './walls/rooms';
+import { snapRoomDelta } from './walls/roomSnap';
 import { segmentIntersection } from './segment';
 import { snapPoint } from './snap';
 

@@ -5,7 +5,7 @@ import { createProject, getActiveVariant } from '../model/factory';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { loadProject, commitVariant, undo, useEditor } from '../store/editor';
 import { applyVariant, openKitchenWizard, proposeVariants, setNeeds } from './kitchenWizardActions';
-import { strayKitchenItems } from '../geometry/kitchenSmart';
+import { strayKitchenItems } from '../geometry/kitchen/kitchenSmart';
 import { catalogEntry } from '../model/catalog';
 import { addFurniture, furnitureFromCatalog } from '../model/items';
 import { CORNER_TYPE } from '../model/kitchenLayout';

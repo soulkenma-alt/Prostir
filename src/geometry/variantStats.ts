@@ -2,8 +2,8 @@
 // это не количество материала и не деньги. Только данные — без React.
 import { CATEGORY_INFO, getMaterial } from '../model/finishCatalog';
 import type { Project, Variant } from '../model/types';
-import { floorPieces } from './floorFinish';
-import { heatArea } from './heating';
+import { floorPieces } from './finish/floorFinish';
+import { heatArea } from './eng/heating';
 
 export interface FinishStats {
   /** Помещений (комнат) с покрытием пола. */

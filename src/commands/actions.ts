@@ -1,16 +1,16 @@
 // Действия пользователя, общие для панелей, контекстного меню и горячих клавиш.
 // Каждое изменение модели проходит через commitVariant/commitUnderlay → попадает в историю.
-import { nearestWindow, windowPose } from '../geometry/windowLink';
+import { nearestWindow, windowPose } from '../geometry/walls/windowLink';
 import { resetOrDeleteMaterial } from './finishActions';
 import { withOverrides } from '../model/sizeProfiles';
 import { isStdMaterial } from '../model/finishCatalog';
 import { deleteHeatZone } from './heatActions';
 import { getDerived, type NamedRoom } from '../geometry/derived';
-import type { Diagnostic } from '../geometry/diagnostics';
-import { roomAt } from '../geometry/rooms';
-import { partnersOf, withPartners } from '../geometry/pairs';
+import type { Diagnostic } from '../geometry/walls/diagnostics';
+import { roomAt } from '../geometry/walls/rooms';
+import { partnersOf, withPartners } from '../geometry/walls/pairs';
 import { midpoint } from '../geometry/vec';
-import { straightRuns } from '../geometry/runs';
+import { straightRuns } from '../geometry/walls/runs';
 import { getActiveVariant } from '../model/factory';
 import { fitMessage, fitResize } from '../model/cabinet';
 import { fitAuto, isBuiltInFridgeCabinet } from '../model/fridgeFit';
@@ -48,17 +48,18 @@ import {
   updateFurniture,
   updateOpening,
 } from '../model/items';
-import { axes } from '../geometry/furniture';
-import { groupBounds, parallelDelta } from '../geometry/furnitureRotate';
+import { axes } from '../geometry/furniture/furniture';
+import { groupBounds, parallelDelta } from '../geometry/furniture/furnitureRotate';
 import { rotateFurnitureAround, setGroup } from '../model/items';
-import { wallSnapLines } from '../geometry/furnitureSnap';
+import { wallSnapLines } from '../geometry/furniture/furnitureSnap';
 import { dist, dot, normalize, sub } from '../geometry/vec';
 import type { FurnitureItem, Id, Opening, Point, WallKind } from '../model/types';
 import { renameRoomLabel } from '../model/roomOps';
-import { corners, lockedCorners } from '../geometry/corners';
+import { corners, lockedCorners } from '../geometry/walls/corners';
 import { addParallelWall, splitRoomAcross, clearRelation, makeRelation, setCornerAngle, setLengthLock, setRoomAngleAt, type CornerTurn } from '../model/wallConstraints';
+import { alignToLine, type LineOptions } from '../model/wallLine';
 import { deleteRoomAction } from './roomActions';
-import { boxRemoveVertex } from '../geometry/boxShape';
+import { boxRemoveVertex } from '../geometry/walls/boxShape';
 import { deleteCountertop, deleteCutout, removeCtVertex } from './countertopActions';
 import { deletePointsAction, deleteRouteAction, removeRouteVertex } from './engActions';
 import { activeProfile, commitVariant, designOnly, flash, flashBlocked, setSelection, useEditor } from '../store/editor';
@@ -408,6 +409,14 @@ export function toggleLengthLock(id: Id): void {
 export function makeRelationAction(a: Id, b: Id, kind: 'parallel' | 'perp'): void {
   if (wallsLocked()) return;
   commitChecked(kind === 'parallel' ? 'Параллельно' : 'Перпендикулярно', makeRelation(v(), a, b, kind, useEditor.getState().wallAnchor, locks()));
+}
+
+/** «В одну линию»: вторая выбранная стена — продолжение первой (20.12.2026). */
+export function alignToLineAction(a: Id, b: Id, opt: LineOptions): void {
+  if (wallsLocked()) return;
+  const before = v();
+  const r = alignToLine(before, a, b, opt, locks());
+  if (commitChecked(opt.join ? 'Продолжить стену' : 'Стены в одну линию', r) && r.variant !== before) flash(opt.join ? 'Стена продолжает первую, комната придвинута' : 'Стены на одной линии');
 }
 
 export function clearRelationAction(id: Id): void {

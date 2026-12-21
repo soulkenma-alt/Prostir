@@ -8,7 +8,7 @@ import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { catalogEntry } from '../model/catalog';
 import { addFurniture, furnitureFromCatalog, updateFurniture } from '../model/items';
 import { updateCountertop } from '../model/countertops';
-import { HOB_GLASS, SEAT_GAP, SINK_RIM } from './counterSeat';
+import { HOB_GLASS, SEAT_GAP, SINK_RIM } from './kitchen/counterSeat';
 import type { FurnitureItem, Variant } from '../model/types';
 import { loadProject, commitVariant, useEditor } from '../store/editor';
 import { countertopForItems } from '../commands/countertopActions';

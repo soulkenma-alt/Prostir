@@ -5,8 +5,8 @@ import { createProject, defaultLayers, DEFAULT_SETTINGS, getActiveVariant } from
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { cabinetOf } from '../model/cabinet';
 import { sinkCabinetFor, type SinkOption } from '../model/sink';
-import { AUTO_SINKS, choiceCombos, currentSinkOption, DEFAULT_NEEDS, legacySinkOptions, sinkChoiceOf, sinkOptionsOf, type KitchenNeeds } from '../geometry/kitchenSmart';
-import { sinkSolidParts, sinkIssues } from '../geometry/sink';
+import { AUTO_SINKS, choiceCombos, currentSinkOption, DEFAULT_NEEDS, legacySinkOptions, sinkChoiceOf, sinkOptionsOf, type KitchenNeeds } from '../geometry/kitchen/kitchenSmart';
+import { sinkSolidParts, sinkIssues } from '../geometry/kitchen/sink';
 import { buildScene } from '../geometry/solids';
 import { commitVariant, loadProject, useEditor } from '../store/editor';
 import { applyVariant, openKitchenWizard, proposeVariants, savedNeeds, setNeeds } from './kitchenWizardActions';

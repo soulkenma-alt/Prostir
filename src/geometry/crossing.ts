@@ -1,6 +1,6 @@
 import type { FurnitureItem, Variant } from '../model/types';
-import { convexOverlap, footprint } from './furniture';
-import { computeWallGeometry } from './joints';
+import { convexOverlap, footprint } from './furniture/furniture';
+import { computeWallGeometry } from './walls/joints';
 import { isSolidWall } from '../model/wallKind';
 
 /**

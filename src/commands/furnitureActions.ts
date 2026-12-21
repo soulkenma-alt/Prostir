@@ -1,8 +1,8 @@
 // Точное положение мебели: расстояния до стен/соседей, центрирование, выравнивание группы.
 import { getDerived } from '../geometry/derived';
-import { axes, edgeDistances, footprint, type Direction, type RayHit } from '../geometry/furniture';
+import { axes, edgeDistances, footprint, type Direction, type RayHit } from '../geometry/furniture/furniture';
 import { bounds } from '../geometry/polygon';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 import { add, dot, scale } from '../geometry/vec';
 import { getActiveVariant } from '../model/factory';
 import { updateFurniture } from '../model/items';

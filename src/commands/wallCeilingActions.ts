@@ -1,13 +1,13 @@
 // Отделка стен и потолка (п. 53–54): назначить на сторону стены / всю стену / все стены комнаты / область,
 // порядок слоёв, зоны и уровни потолка, декор — с историей отмен.
 import type { NamedRoom } from '../geometry/derived';
-import { insetPolygon } from '../geometry/ceiling';
-import { roomSurfaces, wallSideRooms } from '../geometry/surfaces';
-import { sideFrame } from '../geometry/wallFinish';
+import { insetPolygon } from '../geometry/finish/ceiling';
+import { roomSurfaces, wallSideRooms } from '../geometry/walls/surfaces';
+import { sideFrame } from '../geometry/finish/wallFinish';
 import { getActiveVariant, uid } from '../model/factory';
 import type { CeilingDecor, CeilingFinish, CeilingZone, WallFinish, WallLayout, WallRegion } from '../model/finish';
-import { wallLayoutGroup } from '../geometry/wallLayout';
-import type { Id, Point } from '../model/types';
+import { wallLayoutGroup } from '../geometry/finish/wallLayout';
+import type { Id, Point, Variant } from '../model/types';
 import { commitVariant, flash, useEditor, askConfirm } from '../store/editor';
 
 const project = () => useEditor.getState().project;
@@ -105,8 +105,8 @@ const isBase = (w: WallFinish, from: number, to: number): boolean => {
 };
 
 /** Положить основную отделку на участок [from, to] стороны (замена прежней основной; полосы и фартуки остаются сверху). */
-function baseOn(walls: Record<Id, WallFinish>, wallId: Id, side: 'min' | 'max', from: number, to: number, materialId: Id, color?: string): void {
-  const f = sideFrame(variant(), wallId, side);
+function baseOn(walls: Record<Id, WallFinish>, wallId: Id, side: 'min' | 'max', from: number, to: number, materialId: Id, color?: string, v: Variant = variant()): void {
+  const f = sideFrame(v, wallId, side);
   if (!f) return;
   const list = Object.values(walls).filter((w) => w.wallId === wallId && w.side === side);
   for (const w of list) if (isBase(w, from, to)) delete walls[w.id];
@@ -298,6 +298,17 @@ export function wallsForRooms(rooms: NamedRoom[], materialId: Id, color?: string
       n++;
     }
   if (n) commitWalls(`Отделка стен: ${rooms.length} комн.`, walls);
+  return n;
+}
+
+/** Без записи (стили интерьера): основная отделка всех стен комнаты в walls (полосы и фартуки остаются); число сторон. */
+export function roomWallsInto(v: Variant, walls: Record<Id, WallFinish>, room: NamedRoom, materialId: Id, color?: string): number {
+  let n = 0;
+  for (const s of roomSurfaces(v, room).walls) {
+    if (!s.wallId) continue;
+    baseOn(walls, s.wallId, s.side, s.from, s.to, materialId, color, v);
+    n++;
+  }
   return n;
 }
 

@@ -1,7 +1,7 @@
 // Команды подгонки под холодильник: настройки подгонки обрамления, «Создать обрамление» вокруг стоящего холодильника.
 // Сама подгонка размеров — в commit (`fitFridgeHousings`), поэтому каждая команда — один шаг отмены.
 import { getDerived } from '../geometry/derived';
-import { edgeDistances, toWorld } from '../geometry/furniture';
+import { edgeDistances, toWorld } from '../geometry/furniture/furniture';
 import { cabinetOf } from '../model/cabinet';
 import { catalogEntry } from '../model/catalog';
 import { getActiveVariant } from '../model/factory';

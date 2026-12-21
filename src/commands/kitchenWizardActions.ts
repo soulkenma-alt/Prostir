@@ -5,8 +5,8 @@ import { catalogEntry } from '../model/catalog';
 import { getActiveVariant, uid } from '../model/factory';
 import { furnitureFromCatalog } from '../model/items';
 import { boughtItems, isLocked, type Assembly, type KitchenLock } from '../model/ownership';
-import { planKitchen } from '../geometry/kitchenPlan';
-import { footprint } from '../geometry/furniture';
+import { planKitchen } from '../geometry/kitchen/kitchenPlan';
+import { footprint } from '../geometry/furniture/furniture';
 import { isHood } from '../model/kitchenAppliance';
 import type { FurnitureItem, Id, Variant } from '../model/types';
 import { CORNER_NAMES, CORNER_TYPE, type CornerKind, type KitchenLayout } from '../model/kitchenLayout';
@@ -29,12 +29,13 @@ import {
   roomId,
   roomSides,
   sideKey,
+  currentSides,
   smartSearch,
   type KitchenNeeds,
   type SearchProgress,
   type SmartCandidate,
   type VariantMod,
-} from '../geometry/kitchenSmart';
+} from '../geometry/kitchen/kitchenSmart';
 import { activeProfile, commitVariant, flash, useEditor } from '../store/editor';
 import { switchTool } from '../tools';
 import { refreshKitchenPreview } from '../tools/kitchenTool';
@@ -103,7 +104,7 @@ function knownNeeds(v: Variant): KitchenNeeds {
   const s = useEditor.getState();
   const rooms = kitchenRooms(v);
   const picked = selectedRoom();
-  const sel = picked ? rooms.find((r) => r.key === picked.key) : undefined;
+  const sel = picked ? (rooms.find((r) => r.roomKey === picked.key && r.type === 'kitchen') ?? rooms.find((r) => r.key === picked.key)) : undefined;
   const own = ownKitchenItems(v);
   const has = (re: RegExp) => own.find(({ item }) => re.test(item.type))?.item;
   const fridge = has(/^fridge(?!BuiltIn$)/);
@@ -131,7 +132,7 @@ function knownNeeds(v: Variant): KitchenNeeds {
 }
 
 /** Разовые поля — не запоминаются: купленное считается заново, «прошлая кухня» и компромисс — по ситуации. */
-const NOT_SAVED: (keyof KitchenNeeds)[] = ['own', 'clearOld', 'compact', 'sinkPick', 'lockedRoles'];
+const NOT_SAVED: (keyof KitchenNeeds)[] = ['own', 'clearOld', 'compact', 'sinkPick', 'extraPick', 'lockedRoles', 'sidesLost'];
 
 /** Ответы мастера для хранения в кухне (`KitchenBuildSpec.wizard`). */
 export function savedNeeds(n: KitchenNeeds): Record<string, unknown> {
@@ -169,7 +170,7 @@ export const PREF_KEYS: (keyof KitchenNeeds)[] = [
 export function restoredNeeds(v: Variant, k: KitchenLayout | undefined): KitchenNeeds {
   const base = knownNeeds(v);
   const fixed = { own: base.own, ...(base.cookHeight ? { cookHeight: base.cookHeight } : {}) };
-  if (k) return { ...base, ...(k.spec.wizard ? (k.spec.wizard as Partial<KitchenNeeds>) : needsFromKitchen(v, k)), ...fixed };
+  if (k) return withCurrentSides(v, { ...base, ...(k.spec.wizard ? (k.spec.wizard as Partial<KitchenNeeds>) : needsFromKitchen(v, k)), ...fixed });
   const last = Object.values(v.kitchens ?? {})
     .filter((x) => x.spec.wizard)
     .pop();
@@ -177,6 +178,16 @@ export function restoredNeeds(v: Variant, k: KitchenLayout | undefined): Kitchen
   const saved = last.spec.wizard as Partial<KitchenNeeds>;
   const prefs = Object.fromEntries(PREF_KEYS.filter((key) => saved[key] !== undefined).map((key) => [key, saved[key]]));
   return { ...base, ...prefs, roomLabel: base.roomLabel, ...fixed };
+}
+
+/** Сохранённые стены → нынешние стороны комнаты; какой-то стены нет — стены выбираются заново (форма тоже), с пояснением. */
+function withCurrentSides(v: Variant, n: KitchenNeeds): KitchenNeeds {
+  if (!n.sides?.length) return n;
+  const room = kitchenRooms(v).find((r) => roomId(r) === n.roomLabel);
+  if (!room) return { ...n, sides: undefined };
+  const { sides, lost } = currentSides(v, room, n.sides);
+  if (!lost) return { ...n, sides };
+  return { ...n, sides: undefined, shapes: undefined, shape: 'auto', sidesLost: lost };
 }
 
 /** Кухня собрана до того, как мастер запоминал ответы: ответы — по её составу (форма, стены, угловой, техника и места). */
@@ -295,7 +306,7 @@ export function setNeeds(patch: Partial<KitchenNeeds>): void {
   const w = st();
   // ответы изменились — идущий подбор и сеанс устарели
   session = null;
-  if (w) set({ needs: { ...w.needs, ...patch }, results: null, more: 0, busy: undefined, expanded: null, exhausted: false });
+  if (w) set({ needs: { ...w.needs, ...patch, ...('sides' in patch ? { sidesLost: undefined } : {}) }, results: null, more: 0, busy: undefined, expanded: null, exhausted: false });
 }
 
 export function toggleOwn(id: Id, on: boolean): void {
@@ -387,6 +398,7 @@ function verify(v: Variant, n: KitchenNeeds, c: SmartCandidate, x: CheckCtx): Sm
   const emptyArms = c.spec.shape === 'straight' || c.plan.cornerItems.length ? 0 : c.plan.arms.filter((a) => !filled(a.index)).length;
   if (emptyArms) cons.unshift(`Компромисс: на ${emptyArms === 1 ? 'одной стороне' : `${emptyArms} сторонах`} нет ни одного нижнего модуля — фактически другая форма кухни`);
   if (c.excluded) cons.unshift(`Нарушает строгое ограничение: ${c.excluded}`);
+  if (c.broken?.length) cons.unshift(`Нарушено правило кухни: ${c.broken.join('; ')}`);
   const compromise = cons.some((t) => /^(Компромисс|Не поместилось)/.test(t)) || c.ownMissed.length > 0;
   return {
     ...c,
@@ -394,7 +406,7 @@ function verify(v: Variant, n: KitchenNeeds, c: SmartCandidate, x: CheckCtx): Sm
     notes: notesOut,
     score: c.score - (crit.length * 8 + Math.min(3, notes.length * 0.5) + lost.length * 10),
     metrics: { ...(c.metrics ?? { storage: 0, hotGap: Infinity, corner: 0 }), passage: notes.length + crit.length },
-    status: crit.length || lost.length || c.excluded ? 'problem' : compromise ? 'compromise' : 'ok',
+    status: crit.length || lost.length || c.excluded || c.broken?.length ? 'problem' : compromise ? 'compromise' : 'ok',
   };
 }
 
@@ -464,6 +476,11 @@ function* proposeGen(): Generator<SearchProgress, Payload | null> {
         ? `Исключено вариантов с варочной у прохода: ${found0.length - allowed.length} (настройка «Строго исключать»)`
         : 'Все варианты нарушают «Строго исключать» для варочной у прохода — показаны с пояснением; ослабьте ограничение или уменьшите буфер',
     );
+  // правила кухни (варочная не у края / прохода / высокого, столешница между мойкой и варочной): ни один вариант их не выполняет — сказать прямо
+  if (all.length && all.every((c) => c.broken?.length)) {
+    const why = [...new Set(all.flatMap((c) => c.broken!.map((b) => b.replace(/ \(.*\)$/, ''))))].slice(0, 3);
+    limits.push(`Нормальной кухни по этим стенам не получается: ${why.join('; ')}. Варианты — в «Проблемных»; попробуйте другие стены, без посудомойки или с духовкой под варочной.`);
+  }
   // готовящие (§22.3): если ни один вариант не даёт нужного числа независимых мест — объяснить, а не обещать невозможное
   const cooks = Math.min(3, w.needs.cooks);
   const bestPlaces = Math.max(0, ...all.map((c) => c.surface?.places ?? 0));

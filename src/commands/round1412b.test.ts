@@ -7,9 +7,9 @@ import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { commitVariant, loadProject, useEditor } from '../store/editor';
 import { placeItem } from '../tools/furniturePlace';
 import { roomContourAt } from '../tools/roomLock';
-import { syncMounted } from '../geometry/fixtureMount';
-import { buildGoods } from '../geometry/estimateGoods';
-import { setGoodsPrice } from '../commands/goodsActions';
+import { syncMounted } from '../geometry/furniture/fixtureMount';
+import { buildGoods } from '../geometry/finish/estimateGoods';
+import { setGoodsPrice } from './goodsActions';
 
 const props: WallProps = { thickness: 100, kind: 'partition', alignment: 'left', height: 2700 };
 const v = () => getActiveVariant(useEditor.getState().project);

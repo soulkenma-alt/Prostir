@@ -8,9 +8,9 @@ import polygonClipping, { type MultiPolygon, type Polygon } from 'polygon-clippi
 import { openingTotalWidth, openingName } from '../model/items';
 import type { Id, Point, Variant, WallKind } from '../model/types';
 import { isSolidWall } from '../model/wallKind';
-import { computeWallGeometry, type WallGeometry } from './joints';
-import { openingGeom, wallPoint, type OpeningGeom } from './openings';
-import { openingOutline, polyArea as outlineArea, signedArea } from './openingProfile';
+import { computeWallGeometry, type WallGeometry } from './walls/joints';
+import { openingGeom, wallPoint, type OpeningGeom } from './walls/openings';
+import { openingOutline, polyArea as outlineArea, signedArea } from './walls/openingProfile';
 import { cross, dot, normalize, sub } from './vec';
 
 export interface WallPiece {

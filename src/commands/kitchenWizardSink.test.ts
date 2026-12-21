@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createProject, getActiveVariant } from '../model/factory';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { cabinetOf, frameOf, sectionSpans } from '../model/cabinet';
-import { cutoutPolygon } from '../geometry/countertop';
+import { cutoutPolygon } from '../geometry/kitchen/countertop';
 import { sinkCabinetFor } from '../model/sink';
 import { commitVariant, loadProject, useEditor } from '../store/editor';
 import { applyVariant, openKitchenWizard, proposeVariants, setNeeds } from './kitchenWizardActions';

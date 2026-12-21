@@ -1,9 +1,9 @@
 // Команды кухонной техники (ТЗ «Мебель → Кухня» v1.1, §7–9): источник нагрева, конструкция вытяжки и шкаф под неё,
 // расстояние «вытяжка — варочная» по инструкции, выравнивание вытяжки, мойка-объект и её вырез в столешнице.
 // Каждая — одна команда (одна отмена).
-import { ctEdge, cutoutPolygon } from '../geometry/countertop';
-import { cabinetsUnder, keepOverCabinets } from '../geometry/counterSeat';
-import { axes, footprint } from '../geometry/furniture';
+import { ctEdge, cutoutPolygon } from '../geometry/kitchen/countertop';
+import { cabinetsUnder, keepOverCabinets } from '../geometry/kitchen/counterSeat';
+import { axes, footprint } from '../geometry/furniture/furniture';
 import { signedArea } from '../geometry/polygon';
 import { add, dot, scale, sub } from '../geometry/vec';
 import { userSpecFrom, type ApplianceInstallSpec } from '../model/appliance';
@@ -25,7 +25,7 @@ import {
   type SinkObjectSpec,
 } from '../model/kitchenAppliance';
 import { updateCountertop } from '../model/countertops';
-import { overlap } from '../geometry/countertopBuild';
+import { overlap } from '../geometry/kitchen/countertopBuild';
 import type { CountertopCutout, FurnitureItem, Id } from '../model/types';
 import { activeProfile, commitVariant, flash, setSelection, useEditor } from '../store/editor';
 import { updateFurnitureAction } from './actions';

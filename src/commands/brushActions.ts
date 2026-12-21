@@ -5,8 +5,8 @@
 import { updateFurnitureAction, updateOpeningAction } from './actions';
 import { editCabinet } from './cabinetActions';
 import { updateCountertopAction } from './countertopActions';
-import { cabinetParts, facadeSuffixes } from '../geometry/cabinetParts';
-import { ctAppearance } from '../geometry/countertop';
+import { cabinetParts, facadeSuffixes } from '../geometry/furniture/cabinetParts';
+import { ctAppearance } from '../geometry/kitchen/countertop';
 import { ctxOf, withValue } from '../geometry/families';
 import { loadRollerTemplates, parseRoller, rollerToJson, saveRollerTemplates, type RollerTemplate } from '../io/rollerTemplates';
 import { pickFile, saveGenerated } from '../io/projectFile';
@@ -16,7 +16,7 @@ import { materialColor, materialDef, resolveAppearance } from '../model/material
 import { applyModuleParts, sameStructure } from '../model/moduleParts';
 import { baseKey, facadeSuffix, groupKey, groupName, isFrontPart, lookGroupOf, withLook, type PartLook } from '../model/partLooks';
 import type { FurnitureItem, Id } from '../model/types';
-import { wallSideRooms } from '../geometry/surfaces';
+import { wallSideRooms } from '../geometry/walls/surfaces';
 import { getMaterial } from '../model/finishCatalog';
 import { addWallFinish, updateWallFinish } from './wallCeilingActions';
 import { askChoice, askConfirm, flash, useEditor, type Selection } from '../store/editor';

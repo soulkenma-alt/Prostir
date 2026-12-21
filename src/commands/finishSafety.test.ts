@@ -2,7 +2,7 @@
 // полотно — отсоединить / разделить, потолок — снять покрытие или удалить с зонами, заблокированный слой.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDerived } from '../geometry/derived';
-import { floorLayoutOf } from '../geometry/floorLayout';
+import { floorLayoutOf } from '../geometry/finish/floorLayout';
 import { createProject, getActiveVariant } from '../model/factory';
 import { finishRefs, replaceRefs } from '../model/materialRefs';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
