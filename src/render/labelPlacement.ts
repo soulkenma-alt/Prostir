@@ -1,4 +1,4 @@
-import { convexOverlap } from '../geometry/furniture';
+import { convexOverlap } from '../geometry/furniture/furniture';
 import { bounds, pointInPolygon } from '../geometry/polygon';
 import { dist } from '../geometry/vec';
 import type { Point } from '../model/types';

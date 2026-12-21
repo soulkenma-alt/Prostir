@@ -1,6 +1,6 @@
 import { getDerived } from '../geometry/derived';
 import { hitWall } from '../geometry/hit';
-import { faceRange, openingDimSide } from '../geometry/openings';
+import { faceRange, openingDimSide } from '../geometry/walls/openings';
 import { dot, normalize, sub } from '../geometry/vec';
 import { openingTotalWidth } from '../model/items';
 import { formatLength } from '../model/units';

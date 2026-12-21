@@ -1,6 +1,6 @@
 import { Group, Line, Text } from 'react-konva';
 import type { Derived } from '../geometry/derived';
-import { faceRange, openingDimSide, openingGeom, wallPoint } from '../geometry/openings';
+import { faceRange, openingDimSide, openingGeom, wallPoint } from '../geometry/walls/openings';
 import { formatLength } from '../model/units';
 import type { LengthUnit, Opening, Point } from '../model/types';
 import { COLORS, FONT, flat, readableAngleDeg } from './style';

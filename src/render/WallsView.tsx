@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
 import { Circle, Group, Line, Text } from 'react-konva';
-import { outsideWalls, visibleFaceSegments } from '../geometry/faceVisibility';
-import type { WallGeom, WallGeometry } from '../geometry/joints';
-import { cutPolygon, cutSegment, wallPlanCuts } from '../geometry/wallCuts';
+import { outsideWalls, visibleFaceSegments } from '../geometry/walls/faceVisibility';
+import type { WallGeom, WallGeometry } from '../geometry/walls/joints';
+import { cutPolygon, cutSegment, wallPlanCuts } from '../geometry/walls/wallCuts';
 import { add, dist, normalize, scale as scaleVec, sub } from '../geometry/vec';
 import type { Id, Point, Variant } from '../model/types';
 import { COLORS, FONT, flat } from './style';

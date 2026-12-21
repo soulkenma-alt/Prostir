@@ -1,5 +1,5 @@
 import { Circle, Group, Line } from 'react-konva';
-import type { Blockers } from '../geometry/constraints';
+import type { Blockers } from '../geometry/walls/constraints';
 import type { Variant } from '../model/types';
 import { COLORS } from './style';
 

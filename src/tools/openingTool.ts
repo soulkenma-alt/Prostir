@@ -7,13 +7,42 @@ import { setOverlay, setStatus, tolerance, variant, wallsEditable } from './help
 import { placeOpening, placementLabels, type OpeningPlacement } from './openingPlace';
 import type { Tool, ToolPointer } from './types';
 import { getDerived } from '../geometry/derived';
-import { wallOffsets } from '../geometry/joints';
-import { NICHE_MIN_BACK } from '../geometry/openingProfile';
+import { wallOffsets } from '../geometry/walls/joints';
+import { NICHE_MIN_BACK } from '../geometry/walls/openingProfile';
 import { dot, normalize, perp, sub } from '../geometry/vec';
 import type { Opening, Point, Variant } from '../model/types';
+import { doorForRooms } from '../model/standardSizes';
+import { roomAt } from '../geometry/walls/rooms';
+import type { RoomTypeId } from '../model/roomTypes';
 
 
 type Tmpl = Omit<Opening, 'id' | 'wallId' | 'offset'>;
+
+/**
+ * Новая дверь, размер которой не меняли вручную: подбор по комнатам с обеих сторон стены (ванная / туалет 600, кухня 700,
+ * балкон — балконная 700 × 2100, иначе 800) — 21.12.2026.
+ */
+export function doorByRooms(v: Variant, tmpl: Tmpl, wallId: string, offset: number): Tmpl {
+  if (tmpl.kind !== 'door' || !useEditor.getState().openingAuto) return tmpl;
+  const d = getDerived(v);
+  const g = d.geom.walls.get(wallId);
+  if (!g) return tmpl;
+  const dir = normalize(sub(g.b, g.a));
+  const n = perp(dir);
+  const [o0, o1] = wallOffsets(g.wall);
+  const types: RoomTypeId[] = [];
+  for (const [t, sg] of [[o0, -1], [o1, 1]] as const)
+    for (let k = 30; k <= 630; k += 100) {
+      const p = { x: g.a.x + dir.x * offset + n.x * (t + sg * k), y: g.a.y + dir.y * offset + n.y * (t + sg * k) };
+      const room = roomAt(d.rooms, p) as { type?: RoomTypeId } | null;
+      if (room) {
+        if (room.type) types.push(room.type);
+        break;
+      }
+    }
+  const patch = doorForRooms(tmpl, types);
+  return patch ? { ...tmpl, ...patch } : tmpl;
+}
 
 /** Ниша — на той стороне стены, где курсор; глубина не больше толщины стены за вычетом остатка. */
 export function nicheOnWall(v: Variant, tmpl: Tmpl, wallId: string, at: Point): Tmpl {
@@ -87,7 +116,7 @@ export class OpeningTool implements Tool {
       flash('Проём шире участка стены');
       return;
     }
-    const r = addOpening(variant(), { ...nicheOnWall(variant(), tmpl, this.place.wallId, this.lastWorld), wallId: this.place.wallId, offset: this.place.offset });
+    const r = addOpening(variant(), { ...nicheOnWall(variant(), doorByRooms(variant(), tmpl, this.place.wallId, this.place.offset), this.place.wallId, this.lastWorld), wallId: this.place.wallId, offset: this.place.offset });
     commitVariant(openingName(tmpl), r.variant);
     setSelection({ kind: 'opening', id: r.id });
   }
@@ -125,7 +154,7 @@ export class OpeningTool implements Tool {
       flash('Проём не помещается на этом участке стены');
       return true;
     }
-    const r = addOpening(variant(), { ...nicheOnWall(variant(), tmpl, p.wallId, this.lastWorld), wallId: p.wallId, offset: s0 + total / 2 });
+    const r = addOpening(variant(), { ...nicheOnWall(variant(), doorByRooms(variant(), tmpl, p.wallId, s0 + total / 2), p.wallId, this.lastWorld), wallId: p.wallId, offset: s0 + total / 2 });
     commitVariant(openingName(tmpl), r.variant);
     setSelection({ kind: 'opening', id: r.id });
     return true;
@@ -138,7 +167,7 @@ export class OpeningTool implements Tool {
     setOverlay(
       p
         ? {
-            previewOpenings: [{ ...nicheOnWall(variant(), tmpl, p.wallId, this.lastWorld), id: 'preview', wallId: p.wallId, offset: p.offset }],
+            previewOpenings: [{ ...nicheOnWall(variant(), doorByRooms(variant(), tmpl, p.wallId, p.offset), p.wallId, this.lastWorld), id: 'preview', wallId: p.wallId, offset: p.offset }],
             labels: placementLabels(variant(), p, st.project.settings.unit),
           }
         : {},

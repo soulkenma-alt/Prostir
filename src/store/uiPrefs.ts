@@ -2,8 +2,8 @@
 // Хранилище может быть недоступно (приватное окно, file://) — тогда просто значения по умолчанию.
 
 /** Категории полосы слева. «Отделка»: finish — «Материалы», f* — остальные разделы бокового меню отделки. */
-export type CatalogId = 'select' | 'plan' | 'openings' | 'furniture' | 'eng' | 'finish' | 'fcolor' | 'froller' | 'ffloor' | 'fwalls' | 'fceiling' | 'fzones' | 'flayout';
-const CATALOG_IDS: readonly CatalogId[] = ['select', 'plan', 'openings', 'furniture', 'eng', 'finish', 'fcolor', 'froller', 'ffloor', 'fwalls', 'fceiling', 'fzones', 'flayout'];
+export type CatalogId = 'select' | 'plan' | 'openings' | 'furniture' | 'eng' | 'finish' | 'fcolor' | 'froller' | 'fstyle' | 'ffloor' | 'fwalls' | 'fceiling' | 'fzones' | 'flayout';
+const CATALOG_IDS: readonly CatalogId[] = ['select', 'plan', 'openings', 'furniture', 'eng', 'finish', 'fcolor', 'froller', 'fstyle', 'ffloor', 'fwalls', 'fceiling', 'fzones', 'flayout'];
 
 export interface UiPrefs {
   lastCatalog: CatalogId;
@@ -41,6 +41,8 @@ export interface UiPrefs {
   cabDims?: boolean;
   /** Техника сверху (ТВ, чайник, монитор) садится на мебель под ней (нет — да; Alt — на пол). 14.12.2026 */
   onFurniture?: boolean;
+  /** Диагонали выбранной комнаты на плане (нет — скрыты). 20.12.2026 */
+  roomDiagonals?: boolean;
 }
 
 const KEY = 'planner.ui';

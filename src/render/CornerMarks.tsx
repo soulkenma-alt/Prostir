@@ -1,6 +1,6 @@
 import { Group, Line, Text } from 'react-konva';
 import { wallMarkPoint } from '../model/wallConstraints';
-import { corners } from '../geometry/corners';
+import { corners } from '../geometry/walls/corners';
 import { add, scale as vscale } from '../geometry/vec';
 import type { Variant } from '../model/types';
 import { COLORS, FONT } from './style';

@@ -1,6 +1,6 @@
-import { footprint } from '../geometry/furniture';
-import { boxPolygon } from '../geometry/boxes';
-import { makeCountertop } from '../geometry/countertop';
+import { footprint } from '../geometry/furniture/furniture';
+import { boxPolygon } from '../geometry/walls/boxes';
+import { makeCountertop } from '../geometry/kitchen/countertop';
 import { signedArea } from '../geometry/polygon';
 import { quantizeDirection, snapPoint, type SnapResult } from '../geometry/snap';
 import { add, angleOf, dist, len, midpoint, normalize, scale, sub } from '../geometry/vec';

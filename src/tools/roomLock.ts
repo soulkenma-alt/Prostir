@@ -2,10 +2,11 @@
 // и не проваливается сквозь стену к соседям. В другую комнату — если курсор ушёл в неё глубже 300 мм, прошёл через
 // дверной проём или с Alt (свободно). Без React и Konva.
 import { getDerived } from '../geometry/derived';
-import { allOpenings, wallPoint } from '../geometry/openings';
+import { allOpenings, wallPoint } from '../geometry/walls/openings';
 import { pointInPolygon } from '../geometry/polygon';
 import { projectOnSegment } from '../geometry/segment';
 import type { Point, Variant } from '../model/types';
+import { hasBalconyDoor } from '../model/windowLayout';
 
 export const ROOM_SWITCH_DEPTH = 300;
 
@@ -27,7 +28,7 @@ export function doorwayZones(v: Variant): Point[][] {
   const out: Point[][] = [];
   for (const og of allOpenings(v, getDerived(v).geom)) {
     const k = og.opening.kind;
-    if (k !== 'door' && k !== 'passage' && !(k === 'window' && og.opening.balconyDoor)) continue;
+    if (k !== 'door' && k !== 'passage' && !hasBalconyDoor(og.opening)) continue;
     const t0 = og.oMin - ROOM_SWITCH_DEPTH;
     const t1 = og.oMax + ROOM_SWITCH_DEPTH;
     out.push([wallPoint(og, og.s0, t0), wallPoint(og, og.s1, t0), wallPoint(og, og.s1, t1), wallPoint(og, og.s0, t1)]);

@@ -67,19 +67,22 @@ interface LabelProps {
   /** Отображение: названия / площади (нет — показывать). */
   names?: boolean;
   areas?: boolean;
+  /** Третья строка: уровни пола и потолка. */
+  note?: (r: NamedRoom) => string;
 }
 
-export function RoomLabels({ rooms, scale, selectedKey, obstacles, names = true, areas = true }: LabelProps) {
+export function RoomLabels({ rooms, scale, selectedKey, obstacles, names = true, areas = true, note }: LabelProps) {
   const fontSize = 13 / scale;
-  if (!names && !areas) return null;
+  if (!names && !areas && !note) return null;
   return (
     <Group listening={false}>
       {rooms.map((r) => {
         const title = names ? r.displayName : '';
         const area = areas ? formatArea(r.area) : '';
-        const chars = Math.max(title.length, area.length);
+        const levels = note?.(r) ?? '';
+        const chars = Math.max(title.length, area.length, levels.length);
         const w = Math.min(chars * fontSize * 0.6, 320 / scale);
-        const h = fontSize * 2.6;
+        const h = fontSize * (levels ? 3.85 : 2.6);
         // комната с зонами: название — в большей зоне (не на границе зон)
         const big = r.zones.length ? r.zones.reduce((a, b) => (b.area > a.area ? b : a)) : null;
         const at = big ? placeLabel(big.contour, big.holes, big.labelPoint, w, h, obstacles) : placeLabel(r.contour, r.holes, r.labelPoint, w, h, obstacles);
@@ -119,7 +122,7 @@ export function RoomLabels({ rooms, scale, selectedKey, obstacles, names = true,
             y={at.y - fontSize * 1.25}
             width={boxW}
             align="center"
-            text={[title, area].filter(Boolean).join('\n')}
+            text={[title, area, levels].filter(Boolean).join('\n')}
             fontSize={fontSize}
             lineHeight={1.25}
             fontFamily={FONT}

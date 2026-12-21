@@ -1,7 +1,7 @@
 // «Параллельная стена» (ТЗ60 п. 9): клик по стене, затем курсором (или числом) — на каком расстоянии в свету от её грани;
 // новая стена идёт через всю комнату (addParallelWall — та же функция, что в панели стены).
 import { addParallelWallAction } from '../commands/actions';
-import { computeWallGeometry } from '../geometry/joints';
+import { computeWallGeometry } from '../geometry/walls/joints';
 import { getDerived } from '../geometry/derived';
 import { hitWall } from '../geometry/hit';
 import { add, dot, midpoint, normalize, perp, scale, sub } from '../geometry/vec';

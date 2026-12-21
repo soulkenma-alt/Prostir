@@ -1,20 +1,26 @@
-import { boxSnapLines } from '../geometry/boxes';
-import { getDerived } from '../geometry/derived';
-import { snapFurniture, wallSnapLines } from '../geometry/furnitureSnap';
-import { snapPoint, type SnapResult } from '../geometry/snap';
+import { boxRoleName, boxSnapLines } from '../geometry/walls/boxes';
+import { alignEdges, beamFit, contourAxis, outsideWalls, planCorners, squareContour } from '../geometry/walls/contourSnap';
+import { centroid } from '../geometry/polygon';
+import { getDerived, type NamedRoom } from '../geometry/derived';
+import { roomSlab } from '../geometry/walls/levels';
+import { roomAt } from '../geometry/walls/rooms';
+import { snapFurniture, wallSnapLines } from '../geometry/furniture/furnitureSnap';
+import type { SnapResult } from '../geometry/snap';
 import { angleOf, dist, midpoint, sub } from '../geometry/vec';
 import { addBox, normDeg } from '../model/items';
 import { formatLength } from '../model/units';
 import type { DuctBox, Id, Point, Variant } from '../model/types';
 import { commitVariant, flash, setSelection, useEditor, type OverlayLabel } from '../store/editor';
-import { setOverlay, setStatus, snapOptions, tolerance, variant, wallsEditable } from './helpers';
+import { AlignSnapper, type AlignResult } from './align';
+import { snapContourPoint } from './contourSnap';
+import { setOverlay, setStatus, tolerance, variant, wallsEditable } from './helpers';
 import type { Tool, ToolPointer } from './types';
 
 /** Привязка прямоугольного короба: в угол, к стене, к другим коробам. */
 export function snapBox(v: Variant, b: DuctBox, exclude: Set<Id>, tol: number): DuctBox {
   const lines = [...wallSnapLines(getDerived(v).geom), ...boxSnapLines(Object.values(v.boxes).filter((x) => !exclude.has(x.id)))];
   const s = snapFurniture(b, lines, tol);
-  return { ...b, x: s.x, y: s.y, rotation: s.rotation };
+  return alignEdges(v, { ...b, x: s.x, y: s.y, rotation: s.rotation }, exclude, tol, lines);
 }
 
 /**
@@ -26,6 +32,10 @@ export class BoxTool implements Tool {
   private ghost: DuctBox | null = null;
   private points: Point[] = [];
   private cursor: SnapResult | null = null;
+  private align = new AlignSnapper();
+  private aligned: AlignResult | null = null;
+  private tol = 50;
+  private free = false;
   private rotation = 0;
   private pressed = false;
   /** Переход к «Выбору» после установки (задаётся в tools/index). */
@@ -44,6 +54,8 @@ export class BoxTool implements Tool {
     this.ghost = null;
     this.points = [];
     this.cursor = null;
+    this.aligned = null;
+    this.align.reset();
     this.update();
   }
 
@@ -51,25 +63,38 @@ export class BoxTool implements Tool {
     return useEditor.getState().boxTemplate;
   }
 
+  /** Прямая балка: начало и конец; по контуру — как произвольный короб. */
+  private get twoPoint(): boolean {
+    const t = this.template();
+    return t.role === 'beam' && t.shape === 'rect';
+  }
+
   private track(e: ToolPointer): void {
     const t = this.template();
-    if (t.shape === 'rect') {
+    if (!this.twoPoint && t.shape === 'rect') {
       const raw: DuctBox = {
         id: 'ghost',
-        name: 'Короб',
+        name: boxRoleName(t),
+        ...(t.role ? { role: t.role } : {}),
+        ...(t.round ? { round: true } : {}),
         shape: 'rect',
         x: e.world.x,
         y: e.world.y,
         rotation: this.rotation,
         width: t.width,
-        depth: t.depth,
+        depth: t.round ? t.width : t.depth,
         points: [],
         height: t.height,
       };
       this.ghost = useEditor.getState().project.settings.snapObjects ? snapBox(variant(), raw, new Set(), tolerance(e, 14)) : raw;
     } else {
-      const last = this.points[this.points.length - 1];
-      this.cursor = snapPoint(e.world, variant(), snapOptions(e, { anchor: last ?? null }));
+      const r = snapContourPoint(e, variant(), this.points, this.align);
+      // у начала контура — сама первая точка: щелчок замыкает
+      const first = this.points.length >= 3 && dist(this.points[0], e.world) <= tolerance(e, 14) ? this.points[0] : null;
+      this.cursor = first ? { point: first, kind: 'corner' } : r.snap;
+      this.aligned = first ? null : r.aligned;
+      this.tol = tolerance(e, 14);
+      this.free = e.alt;
     }
     this.update();
   }
@@ -90,6 +115,22 @@ export class BoxTool implements Tool {
     this.track(e);
     if (!wallsEditable()) {
       flash('Слой «Стены» скрыт или заблокирован');
+      return;
+    }
+    if (this.twoPoint) {
+      if (!this.cursor) return;
+      if (!this.points.length) {
+        this.points = [this.cursor.point];
+        this.update();
+        return;
+      }
+      const b = this.beam();
+      if (!b) return;
+      this.points = [];
+      const { id: _ghost, ...rest } = b;
+      void _ghost;
+      this.commit(rest);
+      this.update();
       return;
     }
     if (this.template().shape === 'rect') {
@@ -122,14 +163,37 @@ export class BoxTool implements Tool {
       return;
     }
     const t = this.template();
-    this.commit({ name: 'Короб', shape: 'poly', x: 0, y: 0, rotation: 0, width: 0, depth: 0, points: this.points, height: t.height });
+    const v = variant();
+    const room = roomAt(getDerived(v).rooms, centroid(this.points)) as NamedRoom | null;
+    // почти ровные стороны — ровно; балка не заходит в стены
+    const squared = squareContour(this.points, planCorners(v), contourAxis(room?.contour ?? this.points));
+    const points = t.role === 'beam' ? outsideWalls(v, squared) : squared;
+    const at = t.role === 'beam' ? { height: null, elevation: Math.max(0, this.slabAt(centroid(points)) - t.depth) } : { height: t.height };
+    this.commit({ name: boxRoleName(t), ...(t.role ? { role: t.role } : {}), shape: 'poly', x: 0, y: 0, rotation: 0, width: 0, depth: 0, points, ...at });
     this.points = [];
     this.update();
   }
 
+  /** Балка от первой точки до курсора: низ — от перекрытия комнаты минус высота сечения. */
+  private beam(): DuctBox | null {
+    const t = this.template();
+    if (!this.points.length || !this.cursor) return null;
+    const g = beamFit(variant(), this.points[0], this.cursor.point, t.width, this.tol, this.free);
+    if (!g) return null;
+    const top = this.slabAt(g);
+    return { id: 'ghost', name: 'Балка', role: 'beam', shape: 'rect', points: [], height: null, elevation: Math.max(0, top - t.depth), ...g };
+  }
+
+  /** Высота перекрытия над точкой. */
+  private slabAt(p: Point): number {
+    const v = variant();
+    const room = roomAt(getDerived(v).rooms, p) as NamedRoom | null;
+    return (room && roomSlab(v, room)) || useEditor.getState().project.settings.defaultHeight;
+  }
+
   private commit(b: Omit<DuctBox, 'id'>): void {
     const r = addBox(variant(), b);
-    commitVariant('Короб', r.variant);
+    commitVariant(b.name, r.variant);
     setSelection({ kind: 'box', ids: [r.id] });
     // один короб — и сразу к «Выбору», чтобы его можно было двигать и править; серией — остаёмся
     if (!this.template().series) this.onPlaced();
@@ -149,7 +213,7 @@ export class BoxTool implements Tool {
   }
 
   keyDown(e: KeyboardEvent): boolean {
-    if (e.code === 'KeyR' && this.template().shape === 'rect') {
+    if (e.code === 'KeyR' && !this.twoPoint && this.template().shape === 'rect') {
       this.rotation = normDeg(this.rotation + (e.shiftKey ? -90 : 90));
       if (this.ghost) this.ghost = { ...this.ghost, rotation: this.rotation };
       this.update();
@@ -170,10 +234,26 @@ export class BoxTool implements Tool {
   private update(): void {
     const t = this.template();
     const unit = useEditor.getState().project.settings.unit;
+    const guide = { alignGuides: this.aligned?.guides, alignTargets: this.aligned?.targets };
+    if (this.twoPoint) {
+      const b = this.beam();
+      setOverlay({
+        ...(b ? { previewBoxes: [b], labels: [{ at: b, text: formatLength(b.width, unit), angle: angleOf(sub(this.cursor!.point, this.points[0])) }] } : {}),
+        ...guide,
+        markers: this.points,
+        snap: this.cursor,
+        guides: this.cursor?.guide ? [this.cursor.guide] : undefined,
+      });
+      setStatus({
+        hint: this.points.length ? 'Балка: кликните, где она заканчивается. Alt — под своим углом. ПКМ / Esc — начать заново.' : 'Балка: кликните, где она начинается. Край сам встанет по грани или углу стены, колонны.',
+        acceptsLength: false,
+      });
+      return;
+    }
     if (t.shape === 'rect') {
       setOverlay(this.ghost ? { previewBoxes: [this.ghost] } : {});
       setStatus({
-        hint: `Короб ${Math.round(t.width)}×${Math.round(t.depth)}: кликните, где поставить — он прилипнет в угол или к стене. R — повернуть. Размер — в панели.`,
+        hint: `${boxRoleName(t)} ${t.round ? `⌀${Math.round(t.width)}` : `${Math.round(t.width)}×${Math.round(t.depth)}`}: кликните, где поставить — он прилипнет в угол или к стене. R — повернуть. Размер — в панели.`,
         acceptsLength: false,
       });
       return;
@@ -185,6 +265,7 @@ export class BoxTool implements Tool {
       labels.push({ at: midpoint(pts[i], pts[i + 1]), text: formatLength(dist(pts[i], pts[i + 1]), unit), angle: angleOf(sub(pts[i + 1], pts[i])) });
     }
     setOverlay({
+      ...guide,
       outline: pts.length >= 2 ? pts : undefined,
       markers: this.points,
       snap: this.cursor,
@@ -194,7 +275,9 @@ export class BoxTool implements Tool {
     setStatus({
       hint: this.points.length
         ? 'Следующая точка контура. Замкнуть — клик в первую точку, Enter или двойной клик. Backspace — шаг назад.'
-        : 'Произвольный короб: обведите контур кликами (привязка к стенам и углам).',
+        : t.role === 'beam'
+          ? 'Балка по контуру: обведите её кликами по углам стен и колонн.'
+          : 'Произвольный контур: обведите контур кликами (привязка к стенам и углам).',
       acceptsLength: false,
       canFinish: this.points.length >= 3,
     });

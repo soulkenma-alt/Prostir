@@ -1,5 +1,5 @@
 import { Circle, Group, Label, Line, Rect, Tag, Text } from 'react-konva';
-import { computeWallGeometry, type WallGeometry } from '../geometry/joints';
+import { computeWallGeometry, type WallGeometry } from '../geometry/walls/joints';
 import { BoxesView } from './BoxesView';
 import { DimLine } from './DimLine';
 import { FurnitureView, OrientMarks } from './FurnitureView';

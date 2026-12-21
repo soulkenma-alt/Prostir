@@ -1,15 +1,15 @@
 import { Group, Line, Rect, Shape, Text } from 'react-konva';
 import { pointInPolygon } from '../geometry/polygon';
-import { SKIRTING_T, skirtingRuns } from '../geometry/skirting';
-import { doorSteps, floorPieces, STEP_CRITICAL, STEP_NOTE, stepNormal } from '../geometry/floorFinish';
+import { SKIRTING_T, skirtingRuns } from '../geometry/finish/skirting';
+import { doorSteps, floorPieces, STEP_CRITICAL, STEP_NOTE, stepNormal } from '../geometry/finish/floorFinish';
 import { add, scale as mul } from '../geometry/vec';
 import { getMaterial } from '../model/finishCatalog';
 import type { Id, Project, Variant } from '../model/types';
 import { COLORS, FONT } from './style';
 import { centroid } from '../geometry/polygon';
-import { floorLayoutOf, gridLayouts } from '../geometry/floorLayout';
-import { doorwayStrips } from '../geometry/doorwayFloor';
-import { ceilingInfo } from '../geometry/ceiling';
+import { floorLayoutOf, gridLayouts } from '../geometry/finish/floorLayout';
+import { doorwayStrips } from '../geometry/finish/doorwayFloor';
+import { ceilingInfo } from '../geometry/finish/ceiling';
 import type { FinishCategory } from '../model/finish';
 import type { Point } from '../model/types';
 
@@ -89,7 +89,7 @@ export function FinishView({
 }) {
   const pieces = floorPieces(variant);
   // зоны потолка (п. 54) — штрихпунктиром: на плане видно, где короб или островок
-  const czones = Object.values(variant.finishes.ceilings ?? {}).flatMap((c) => ceilingInfo(variant, c)?.zones ?? []);
+  const czones = Object.values(variant.finishes.ceilings ?? {}).flatMap((c) => (ceilingInfo(variant, c)?.zones ?? []).filter((z) => !z.fromLevel)); // перепады «Проектирования» рисует LevelsView
   if (!pieces.length && !czones.length) return null;
   const steps = doorSteps(variant).filter((s) => Math.abs(s.delta) >= 0.5);
   const fs = 11 / scale;

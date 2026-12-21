@@ -1,5 +1,5 @@
 import { Circle, Group, Line, Rect, Shape, Text } from 'react-konva';
-import { heatLabel, heatLabelPoint, heatLayout } from '../geometry/heating';
+import { heatLabel, heatLabelPoint, heatLayout } from '../geometry/eng/heating';
 import { pointPos } from '../model/eng';
 import type { Id, Point, Variant } from '../model/types';
 import { COLORS, FONT, flat } from './style';

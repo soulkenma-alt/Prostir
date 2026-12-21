@@ -1,6 +1,6 @@
-import { contextHeight, switchSpots } from '../geometry/eng';
+import { contextHeight, switchSpots } from '../geometry/eng/eng';
 import { getDerived } from '../geometry/derived';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 import { dist } from '../geometry/vec';
 import { pointType, systemLayer } from '../model/engCatalog';
 import { addPoints, makePoint, pointPos, wallHostAt } from '../model/eng';

@@ -2,8 +2,8 @@
 // клик внутри комнаты — её пол, Shift — потолок. Объекты не двигаются (как и везде в «Отделке»).
 import { getDerived, type NamedRoom } from '../geometry/derived';
 import { hitWall } from '../geometry/hit';
-import { roomAt } from '../geometry/rooms';
-import { wallSideAt } from '../geometry/wallFinish';
+import { roomAt } from '../geometry/walls/rooms';
+import { wallSideAt } from '../geometry/finish/wallFinish';
 import type { Point } from '../model/types';
 import { useEditor } from '../store/editor';
 import { setOverlay, setStatus, tolerance, variant } from './helpers';

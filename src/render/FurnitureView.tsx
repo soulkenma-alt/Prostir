@@ -2,10 +2,10 @@ import { defaultSinkObject, hobZoneSpots, hobZonesOf, sinkBowls, sinkOutline, si
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { Circle, Ellipse, Group, Line, Rect, Text } from 'react-konva';
-import { frontZone } from '../geometry/furniture';
+import { frontZone } from '../geometry/furniture/furniture';
 import { cabinetOf, cabinetTopLook } from '../model/cabinet';
-import { cabinetParts, cornerBodyOutline } from '../geometry/cabinetParts';
-import { discPoly, mechanismGeom, mechanismMoving } from '../geometry/mechanism';
+import { cabinetParts, cornerBodyOutline } from '../geometry/furniture/cabinetParts';
+import { discPoly, mechanismGeom, mechanismMoving } from '../geometry/kitchen/mechanism';
 import { catalogEntry, type SymbolKind } from '../model/catalog';
 import type { FurnitureItem, Id } from '../model/types';
 import { COLORS, FONT, flat } from './style';

@@ -1,7 +1,7 @@
 // Клин-зазор у выбранной мебели: грань почти у стены, но стена не под прямым углом — показываем клин и его размеры
 // (закрыть добором вручную). Только отрисовка; расчёт — geometry/furnitureRotate.ts.
 import { Group, Line, Text } from 'react-konva';
-import type { WallGap } from '../geometry/furnitureRotate';
+import type { WallGap } from '../geometry/furniture/furnitureRotate';
 import { COLORS, FONT, readableAngleDeg } from './style';
 
 export function FurnitureGapsView({ gaps, scale }: { gaps: WallGap[]; scale: number }) {

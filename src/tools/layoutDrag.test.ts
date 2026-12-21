@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { floorForRooms } from '../commands/floorActions';
 import { getDerived } from '../geometry/derived';
-import { floorLayoutOf } from '../geometry/floorLayout';
+import { floorLayoutOf } from '../geometry/finish/floorLayout';
 import { createProject, getActiveVariant } from '../model/factory';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import { commitVariant, loadProject, useEditor } from '../store/editor';

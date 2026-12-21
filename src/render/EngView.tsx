@@ -1,11 +1,11 @@
 import { Fragment } from 'react';
 import { Circle, Group, Line, Rect, Text } from 'react-konva';
-import { pointTieDims, routeLength } from '../geometry/eng';
+import { pointTieDims, routeLength } from '../geometry/eng/eng';
 import { add, angleOf, midpoint, normalize, sub } from '../geometry/vec';
 import { pointType, SYSTEM_COLORS, systemLayer, type PointSymbol } from '../model/engCatalog';
 import { pointLayer, pointPos, pointSystem, routePath, routePoints } from '../model/eng';
 import { switchKeys } from '../model/lightSwitch';
-import { drainProfile } from '../geometry/drainSlope';
+import { drainProfile } from '../geometry/eng/drainSlope';
 import { formatLength } from '../model/units';
 import type { EngPoint, EngRoute, Id, LayerId, LengthUnit, ProjectSettings, Variant } from '../model/types';
 import { COLORS, FONT, flat, readableAngleDeg } from './style';

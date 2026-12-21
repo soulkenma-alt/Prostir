@@ -1,12 +1,16 @@
 import { addFloorFinish, defaultFloorTemplate } from '../commands/floorActions';
+import { addLevelZone } from '../commands/levelActions';
 import { addCeilingZone } from '../commands/wallCeilingActions';
-import { areaRoom } from '../geometry/floorFinish';
-import { snapPoint } from '../geometry/snap';
+import { areaRoom } from '../geometry/finish/floorFinish';
+import { contourAxis, planCorners, squareContour } from '../geometry/walls/contourSnap';
+import type { SnapResult } from '../geometry/snap';
 import { angleOf, dist, midpoint, sub } from '../geometry/vec';
 import { formatLength } from '../model/units';
 import type { Point } from '../model/types';
 import { flash, setSelection, useEditor, type OverlayLabel } from '../store/editor';
-import { setOverlay, setStatus, snapOptions, tolerance, variant } from './helpers';
+import { AlignSnapper, type AlignResult } from './align';
+import { snapContourPoint } from './contourSnap';
+import { setOverlay, setStatus, tolerance, variant } from './helpers';
 import type { Tool, ToolPointer } from './types';
 
 const CLOSE_PX = 16;
@@ -18,18 +22,27 @@ const CLOSE_PX = 16;
  */
 export class FloorAreaTool implements Tool {
   /** 'ceilingArea' — зона потолка (п. 54): тот же контур, но в потолок комнаты. */
-  constructor(readonly id: 'floorArea' | 'ceilingArea' = 'floorArea') {}
+  /** 'floorLevel' / 'ceilingLevel' — перепад пола / потолка в «Проектировании»: без покрытия, только уровень. */
+  constructor(readonly id: 'floorArea' | 'ceilingArea' | 'floorLevel' | 'ceilingLevel' = 'floorArea') {}
   private get ceiling(): boolean {
-    return this.id === 'ceilingArea';
+    return this.id === 'ceilingArea' || this.id === 'ceilingLevel';
+  }
+  private get level(): boolean {
+    return this.id === 'floorLevel' || this.id === 'ceilingLevel';
   }
   private points: Point[] = [];
   private cursor: Point | null = null;
   private atStart = false;
+  private align = new AlignSnapper();
+  private aligned: AlignResult | null = null;
+  private kind: SnapResult['kind'] = 'grid';
   private pressed = false;
   onPlaced?: () => void;
 
   activate(): void {
     this.points = [];
+    this.aligned = null;
+    this.align.reset();
     this.update();
   }
 
@@ -46,7 +59,10 @@ export class FloorAreaTool implements Tool {
   private track(e: ToolPointer): void {
     const first = this.points[0];
     this.atStart = !!first && this.points.length >= 3 && dist(e.world, first) <= tolerance(e, CLOSE_PX);
-    this.cursor = this.atStart ? first : snapPoint(e.world, variant(), snapOptions(e, { anchor: this.points[this.points.length - 1] ?? null })).point;
+    const r = this.atStart ? null : snapContourPoint(e, variant(), this.points, this.align);
+    this.cursor = r ? r.snap.point : first;
+    this.kind = r?.snap.kind ?? 'grid';
+    this.aligned = r?.aligned ?? null;
   }
 
   pointerMove(e: ToolPointer): void {
@@ -79,11 +95,19 @@ export class FloorAreaTool implements Tool {
     const v = variant();
     const room = areaRoom(v, this.points);
     if (!room) {
-      flash(this.ceiling ? 'Зона потолка — внутри комнаты' : 'Участок пола — внутри комнаты');
+      flash(this.level ? 'Перепад — внутри комнаты' : this.ceiling ? 'Зона потолка — внутри комнаты' : 'Участок пола — внутри комнаты');
       return;
     }
-    const contour = this.points;
+    // почти ровные стороны — ровно по осям комнаты
+    const contour = squareContour(this.points, planCorners(v), contourAxis(room.contour));
     this.points = [];
+    if (this.level) {
+      const id = addLevelZone(this.ceiling ? 'ceiling' : 'floor', contour);
+      setSelection({ kind: 'room', point: room.labelPoint });
+      useEditor.setState({ finishFocus: id });
+      this.onPlaced?.();
+      return;
+    }
     if (this.ceiling) {
       if (!room.labelId || !addCeilingZone(room.labelId, contour)) return this.update();
       setSelection({ kind: 'room', point: room.labelPoint });
@@ -135,17 +159,21 @@ export class FloorAreaTool implements Tool {
       path: pts.length >= 2 ? pts : undefined,
       closeTarget: this.points.length >= 3 && this.atStart ? this.points[0] : undefined,
       markers: this.points,
-      snap: this.cursor && !this.atStart ? { point: this.cursor, kind: 'grid' } : null,
+      snap: this.cursor && !this.atStart ? { point: this.cursor, kind: this.kind } : null,
+      alignGuides: this.aligned?.guides,
+      alignTargets: this.aligned?.targets,
       labels,
     });
     setStatus({
       hint: this.atStart
-        ? `Щелчок — замкнуть ${this.ceiling ? 'зону потолка' : 'участок пола'}.`
+        ? `Щелчок — замкнуть ${this.level ? 'перепад' : this.ceiling ? 'зону потолка' : 'участок пола'}.`
         : this.points.length
           ? 'Следующая точка. Замкнуть — щелчок у первой точки, двойной клик или Enter; Backspace — шаг назад.'
-          : this.ceiling
-            ? 'Зона потолка: обведите кликами часть комнаты — свой материал, цвет или уровень.'
-            : 'Участок пола: обведите кликами часть комнаты со своим покрытием.',
+          : this.level
+            ? `Перепад ${this.ceiling ? 'потолка: обведите кликами часть, которая ниже' : 'пола: обведите кликами подиум, ступеньку или приямок'} — высоту зададите в свойствах.`
+            : this.ceiling
+              ? 'Зона потолка: обведите кликами часть комнаты — свой материал, цвет или уровень.'
+              : 'Участок пола: обведите кликами часть комнаты со своим покрытием.',
       acceptsLength: false,
       canFinish: this.points.length >= 3,
       step: {

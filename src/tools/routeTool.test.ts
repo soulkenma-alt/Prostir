@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeLength } from '../geometry/eng';
+import { routeLength } from '../geometry/eng/eng';
 import { normalizeProject } from '../io/projectFile';
 import { createProject, DEFAULT_SETTINGS, getActiveVariant } from '../model/factory';
 import type { EngRoute } from '../model/types';

@@ -1,5 +1,5 @@
 import { Circle, Group, Line, Text } from 'react-konva';
-import { MARK_MERGE_PX, warningMarks, type PlanWarning } from '../geometry/clearance';
+import { MARK_MERGE_PX, warningMarks, type PlanWarning } from '../geometry/furniture/clearance';
 import type { Id } from '../model/types';
 import { COLORS, flat } from './style';
 import { DimLine } from './DimLine';

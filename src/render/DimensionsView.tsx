@@ -1,11 +1,11 @@
 import { Group, Text } from 'react-konva';
 import type { Derived } from '../geometry/derived';
 import { simplifyPolygon } from '../geometry/polygon';
-import { wallOffsets } from '../geometry/joints';
+import { wallOffsets } from '../geometry/walls/joints';
 import { add, angleOf, dist, midpoint, normalize, perp, scale as vscale, sub } from '../geometry/vec';
 import { formatLength } from '../model/units';
 import type { DuctBox, LengthUnit, Point } from '../model/types';
-import { boxOnFloor, freeSegments } from '../geometry/boxes';
+import { boxOnFloor, freeSegments } from '../geometry/walls/boxes';
 import { COLORS, FONT, readableAngleDeg } from './style';
 
 interface Props {

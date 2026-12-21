@@ -2,7 +2,7 @@
 // Число — расстояние вдоль грани от её начала. Комната делится при записи (relabelAfterEdit: большая часть сохраняет название и номер,
 // мебель и точки остаются на месте и относятся к части, где их центр). Undo — как у любой правки.
 import { splitRoomAction } from '../commands/actions';
-import { computeWallGeometry } from '../geometry/joints';
+import { computeWallGeometry } from '../geometry/walls/joints';
 import { getDerived } from '../geometry/derived';
 import { hitWall } from '../geometry/hit';
 import { dot, normalize, perp, sub } from '../geometry/vec';

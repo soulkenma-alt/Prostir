@@ -1,6 +1,6 @@
 import { getDerived } from '../geometry/derived';
-import { axes, footprint } from '../geometry/furniture';
-import { boxOverlapsZ, boxPolygon } from '../geometry/boxes';
+import { axes, footprint } from '../geometry/furniture/furniture';
+import { boxOverlapsZ, boxPolygon } from '../geometry/walls/boxes';
 import { hitWall } from '../geometry/hit';
 import { add, dist, dot, normalize, perp, scale, sub } from '../geometry/vec';
 import { kitchenModule } from '../model/catalog';
@@ -8,14 +8,14 @@ import { orientCorner } from './furniturePlace';
 import { addFurniture, manualFromCatalog } from '../model/items';
 import { withHostedAppliance } from '../model/kits';
 import { uid } from '../model/factory';
-import { wallOffsets } from '../geometry/joints';
+import { wallOffsets } from '../geometry/walls/joints';
 import type { FurnitureItem, Id, KitchenTier, Point, Variant } from '../model/types';
 import { askChoice, commitVariant, flash, setSelection, useEditor, activeProfile } from '../store/editor';
 import { setOverlay, setStatus, tolerance, variant } from './helpers';
-import { overlapArea, planKitchen, type KitchenPlan } from '../geometry/kitchenPlan';
+import { overlapArea, planKitchen, type KitchenPlan } from '../geometry/kitchen/kitchenPlan';
 import { SHAPE_ARMS, SHAPE_NAMES, toggledWall, type KitchenBuildSpec, type KitchenWallRef } from '../model/kitchenLayout';
 import type { Tool, ToolPointer } from './types';
-import { roomSurfaces } from '../geometry/surfaces';
+import { roomSurfaces } from '../geometry/walls/surfaces';
 
 const pickCache = new WeakMap<Variant, { a: Point; b: Point }[]>();
 /** Стены, вдоль которых можно собрать кухню: стороны кухонных комнат (нет кухни — всех комнат). */

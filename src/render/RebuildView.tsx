@@ -1,5 +1,5 @@
 import { Arrow, Group, Line, Shape } from 'react-konva';
-import { footprint } from '../geometry/furniture';
+import { footprint } from '../geometry/furniture/furniture';
 import { furnitureDiff, type FurnStatus } from '../model/furnitureStatus';
 import { rebuildDiff } from '../geometry/rebuildDiff';
 import type { Point, Variant } from '../model/types';

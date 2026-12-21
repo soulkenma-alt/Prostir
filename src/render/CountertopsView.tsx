@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Circle, Group, Line, Rect, Text } from 'react-konva';
-import { ctAppearance, ctCornerLocked, ctEdge, ctPoint, cutoutPolygon } from '../geometry/countertop';
-import { seamLine } from '../geometry/countertopBuild';
+import { ctAppearance, ctCornerLocked, ctEdge, ctPoint, cutoutPolygon } from '../geometry/kitchen/countertop';
+import { seamLine } from '../geometry/kitchen/countertopBuild';
 import { add, angleOf, midpoint, normalize, scale as vscale, sub } from '../geometry/vec';
 import { formatLength } from '../model/units';
 import type { Countertop, Id, LengthUnit } from '../model/types';

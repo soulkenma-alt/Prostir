@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getDerived } from '../geometry/derived';
-import { corners, lockedCorners } from '../geometry/corners';
-import { diagnose } from '../geometry/diagnostics';
+import { corners, lockedCorners } from '../geometry/walls/corners';
+import { diagnose } from '../geometry/walls/diagnostics';
 import { ontoNearFace } from '../geometry/snap';
-import { followTees } from '../geometry/tees';
+import { followTees } from '../geometry/walls/tees';
 import { roomAngleAt, setCornerAngle, setRoomAngleAt } from '../model/wallConstraints';
 import type { Variant } from '../model/types';
 import { createProject, createVariant, getActiveVariant } from '../model/factory';

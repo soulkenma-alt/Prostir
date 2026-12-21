@@ -1,5 +1,5 @@
 import { addHeatZone } from '../commands/heatActions';
-import { heatRoom } from '../geometry/heating';
+import { heatRoom } from '../geometry/eng/heating';
 import { interiorPoint } from '../geometry/polygon';
 import { snapPoint } from '../geometry/snap';
 import { angleOf, dist, midpoint, sub } from '../geometry/vec';

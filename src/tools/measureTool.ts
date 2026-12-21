@@ -1,4 +1,4 @@
-import { footprint } from '../geometry/furniture';
+import { footprint } from '../geometry/furniture/furniture';
 import { snapPoint, type SnapResult } from '../geometry/snap';
 import { dist } from '../geometry/vec';
 import { formatLengthWithUnit } from '../model/units';

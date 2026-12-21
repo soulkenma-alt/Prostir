@@ -1,41 +1,41 @@
-import { hitHeatLabel } from '../geometry/heating';
-import { seamLineAt } from '../geometry/floorSeams';
+import { hitHeatLabel } from '../geometry/eng/heating';
+import { seamLineAt } from '../geometry/finish/floorSeams';
 import { seamHere } from '../commands/floorActions';
 import { RoomLock } from './roomLock';
 import { loadPrefs } from '../store/uiPrefs';
 import { renameRoom } from '../commands/actions';
 import { getDerived, getWarnings, passageRule } from '../geometry/derived';
-import { MARK_MERGE_PX, hitMark, warningMarks } from '../geometry/clearance';
+import { MARK_MERGE_PX, hitMark, warningMarks } from '../geometry/furniture/clearance';
 import { hitBox, hitFurniture, hitNode, hitOpening, hitWall } from '../geometry/hit';
-import { lockedCorners, wallShiftMoves } from '../geometry/corners';
-import { solveMoves, type SolveResult } from '../geometry/constraints';
-import { withPartners } from '../geometry/pairs';
+import { lockedCorners, wallShiftMoves } from '../geometry/walls/corners';
+import { solveMoves, type SolveResult } from '../geometry/walls/constraints';
+import { withPartners } from '../geometry/walls/pairs';
 import { translateBoxes, updateBoxes } from '../model/items';
 import { snapBox } from './boxTool';
 import { AlignSnapper, alignable, type AlignResult } from './align';
 import { ROTATE_HANDLE_RADIUS_PX, rotateHandlePoint } from './handles';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 import { groupMembers, rotateFurnitureAround, updateFurniture, updateOpening } from '../model/items';
 import { groupFrame } from './furniturePlace';
-import { furnitureRotateHandle, snapRotation, wallDirections, wrap180 } from '../geometry/furnitureRotate';
+import { furnitureRotateHandle, snapRotation, wallDirections, wrap180 } from '../geometry/furniture/furnitureRotate';
 import { alignParallelToWall } from '../commands/actions';
-import { FurnitureAligner } from '../geometry/furnitureAlign';
+import { FurnitureAligner } from '../geometry/furniture/furnitureAlign';
 import { layerLocked, visibleVariant } from '../model/userLayers';
 import { shownByStatus } from '../model/furnitureStatus';
 import { CountertopDrag, hitCountertop, selectCtHit, type CtHit } from './countertopEdit';
 import { EngDrag, engHitLocked, hitEng, type EngHit } from './engEdit';
-import { BoxShapeDrag, hitBoxPart, type BoxPartHit } from './boxEdit';
-import { boxInsertVertex } from '../geometry/boxShape';
-import { boxPolygon } from '../geometry/boxes';
-import { nearestEdge as polyNearestEdge } from '../geometry/countertop';
+import { BoxShapeDrag, hitBoxPart, hitLevelPart, type BoxPartHit } from './boxEdit';
+import { boxInsertVertex } from '../geometry/walls/boxShape';
+import { boxPolygon } from '../geometry/walls/boxes';
+import { nearestEdge as polyNearestEdge } from '../geometry/kitchen/countertop';
 import { routePoints, updateRoute } from '../model/eng';
-import { ctInsertVertex, nearestEdge } from '../geometry/countertop';
+import { ctInsertVertex, nearestEdge } from '../geometry/kitchen/countertop';
 import { updateCountertop } from '../model/countertops';
 import { distanceDims, placeItem } from './furniturePlace';
 import { placeOpening, placementLabels } from './openingPlace';
-import { snapRoomDelta } from '../geometry/roomSnap';
+import { snapRoomDelta } from '../geometry/walls/roomSnap';
 import { snapPoint } from '../geometry/snap';
-import { teeFaceLines } from '../geometry/tees';
+import { teeFaceLines } from '../geometry/walls/tees';
 import { add, cross, dist, dot, len, midpoint, normalize, perp, scale, sub } from '../geometry/vec';
 import { isSolidWall } from '../model/wallKind';
 import {
@@ -310,6 +310,13 @@ export class SelectTool implements Tool {
       if (bp) {
         this.boxPart = bp;
         setSelection({ kind: 'box', ids: [bp.id], ...(bp.kind === 'vertex' ? { vertex: bp.index } : { edge: bp.index }) });
+        this.mode = wallsEditable() ? 'pendingBoxPart' : passive;
+        return;
+      }
+      // вершина / сторона перепада пола или потолка в выбранной комнате
+      const lp = s.workspace === 'design' && s.project.settings.showLevels !== false && s.project.layers.rooms.visible ? hitLevelPart(v, e.world, tol, s.selection) : null;
+      if (lp) {
+        this.boxPart = lp;
         this.mode = wallsEditable() ? 'pendingBoxPart' : passive;
         return;
       }
@@ -797,7 +804,7 @@ export class SelectTool implements Tool {
     const locked = lockedCorners(base, st.lock90);
     // Alt у конца на грани — свободно (угол примыкания не держим)
     // перетаскивание угла не крутит комнату: решение, где поворачиваются стены не у этого угла, не берём
-    const noSpin = (r: SolveResult): SolveResult => (r.error || !turnsOtherWalls(base, r.moves, id) ? r : { ...r, error: 'Нельзя: повернулась бы вся комната (закреплённые углы)' });
+    const noSpin = (r: SolveResult): SolveResult => (r.error || !turnsOtherWalls(base, r.moves, id, r.loosened) ? r : { ...r, error: 'Нельзя: повернулась бы вся комната (закреплённые углы)' });
     let solved = noSpin(solveMoves(base, { [id]: snap.point }, { locked, release: e.alt && teeFaceLines(base).has(id) ? new Set([id]) : undefined }));
     // нельзя (например, соседний угол закреплён) — угол скользит вдоль одной из своих стен, ближайшей к курсору
     if (solved.error && !e.alt && !face) {
@@ -1030,7 +1037,7 @@ export class SelectTool implements Tool {
     const selB = useEditor.getState().selection;
     if (selB.kind === 'box' && selB.ids.length === 1 && wallsEditable()) {
       const b = v0.boxes[selB.ids[0]];
-      const ne = b ? polyNearestEdge({ points: boxPolygon(b) }, e.world) : null;
+      const ne = b && !b.round ? polyNearestEdge({ points: boxPolygon(b) }, e.world) : null;
       if (b && ne && ne.d <= tolerance(e)) {
         const nb = boxInsertVertex(b, ne.k, e.world);
         commitVariant('Точка короба', updateBoxes(v0, [b.id], { shape: 'poly', points: nb.points }));
@@ -1104,8 +1111,10 @@ function lengthLabels(v: Variant, wallIds: Id[]): OverlayLabel[] {
 }
 
 /** Поворачивается ли хоть одна стена, не касающаяся узла nodeId (больше 0,3°). */
-function turnsOtherWalls(v: Variant, moves: Record<Id, Point>, nodeId: Id): boolean {
+function turnsOtherWalls(v: Variant, moves: Record<Id, Point>, nodeId: Id, loosened = false): boolean {
   for (const w of Object.values(v.walls)) {
+    // стене с 🔒 длиной иначе не подстроиться — она может повернуться в незакреплённых углах
+    if (loosened && w.lockLength) continue;
     if (!isSolidWall(w) || w.startNodeId === nodeId || w.endNodeId === nodeId) continue;
     if (!moves[w.startNodeId] && !moves[w.endNodeId]) continue;
     const a0 = v.nodes[w.startNodeId];

@@ -1,24 +1,26 @@
+import { balconyDoorTop } from '../model/windowLayout';
+import type { Opening } from '../model/types';
 import { isPassive } from '../geometry/families';
 import { clampIntoRoom } from './roomLock';
 import { counterPair, isFridgeSurround } from '../model/kitchenAppliance';
 import { fitAuto, fridgeGaps, isFreestandingFridge } from '../model/fridgeFit';
-import { boxObstacles, boxOverlapsZ, boxPolygon, boxSnapLines } from '../geometry/boxes';
+import { boxObstacles, boxOverlapsZ, boxSnapLines } from '../geometry/walls/boxes';
 import { getDerived } from '../geometry/derived';
-import { axes, collides, edgeDistances, footprint, pushOut, sweepTo, toWorld } from '../geometry/furniture';
-import { allOpenings, wallPoint } from '../geometry/openings';
-import { doorDrawing } from '../geometry/doors';
+import { axes, collides, edgeDistances, footprint, pushOut, sweepTo, toWorld } from '../geometry/furniture/furniture';
+import { allOpenings, wallPoint } from '../geometry/walls/openings';
+import { doorDrawing } from '../geometry/walls/doors';
 import { applianceBase } from '../model/appliance';
 import { catalogEntry } from '../model/catalog';
 import { inCounter, isHob, isSinkObject } from '../model/kitchenAppliance';
-import { cabinetsUnder, countertopUnder, keepOverCabinets } from '../geometry/counterSeat';
-import { overlap as polyOverlap } from '../geometry/countertopBuild';
+import { cabinetsUnder, countertopUnder, keepOverCabinets } from '../geometry/kitchen/counterSeat';
+import { overlap as polyOverlap } from '../geometry/kitchen/countertopBuild';
 
 const overlapArea = (a: FurnitureItem, b: FurnitureItem) => polyOverlap(footprint(a), footprint(b));
-import { furniturePieces } from '../geometry/furnitureShape';
-import { rectLines, type AlignLine, type FurnitureAligner } from '../geometry/furnitureAlign';
-import { furnitureSnapLines, snapFurniture, wallSnapLines, type SnapLine } from '../geometry/furnitureSnap';
+import { furniturePieces } from '../geometry/furniture/furnitureShape';
+import { rectLines, type AlignLine, type FurnitureAligner } from '../geometry/furniture/furnitureAlign';
+import { furnitureSnapLines, snapFurniture, wallSnapLines, type SnapLine } from '../geometry/furniture/furnitureSnap';
 import { signedArea } from '../geometry/polygon';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 import { pointInPolygon } from '../geometry/polygon';
 import { cabinetOf, cornerSideOf, withCornerSide } from '../model/cabinet';
 import { NICHE_NAMES, applianceKind, cabinetNiches, fitsNiche, hostedTogether, nicheTaken, placeInNiche } from '../model/niches';
@@ -27,8 +29,8 @@ import { formatLength } from '../model/units';
 import type { FurnitureItem, Id, LengthUnit, Point, Variant } from '../model/types';
 import { isSolidWall } from '../model/wallKind';
 import { turnsBackToWall } from '../model/backToWall';
-import { trimInZ } from '../geometry/openingTrim';
-import { liftWallTv, mountSnap, mountTarget, tvPairCenter } from '../geometry/fixtureMount';
+import { trimInZ } from '../geometry/walls/openingTrim';
+import { liftWallTv, mountSnap, mountTarget, tvPairCenter } from '../geometry/furniture/fixtureMount';
 
 const vOverlap = (a: FurnitureItem, b: FurnitureItem) => Math.min(a.elevation + a.height, b.elevation + b.height) - Math.max(a.elevation, b.elevation) > 1;
 
@@ -75,7 +77,7 @@ export function isFloorAppliance(f: FurnitureItem): boolean {
 }
 
 /** Высота прохода части проёма (дверь, проём, балконная дверь). */
-const passTop = (o: { kind: string; height: number; balconyDoor?: { height: number } | null }) => (o.kind === 'window' && o.balconyDoor ? o.balconyDoor.height : o.height);
+const passTop = (o: Opening) => (o.kind === 'window' ? (balconyDoorTop(o) ?? o.height) : o.height);
 
 /**
  * Куда нельзя при «Ограничениях» (те же зоны, что в проверках «Проём загорожен», «Дверь упирается», «Окно закрыто»):
@@ -178,7 +180,7 @@ export function distanceDims(v: Variant, f: FurnitureItem, exclude: Set<Id>, uni
 export function alignLines(v: Variant, f: FurnitureItem, exclude: Set<Id>): AlignLine[] {
   const out: AlignLine[] = [...outerCornerLines(v, f)];
   for (const o of Object.values(v.furniture)) if (!exclude.has(o.id)) out.push(...rectLines(f, footprint(o)));
-  for (const b of Object.values(v.boxes)) if (b.shape === 'rect' && !exclude.has(b.id)) out.push(...rectLines(f, boxPolygon(b)));
+  for (const b of Object.values(v.boxes)) if (b.shape === 'rect' && !exclude.has(b.id)) out.push(...rectLines(f, footprint(b)));
   const { ux, uy } = axes(f);
   const c = { x: f.x, y: f.y };
   const d = getDerived(v);

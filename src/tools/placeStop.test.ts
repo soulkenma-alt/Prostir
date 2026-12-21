@@ -5,11 +5,11 @@ import { catalogEntry } from '../model/catalog';
 import { createProject, defaultOpening, getActiveVariant } from '../model/factory';
 import { addOpening, furnitureFromCatalog } from '../model/items';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
-import { collides, footprint, pushOut, sweepTo } from '../geometry/furniture';
+import { collides, footprint, pushOut, sweepTo } from '../geometry/furniture/furniture';
 import type { FurnitureItem, Point, Variant } from '../model/types';
 import { commitVariant, loadProject, useEditor } from '../store/editor';
 import { isFloorAppliance, openingKeepOut, outerCornerLines, placeItem, STOP_RELEASE } from './furniturePlace';
-import { FurnitureAligner } from '../geometry/furnitureAlign';
+import { FurnitureAligner } from '../geometry/furniture/furnitureAlign';
 
 const props: WallProps = { thickness: 100, kind: 'partition', alignment: 'left', height: 2700 };
 const v = () => getActiveVariant(useEditor.getState().project);

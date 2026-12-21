@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { brushPick, stopBrush } from '../commands/brushActions';
-import { wallSideAt } from '../geometry/wallFinish';
+import { wallSideAt } from '../geometry/finish/wallFinish';
 import Konva from 'konva';
 import { Group, Layer, Line, Stage } from 'react-konva';
 import { getDerived, getWarnings, passageRule } from '../geometry/derived';
@@ -10,13 +10,13 @@ import { OpeningsView } from './OpeningsView';
 import { BoxDims, BoxesView } from './BoxesView';
 import { CornerMarks } from './CornerMarks';
 import { CountertopsView } from './CountertopsView';
-import { countertopUnder } from '../geometry/counterSeat';
+import { countertopUnder } from '../geometry/kitchen/counterSeat';
 import { inCounter } from '../model/kitchenAppliance';
-import { rebuildCountertop } from '../geometry/countertopBuild';
+import { rebuildCountertop } from '../geometry/kitchen/countertopBuild';
 import { visibleVariant } from '../model/userLayers';
 import { EngView } from './EngView';
-import { boxPolygon } from '../geometry/boxes';
-import { footprint } from '../geometry/furniture';
+import { boxPolygon } from '../geometry/walls/boxes';
+import { footprint } from '../geometry/furniture/furniture';
 import { WarningsView } from './WarningsView';
 import { BlockersView } from './BlockersView';
 import { RebuildFurnitureView, RebuildView } from './RebuildView';
@@ -26,7 +26,7 @@ import { FinishView } from './FinishView';
 import { layoutGrip, layoutHandlePoint } from '../tools/layoutDrag';
 import { LayoutOriginMark } from './LayoutOriginMark';
 import { canvasMembers } from '../commands/floorActions';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 import { dist, midpoint } from '../geometry/vec';
 import { getActiveVariant } from '../model/factory';
 import type { Point } from '../model/types';
@@ -34,11 +34,14 @@ import { cancelPreview, fitView, panBy, screenToWorld, useEditor, zoomAt } from 
 import { currentTool, switchTool } from '../tools';
 import type { ToolPointer } from '../tools/types';
 import { DimensionsView } from './DimensionsView';
+import { RoomDiagonals } from './RoomDiagonals';
+import { levelLabelBoxes, LevelsView } from './LevelsView';
+import { roomLevelText } from '../geometry/walls/levels';
 import { GridShape } from './GridShape';
 import { OverlayView } from './OverlayView';
 import { RoomFills, RoomLabels, RotateHandle } from './RoomsView';
 import { FurnitureGapsView } from './FurnitureGapsView';
-import { furnitureRotateHandle, furnitureWallGaps } from '../geometry/furnitureRotate';
+import { furnitureRotateHandle, furnitureWallGaps } from '../geometry/furniture/furnitureRotate';
 import { UnderlayImage } from './UnderlayImage';
 import { WallsView } from './WallsView';
 
@@ -418,6 +421,7 @@ export function PlanCanvas() {
   const furnIds = selection.kind === 'furniture' ? selection.ids : [];
   const furnHandle = tool === 'select' && furnIds.length && layers.furniture.visible && !layers.furniture.locked ? furnitureRotateHandle(variant, furnIds, view.scale) : null;
   const furnGaps = layers.furniture.visible ? furnIds.flatMap((id) => (variant.furniture[id] ? furnitureWallGaps(derived.geom, variant.furniture[id]) : [])) : [];
+  const roomDiagonals = useEditor((s) => s.roomDiagonals);
   const selectedRoom = selectedRoomKey ? (derived.rooms.find((r) => r.key === selectedRoomKey) ?? null) : null;
   // «Отделка»: ручка ⟳ полотна пола выбранной комнаты (тянуть сам пол — сдвиг раскладки)
   const layoutHandle = !designSpace && tool === 'select' && selectedRoom && layers.finish?.visible && !layers.finish.locked ? layoutGrip(variant, project, selectedRoom) : null;
@@ -433,8 +437,11 @@ export function PlanCanvas() {
       ...boxes.map((b) => boxPolygon(b)),
       // стены под демонтаж стоят внутри объединённой комнаты — название их обходит
       ...[...derived.geom.walls.values()].filter((g) => g.wall.demolish).map((g) => g.polygon),
+      ...(settings.showLevels === false || !Object.keys(variant.levelZones ?? {}).length ? [] : levelLabelBoxes(variant, view.scale)),
     ],
-    [variant.furniture, variant.boxes, derived.geom],
+    // масштаб важен только подписям перепадов
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [variant.furniture, variant.boxes, variant.levelZones, variant.roomLabels, derived.geom, settings.showLevels, Object.keys(variant.levelZones ?? {}).length ? view.scale : 0],
   );
 
   return (
@@ -556,8 +563,10 @@ export function PlanCanvas() {
                 </Group>
               )}
               {layers.dimensions.visible && <DimensionsView boxes={boxes} derived={derived} scale={view.scale} unit={settings.unit} showOuter={settings.showOuterDimensions} />}
+              {roomDiagonals && selectedRoom && layers.dimensions.visible && <RoomDiagonals room={selectedRoom} scale={view.scale} unit={settings.unit} />}
               {layers.walls.visible && dimBoxes.length > 0 && <BoxDims boxes={dimBoxes} scale={view.scale} unit={settings.unit} />}
               {layers.walls.visible && dimOpenings.length > 0 && <OpeningDims openings={dimOpenings} derived={derived} scale={view.scale} unit={settings.unit} />}
+              {layers.rooms.visible && settings.showLevels !== false && <LevelsView variant={variant} scale={view.scale} editRoom={tool === 'select' && designSpace && !layers.walls.locked ? selectedRoomKey : null} />}
               {layers.rooms.visible && (
                 <RoomLabels
                   rooms={derived.rooms}
@@ -566,6 +575,7 @@ export function PlanCanvas() {
                   obstacles={labelObstacles}
                   names={settings.showRoomNames !== false}
                   areas={settings.showRoomAreas !== false}
+                  note={settings.showLevels === false ? undefined : (r) => roomLevelText(variant, r)}
                 />
               )}
               {selectedRoom && tool === 'select' && designSpace && layers.walls.visible && !layers.walls.locked && (

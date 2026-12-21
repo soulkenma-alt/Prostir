@@ -1,5 +1,5 @@
 import { Group, Line, Rect, Shape, Text } from 'react-konva';
-import { boxOnFloor, boxPolygon } from '../geometry/boxes';
+import { boxOnFloor, boxPolygon } from '../geometry/walls/boxes';
 import { angleOf, dist, midpoint, normalize, perp, scale as vscale, sub, add } from '../geometry/vec';
 import { signedArea } from '../geometry/polygon';
 import { formatLength } from '../model/units';
@@ -71,7 +71,7 @@ export function BoxesView({ boxes, scale, selectedIds, hoverId, preview, handles
       {handles &&
         (() => {
           const b = boxes.find((x) => x.id === handles.id);
-          if (!b) return null;
+          if (!b || b.round) return null;
           const poly = boxPolygon(b);
           return (
             <>
@@ -100,6 +100,10 @@ export function BoxDims({ boxes, scale, unit }: { boxes: DuctBox[]; scale: numbe
       {boxes.flatMap((b) => {
         const poly = boxPolygon(b);
         const inward = signedArea(poly) > 0 ? 1 : -1;
+        if (b.round) {
+          if (b.width * scale < 26) return null;
+          return <Text key={b.id} x={b.x} y={b.y} width={w} offsetX={w / 2} offsetY={fontSize / 2} align="center" text={`⌀${formatLength(b.width, unit)}`} fontSize={fontSize} fontFamily={FONT} fill={COLORS.dimText} />;
+        }
         return poly.map((a, i) => {
           // у прямоугольного — одна ширина (сторона 0) и одна глубина (сторона 1), без повторов
           if (b.shape === 'rect' && i > 1) return null;

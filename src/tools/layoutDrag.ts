@@ -2,8 +2,8 @@
 // ручка ⟳ поворачивает направление рядов вокруг центра комнаты (1°, Shift — 15°, прилипает к направлениям стен ±3°).
 // Единое полотно — правится главное покрытие, ряды во всех его комнатах едут вместе.
 import { getDerived, type NamedRoom } from '../geometry/derived';
-import { floorLayoutOf, layoutMaster } from '../geometry/floorLayout';
-import { snapRotation, wallDirections } from '../geometry/furnitureRotate';
+import { floorLayoutOf, layoutMaster } from '../geometry/finish/floorLayout';
+import { snapRotation, wallDirections } from '../geometry/furniture/furnitureRotate';
 import { dist } from '../geometry/vec';
 import type { FloorFinish } from '../model/finish';
 import type { Id, Point, Project, Variant } from '../model/types';

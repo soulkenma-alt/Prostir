@@ -3,9 +3,9 @@ import { isPlumbingItem } from './exportPresets';
 import Konva from 'konva';
 import { createRoot } from 'react-dom/client';
 import { Group, Image as KImage, Layer, Rect, Stage } from 'react-konva';
-import { boxPolygon } from '../geometry/boxes';
+import { boxPolygon } from '../geometry/walls/boxes';
 import { getDerived, type Derived } from '../geometry/derived';
-import { footprint } from '../geometry/furniture';
+import { footprint } from '../geometry/furniture/furniture';
 import { getActiveVariant } from '../model/factory';
 import { visibleVariant } from '../model/userLayers';
 import type { Point, Project } from '../model/types';
@@ -18,6 +18,8 @@ import { FinishView } from './FinishView';
 import { FurnitureView } from './FurnitureView';
 import { OpeningDims } from './OpeningDims';
 import { OpeningsView } from './OpeningsView';
+import { LevelsView } from './LevelsView';
+import { roomLevelText } from '../geometry/walls/levels';
 import { RoomFills, RoomLabels } from './RoomsView';
 import { WallsView } from './WallsView';
 
@@ -189,7 +191,8 @@ function Scene({ project, derived, scale, o, underlay }: { project: Project; der
       {dims && <DimensionsView boxes={boxes} derived={derived} scale={scale} unit={settings.unit} showOuter={settings.showOuterDimensions} />}
       {ties && L.walls && <BoxDims boxes={boxes} scale={scale} unit={settings.unit} />}
       {ties && L.walls && <OpeningDims openings={openings} derived={derived} scale={scale} unit={settings.unit} />}
-      {L.roomLabels && <RoomLabels rooms={derived.rooms} scale={scale} selectedKey={null} obstacles={labelObstacles} />}
+      {L.roomLabels && settings.showLevels !== false && <LevelsView variant={v} scale={scale} />}
+      {L.roomLabels && <RoomLabels rooms={derived.rooms} scale={scale} selectedKey={null} obstacles={labelObstacles} note={settings.showLevels === false ? undefined : (r) => roomLevelText(v, r)} />}
     </>
   );
 }

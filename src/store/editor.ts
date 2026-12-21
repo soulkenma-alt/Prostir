@@ -1,7 +1,9 @@
+import { getDerived } from '../geometry/derived';
+import { fitFullWall } from '../geometry/walls/windowCorner';
 import { profileComputed, resolveProfile, type ResolvedProfile } from '../model/sizeProfiles';
 import { rehostFinishes } from '../model/finishOptions';
-import { syncWindowLinked } from '../geometry/windowLink';
-import { syncMounted } from '../geometry/fixtureMount';
+import { syncWindowLinked } from '../geometry/walls/windowLink';
+import { syncMounted } from '../geometry/furniture/fixtureMount';
 import { create } from 'zustand';
 import type { KitchenBuildSpec } from '../model/kitchenLayout';
 import type { FinishMaterial } from '../model/finish';
@@ -14,9 +16,9 @@ import type { PartLook } from '../model/partLooks';
 /** Пипетка: сначала берёт цвет (look пуст), потом кладёт его; валик — шаблон. */
 export type Brush = { kind: 'pipette'; look?: PartLook; label?: string; source?: string } | { kind: 'roller'; template: RollerTemplate };
 import { captureFridges, fitFridgeHousings, syncHosted } from '../model/niches';
-import { seatCounterItems } from '../geometry/counterSeat';
-import { syncCountertops } from '../geometry/countertopLink';
-import { syncFillers } from '../geometry/fillers';
+import { seatCounterItems } from '../geometry/kitchen/counterSeat';
+import { syncCountertops } from '../geometry/kitchen/countertopLink';
+import { syncFillers } from '../geometry/kitchen/fillers';
 import { ownGeometryChange, shareBaseOpenings, shareGeometry } from '../model/variants';
 import { assignNewToLayer } from '../model/userLayers';
 import type { CatalogItem, KitchenModuleKind } from '../model/catalog';
@@ -24,7 +26,7 @@ import { recenterLabels, type WallAnchor } from '../model/ops';
 import { ensureRoomLabels, ensureZoneLabels, relabelAfterEdit } from '../model/roomOps';
 import { furnitureCrossedByWalls } from '../geometry/crossing';
 import { followBoxes } from '../model/items';
-import { followTees } from '../geometry/tees';
+import { followTees } from '../geometry/walls/tees';
 import type {
   DuctBox,
   FurnitureItem,
@@ -46,7 +48,7 @@ import type {
 } from '../model/types';
 import type { SnapResult } from '../geometry/snap';
 import { bounds } from '../geometry/polygon';
-import { blockersFor, type Blockers } from '../geometry/constraints';
+import { blockersFor, type Blockers } from '../geometry/walls/constraints';
 import { loadPrefs, savePrefs, type CatalogId } from './uiPrefs';
 
 export type { CatalogId } from './uiPrefs';
@@ -86,6 +88,8 @@ export type ToolId =
   | 'heat'
   | 'floorArea'
   | 'ceilingArea'
+  | 'floorLevel'
+  | 'ceilingLevel'
   | 'surface'
   | 'marquee';
 
@@ -210,7 +214,9 @@ export type Dialog =
       kind: 'checklist';
       title: string;
       message: string;
-      items: { id: string; label: string; checked: boolean; hint?: string; disabled?: boolean }[];
+      items: { id: string; label: string; checked: boolean; hint?: string; disabled?: boolean; group?: string }[];
+      /** Заголовки групп (по item.group) с кнопками «Выбрать все» / «Снять все» (стили интерьера, 15.12.2026). */
+      groupButtons?: boolean;
       confirmText?: string;
       /** Поле названия над списком (например, «Мои модули»); значение — вторым аргументом. */
       name?: { label: string; initial: string };
@@ -278,6 +284,10 @@ interface EditorState {
   wallAnchor: WallAnchor;
   /** Шаблон проёма для инструмента «Проём». */
   openingTemplate: Omit<Opening, 'id' | 'wallId' | 'offset'>;
+  /** Размер нового проёма не меняли вручную: дверь подбирается по комнатам (ванная 600, кухня 700, балкон — балконная). */
+  openingAuto: boolean;
+  /** «Заполнить окнами»: больше нуля — у выбранных стен раздел открыт сразу (счётчик — заново при каждом входе). */
+  fillOpen: number;
   /** Выбранный в библиотеке предмет для расстановки. */
   furnitureTemplate: CatalogItem | null;
   /**
@@ -305,7 +315,8 @@ interface EditorState {
   ctOverhang: number | null;
   hover: Hover;
   /** Шаблон короба для инструмента «Короб». */
-  boxTemplate: { shape: 'rect' | 'poly'; width: number; depth: number; height: number | null; series?: boolean };
+  /** role: колонна (round — круглая) или балка (width — ширина, depth — насколько выступает вниз от потолка); нет — короб. */
+  boxTemplate: { shape: 'rect' | 'poly'; width: number; depth: number; height: number | null; series?: boolean; role?: 'column' | 'beam'; round?: boolean };
   /**
    * Каталог слева (рядом с полосой значков): открытая категория, закреплён ли, ширина.
    * Незакреплённый лежит поверх плана; закреплённый — рядом с планом.
@@ -402,6 +413,10 @@ interface EditorState {
   finishBack: { point: Point; name: string; wallId: Id } | null;
   /** Окно сметы открыто (кнопка «₴ Смета» и раздел «Смета» меню отделки). */
   estimateOpen: boolean;
+  /** Окно «Обмер комнаты» (точка внутри комнаты); нет — закрыто. 20.12.2026 */
+  measureRoom: Point | null;
+  /** Диагонали выбранной комнаты на плане. */
+  roomDiagonals: boolean;
   /** Фильтр, группировка, вид и прокрутка сметы — помнятся при переходе в карточку материала и обратно. */
   estimateView: { room: Id | null; mode: 'rooms' | 'total'; layout: 'table' | 'list' | null; scroll: number; part?: 'all' | 'finish' | 'furniture' | 'tech' };
   /** Карточка материала открыта из сметы — в ней ссылка «← К смете». */
@@ -445,6 +460,8 @@ export const useEditor = create<EditorState>(() => {
     needsFit: true,
     wallAnchor: 'start',
     openingTemplate: defaultOpening('door'),
+    openingAuto: true,
+    fillOpen: 0,
     furnitureTemplate: null,
     furnitureDraft: null,
     draftPart: undefined,
@@ -458,7 +475,7 @@ export const useEditor = create<EditorState>(() => {
     seamPick: null,
     ctRebuild: null,
     hover: null,
-    boxTemplate: { shape: 'rect', width: 400, depth: 300, height: null },
+    boxTemplate: { shape: 'rect', width: 300, depth: 300, height: null },
     catalog: prefs.catalogPinned ? prefs.lastCatalog : null,
     catalogPinned: prefs.catalogPinned,
     catalogWidth: prefs.catalogWidth,
@@ -498,6 +515,8 @@ export const useEditor = create<EditorState>(() => {
     wallSide: null,
     finishBack: null,
     estimateOpen: false,
+    measureRoom: null,
+    roomDiagonals: loadPrefs().roomDiagonals ?? false,
     estimateView: { room: null, mode: 'rooms', layout: null, scroll: 0 },
     estimateBack: false,
   };
@@ -588,7 +607,9 @@ export function commitVariant(label: string, v: Variant): void {
   // стол-подоконник и шторы — за своим окном
   // мойка и варочная панель — по фактической столешнице (иначе грани совпадают и в 3D мерцают)
   // смеситель — за своей раковиной / ванной
-  let next = syncMounted(syncWindowLinked(prev, seatCounterItems(syncCountertops(prev, syncFillers(prev, syncHosted(fitFridgeHousings(captureFridges(moved)))), uid))));
+  // витраж «на всю стену» — по грани стены (стену передвинули — окно за ней)
+  const fitted = fitFullWall(moved, getDerived(moved).geom);
+  let next = syncMounted(syncWindowLinked(prev, seatCounterItems(syncCountertops(prev, syncFillers(prev, syncHosted(fitFridgeHousings(captureFridges(fitted)))), uid))));
   if (prev.walls !== next.walls || prev.nodes !== next.nodes) {
     // разделение — название у большей части, объединение — у большей из прежних комнат
     next = relabelAfterEdit(prev, next);

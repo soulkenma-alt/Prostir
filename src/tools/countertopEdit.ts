@@ -1,12 +1,12 @@
 // Правка столешницы инструментом «Выбор»: вершины, стороны, вырезы, перенос целиком.
-import { boxSnapLines } from '../geometry/boxes';
-import { ctEdge, ctMoveEdge, ctMoveVertex, ctTranslate, cutoutPolygon, nearestEdge, type CtEdit } from '../geometry/countertop';
+import { boxSnapLines } from '../geometry/walls/boxes';
+import { ctEdge, ctMoveEdge, ctMoveVertex, ctTranslate, cutoutPolygon, nearestEdge, type CtEdit } from '../geometry/kitchen/countertop';
 import { getDerived } from '../geometry/derived';
-import { furnitureSnapLines, wallSnapLines } from '../geometry/furnitureSnap';
+import { furnitureSnapLines, wallSnapLines } from '../geometry/furniture/furnitureSnap';
 import { pointInPolygon } from '../geometry/polygon';
 import { dist, dot, normalize, scale, sub } from '../geometry/vec';
-import { ctRoom, overlap } from '../geometry/countertopBuild';
-import { footprint } from '../geometry/furniture';
+import { ctRoom, overlap } from '../geometry/kitchen/countertopBuild';
+import { footprint } from '../geometry/furniture/furniture';
 import { inCounter } from '../model/kitchenAppliance';
 import { updateCountertop } from '../model/countertops';
 import { formatLength } from '../model/units';

@@ -1,7 +1,7 @@
 // «Отделка» → «Выбор» → «Множественный выбор»: рамкой. В рамку попали предметы мебели — выбираются они (центр внутри),
 // иначе стены (середина внутри). Shift — добавить к уже выбранным того же вида. Клик без рамки — добавить / убрать один объект.
 import { getDerived } from '../geometry/derived';
-import { footprint } from '../geometry/furniture';
+import { footprint } from '../geometry/furniture/furniture';
 import { hitWall } from '../geometry/hit';
 import { isSolidWall } from '../model/wallKind';
 import type { Id, Point, Variant } from '../model/types';

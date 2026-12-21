@@ -30,6 +30,8 @@ const rect = new RectTool();
 const heat = new HeatTool();
 const floorArea = new FloorAreaTool();
 const ceilingArea = new FloorAreaTool('ceilingArea');
+const floorLevel = new FloorAreaTool('floorLevel');
+const ceilingLevel = new FloorAreaTool('ceilingLevel');
 
 const tools: Record<ToolId, Tool> = {
   select: new SelectTool(),
@@ -53,6 +55,8 @@ const tools: Record<ToolId, Tool> = {
   heat,
   floorArea,
   ceilingArea,
+  floorLevel,
+  ceilingLevel,
 };
 
 calibrate.onDone = () => switchTool('select');
@@ -63,6 +67,8 @@ rect.onPlaced = () => switchTool('select');
 heat.onPlaced = () => switchTool('select');
 floorArea.onPlaced = () => switchTool('select');
 ceilingArea.onPlaced = () => switchTool('select');
+floorLevel.onPlaced = () => switchTool('select');
+ceilingLevel.onPlaced = () => switchTool('select');
 
 export function currentTool(): Tool {
   return tools[useEditor.getState().tool];
@@ -128,4 +134,6 @@ export const TOOL_NAMES: Record<ToolId, string> = {
   heat: 'Тёплый пол',
   floorArea: 'Участок пола',
   ceilingArea: 'Зона потолка',
+  floorLevel: 'Перепад пола',
+  ceilingLevel: 'Перепад потолка',
 };

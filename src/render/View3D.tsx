@@ -3,9 +3,9 @@
 import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 import { getDerived } from '../geometry/derived';
-import { wallSideAt } from '../geometry/wallFinish';
+import { wallSideAt } from '../geometry/finish/wallFinish';
 import { buildScene, mergeScenes, sceneInRoom, type Prism, type Scene3, type SolidPick } from '../geometry/solids';
 import { cabinetOf } from '../model/cabinet';
 import type { Id, Point } from '../model/types';
