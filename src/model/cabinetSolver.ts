@@ -2,7 +2,7 @@
 // решатель считает допустимые варианты и что они меняют. Проект не меняется — результат применяет команда.
 // Правила: закреплённые высоты и ниши техники не трогаются; ничего не масштабируется «чтобы сошлось»;
 // нет решения — честный отказ с нехваткой в мм.
-import { newCornerBlockers } from '../geometry/cornerAccess';
+import { newCornerBlockers } from '../geometry/kitchen/cornerAccess';
 import { cornerSideOf, fitCabinet, frontZoneH, sectionWidthError, type CabinetSpec, type NicheKind, type NicheSpec, type OpenKind, type SectionSpec, type ZoneKind, type ZoneSpec } from './cabinet';
 import { ensureZones, hasFront, stackError, stackLayout, syncCabinet, syncZones, zonesError, ZONE_MIN, ZONE_NAMES, zoneFacadeKey, type StackLayout } from './cabinetStack';
 import { uid } from './factory';

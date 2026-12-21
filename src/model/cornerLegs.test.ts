@@ -1,10 +1,10 @@
 // ТЗ 04, этап C: независимые плечи Г-образного модуля, миграция corner.leg, фасады и ряды по плечам, диагональный,
 // реальный Г-контур для выбора и столкновений, копия с новыми id.
 import { describe, expect, it } from 'vitest';
-import { cabinetParts, shapeOutline, type CabinetPart } from '../geometry/cabinetParts';
-import { furniturePieces, inFurniture } from '../geometry/furnitureShape';
-import { checkPlan } from '../geometry/clearance';
-import { computeWallGeometry } from '../geometry/joints';
+import { cabinetParts, shapeOutline, type CabinetPart } from '../geometry/furniture/cabinetParts';
+import { furniturePieces, inFurniture } from '../geometry/furniture/furnitureShape';
+import { checkPlan } from '../geometry/furniture/clearance';
+import { computeWallGeometry } from '../geometry/walls/joints';
 import { migrate } from '../io/migrations';
 import { catalogEntry } from './catalog';
 import { cabinetOf, cornerDepths, cornerLegSections, migrateCornerLeg, type CabinetSpec } from './cabinet';

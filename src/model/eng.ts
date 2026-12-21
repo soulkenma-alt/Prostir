@@ -1,5 +1,5 @@
 // Инженерия: точки, трассы, группы. Чистые функции: Variant → Variant.
-import { wallOffsets } from '../geometry/joints';
+import { wallOffsets } from '../geometry/walls/joints';
 import { projectOnSegment } from '../geometry/segment';
 import { samplePath, segmentSamples } from '../geometry/spline';
 import { add, cross, dist, dot, normalize, perp, scale, sub } from '../geometry/vec';

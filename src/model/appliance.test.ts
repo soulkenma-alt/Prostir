@@ -1,6 +1,6 @@
 // ТЗ 04, этап B: установочные данные техники, статус в нише, холодильник с двумя дверями, колонна машин.
 import { describe, expect, it } from 'vitest';
-import { cabinetProblems } from '../geometry/cabinetChecks';
+import { cabinetProblems } from '../geometry/furniture/cabinetChecks';
 import { placeItem } from '../tools/furniturePlace';
 import { checkFit, installSpecOf, type ApplianceInstallSpec } from './appliance';
 import { fridgeFrontIssues, fridgeFrontsPlan } from './applianceFronts';

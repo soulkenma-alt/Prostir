@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { editCabinet, setSection } from '../commands/cabinetActions';
 import { updateFurnitureAction } from '../commands/actions';
-import { cabinetParts } from '../geometry/cabinetParts';
+import { cabinetParts } from '../geometry/furniture/cabinetParts';
 import { loadProject, useEditor } from '../store/editor';
 import { cabinetOf } from './cabinet';
 import { applyPreset, hasCustomConstruction, presetsFor, presetState } from './cabinetPresets';

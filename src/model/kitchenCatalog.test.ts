@@ -6,8 +6,8 @@ import { furnitureFromCatalog } from './items';
 import { presetsFor } from './cabinetPresets';
 import { resolveProfile } from './sizeProfiles';
 import { MODULE_ALIASES, KITCHEN_TABS, PLACEMENT_TABS, TECH_GROUPS, entryKind, groupOf, matchesQuery, moduleTypeOf, placementOf } from './moduleRegistry';
-import { furniturePieces } from '../geometry/furnitureShape';
-import { cabinetParts, shapeOutline } from '../geometry/cabinetParts';
+import { furniturePieces } from '../geometry/furniture/furnitureShape';
+import { cabinetParts, shapeOutline } from '../geometry/furniture/cabinetParts';
 import type { FurnitureItem } from './types';
 
 const visible = CATALOG.filter((c) => !c.hidden && isKitchenEntry(c));
@@ -84,6 +84,20 @@ describe('каталог «Мебель → Кухня» (C01–C06)', () => {
       expect(moduleTypeOf(card(t))).toBe('base.storage');
     }
     expect(visible.filter((c) => moduleTypeOf(c) === 'base.storage')).toHaveLength(1);
+  });
+});
+
+describe('ящики разной высоты: малые — сверху (21.12.2026)', () => {
+  it('1 малый + 2 больших и 2 малых + 1 большой — в готовых, малые ящики наверху', () => {
+    const ps = presetsFor('kitchen-cabinet');
+    const f = { width: 450, height: 820 };
+    const hs = (id: string) => ps.find((p) => p.id === id)!.sections(f)[0].drawers.map((d) => d.height);
+    const one = hs('small_plus_two_large');
+    expect(one[2]).toBeLessThan(one[0]);
+    expect(one[0]).toBe(one[1]);
+    const two = hs('two_small_plus_large');
+    expect(two[0]).toBeGreaterThan(two[1]);
+    expect(two[1]).toBe(two[2]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lockedCorners } from '../geometry/corners';
-import { blockersFor } from '../geometry/constraints';
+import { lockedCorners } from '../geometry/walls/corners';
+import { blockersFor } from '../geometry/walls/constraints';
 import { getDerived } from '../geometry/derived';
 import { dist, dot, normalize, sub } from '../geometry/vec';
 import { createVariant } from './factory';

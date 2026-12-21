@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getDerived } from '../geometry/derived';
-import { wallPairs } from '../geometry/pairs';
+import { wallPairs } from '../geometry/walls/pairs';
 import { buildScene } from '../geometry/solids';
 import { DEFAULT_SETTINGS, createVariant, defaultLayers } from './factory';
 import { addPolyline, demolishWalls, rectangleCorners, restoreWalls, type WallProps } from './ops';

@@ -22,7 +22,7 @@ import {
   treeZones,
   unsplit,
 } from './sectionTree';
-import { cabinetParts } from '../geometry/cabinetParts';
+import { cabinetParts } from '../geometry/furniture/cabinetParts';
 import { buildScene } from '../geometry/solids';
 import { DEFAULT_SETTINGS, createProject, defaultLayers, getActiveVariant } from './factory';
 import { addFurniture } from './items';

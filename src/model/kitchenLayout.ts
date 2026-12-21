@@ -155,6 +155,8 @@ export interface KitchenBuildSpec {
     oven?: { itemId?: Id };
     microwave?: { place: 'tall' | 'counter' | 'upper'; itemId?: Id };
   };
+  /** Дополнительно к рядам: остров, полуостров, обеденный стол или остров-стол (`placeKitchenExtra`); нет — ничего. */
+  extra?: import('../geometry/kitchen/kitchenExtra').KitchenExtraKind;
   /** Решения по препятствиям: ключ `${ярус}:${препятствие}`. */
   choices: Record<string, ObstacleChoice>;
   /** Правленые места по участкам (ключ участка из плана); нет — авто. */

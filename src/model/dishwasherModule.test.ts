@@ -11,9 +11,9 @@ import { withHostedAppliance } from './kits';
 import { moduleTypeOf, MODULE_ALIASES } from './moduleRegistry';
 import { cabinetNiches, nicheFit, syncHosted } from './niches';
 import type { FurnitureItem, Variant } from './types';
-import { cabinetParts, CLOSED } from '../geometry/cabinetParts';
-import { openingZones } from '../geometry/cabinetZones';
-import { dishwasherChecks } from '../geometry/dishwasherChecks';
+import { cabinetParts, CLOSED } from '../geometry/furniture/cabinetParts';
+import { openingZones } from '../geometry/furniture/cabinetZones';
+import { dishwasherChecks } from '../geometry/kitchen/dishwasherChecks';
 
 const module = (presetId: string, patch: Partial<DishwasherModuleSpec> = {}): FurnitureItem => {
   const f0 = furnitureFromCatalog(catalogEntry(DW_TYPE)!, { x: 0, y: 0 }, 0);

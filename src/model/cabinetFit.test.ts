@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cabinetParts } from '../geometry/cabinetParts';
+import { cabinetParts } from '../geometry/furniture/cabinetParts';
 import { orientCorner } from '../tools/furniturePlace';
 import {
   cornerSideOf,

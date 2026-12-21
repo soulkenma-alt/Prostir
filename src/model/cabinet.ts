@@ -201,6 +201,11 @@ export interface CabinetSpec {
   backKind: 'groove' | 'overlay' | 'none';
   /** Задняя стенка из ДСП как корпус (толщина и материал корпуса; накладная) — нет: ХДФ 3 (13.12.2026). */
   backBoard?: boolean;
+  /**
+   * Декоративная задняя панель в цвет фасада (спина видна: остров, полуостров, ряд вдоль «Границы» или границы зоны), толщина, мм;
+   * нет / 0 — нет. Панель в пределах глубины предмета: корпус мельче на её толщину (21.12.2026).
+   */
+  backPanel?: number;
   facade: number;
   gap: number;
   base: { kind: 'none' | 'plinth' | 'legs'; height: number; setback: number };
@@ -539,8 +544,13 @@ export function frameOf(f: Pick<FurnitureItem, 'width' | 'depth' | 'height'>, c:
   const H = f.height;
   const b0 = c.base.kind === 'none' ? 0 : Math.min(c.base.height, H / 2);
   const yFront = D / 2 - (c.sections.every((s) => s.front === 'open') ? 0 : c.facade);
-  return { W, D, H, b0, x0: -W / 2 + panelT(c, 'left'), x1: W / 2 - panelT(c, 'right'), z0: b0 + panelT(c, 'bottom'), z1: H - panelT(c, 'top'), yBack: -D / 2, yFront };
+  return { W, D, H, b0, x0: -W / 2 + panelT(c, 'left'), x1: W / 2 - panelT(c, 'right'), z0: b0 + panelT(c, 'bottom'), z1: H - panelT(c, 'top'), yBack: -D / 2 + backPanelT(c), yFront };
 }
+
+/** Толщина декоративной задней панели (0 — нет; у угловых и нестандартных корпусов не ставится). */
+export const backPanelT = (c: CabinetSpec): number => (c.corner || c.shape ? 0 : Math.max(0, Math.min(c.backPanel ?? 0, 50)));
+/** Типовая толщина декоративной задней панели — как фасад. */
+export const BACK_PANEL = 18;
 
 /** Толщина детали корпуса (0 — детали нет). У нестандартных и угловых корпусов — общая толщина. */
 export function panelT(c: CabinetSpec, k: Exclude<PanelKey, 'back'>): number {

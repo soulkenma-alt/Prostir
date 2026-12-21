@@ -1,14 +1,14 @@
 // Чистые операции над вариантом планировки: принимают Variant, возвращают новый Variant.
-import { findRooms, roomAt, wallRoomSides, type WallSide } from '../geometry/rooms';
-import type { Diagnostic } from '../geometry/diagnostics';
-import { computeWallGeometry, wallOffsets } from '../geometry/joints';
-import { centroid, pointInPolygon } from '../geometry/polygon';
-import { pinnedNodes, solveMoves } from '../geometry/constraints';
-import { wallShiftMoves } from '../geometry/corners';
+import { findRooms, roomAt, wallRoomSides, type WallSide } from '../geometry/walls/rooms';
+import type { Diagnostic } from '../geometry/walls/diagnostics';
+import { computeWallGeometry, wallOffsets } from '../geometry/walls/joints';
+import { centroid, interiorPoint, pointInPolygon } from '../geometry/polygon';
+import { pinnedNodes, solveMoves } from '../geometry/walls/constraints';
+import { wallShiftMoves } from '../geometry/walls/corners';
 import { lineIntersection, projectOnSegment, segmentIntersection } from '../geometry/segment';
 import { add, cross, dist, dot, len, normalize, perp, scale, sub } from '../geometry/vec';
-import { partnersOf, wallPairs } from '../geometry/pairs';
-import { faceTees, teeFaceLines } from '../geometry/tees';
+import { partnersOf, wallPairs } from '../geometry/walls/pairs';
+import { faceTees, teeFaceLines } from '../geometry/walls/tees';
 import { uid } from './factory';
 import { rehostPoints } from './eng';
 import type { Id, Opening, Point, RoomLabel, Variant, Wall, WallAlignment, WallKind, WallNode } from './types';
@@ -1461,6 +1461,10 @@ export function applyRoomMove(plan: RoomMovePlan, tr: Point | RoomTransform): Va
     if (!pointInPolygon(l.anchor, plan.contour)) continue;
     zoneLabels = { ...zoneLabels, [l.id]: { ...l, anchor: xfPoint(plan, t, l.anchor) } };
   }
+  // перепады пола и потолка — тоже
+  let levelZones = v.levelZones;
+  for (const z of Object.values(v.levelZones ?? {}))
+    if (pointInPolygon(interiorPoint(z.contour), plan.contour)) levelZones = { ...levelZones, [z.id]: { ...z, contour: z.contour.map((q) => xfPoint(plan, t, q)) } };
   const furniture = { ...v.furniture };
   for (const id of plan.furnitureIds) {
     const f = furniture[id];
@@ -1498,7 +1502,7 @@ export function applyRoomMove(plan: RoomMovePlan, tr: Point | RoomTransform): Va
     const r = routes[id];
     if (r) routes[id] = { ...r, points: r.points.map((q) => xfPoint(plan, t, q)) };
   }
-  return { ...v, roomLabels, ...(zoneLabels ? { zoneLabels } : {}), furniture, boxes, countertops, points, routes };
+  return { ...v, roomLabels, ...(zoneLabels ? { zoneLabels } : {}), ...(levelZones ? { levelZones } : {}), furniture, boxes, countertops, points, routes };
 }
 
 /**

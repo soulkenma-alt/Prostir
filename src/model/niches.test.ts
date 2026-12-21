@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cabinetParts } from '../geometry/cabinetParts';
-import { checkPlan } from '../geometry/clearance';
-import { computeWallGeometry } from '../geometry/joints';
+import { cabinetParts } from '../geometry/furniture/cabinetParts';
+import { checkPlan } from '../geometry/furniture/clearance';
+import { computeWallGeometry } from '../geometry/walls/joints';
 import { placeItem } from '../tools/furniturePlace';
 import { catalogEntry } from './catalog';
 import { cabinetOf, setSectionFor } from './cabinetTestUtil';

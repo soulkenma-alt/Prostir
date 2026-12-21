@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { cabinetOf, type CabinetSpec } from './cabinet';
 import { CATALOG } from './catalog';
 import { addSpan, patchSpan, pruneSpans, removeSpan, spanError } from './frontSpans';
-import { cabinetParts, CLOSED } from '../geometry/cabinetParts';
-import { cabinetProblems } from '../geometry/cabinetChecks';
-import { openingZones } from '../geometry/cabinetZones';
+import { cabinetParts, CLOSED } from '../geometry/furniture/cabinetParts';
+import { cabinetProblems } from '../geometry/furniture/cabinetChecks';
+import { openingZones } from '../geometry/furniture/cabinetZones';
 import type { FurnitureItem } from './types';
 
 const item = (type: string, p: Partial<FurnitureItem> = {}): FurnitureItem => {

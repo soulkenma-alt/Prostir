@@ -1,7 +1,7 @@
 // Плечи Г-образного углового модуля: длина плеча вдоль задней стены — ширина предмета, бокового — глубина предмета.
 // Смена длины одного плеча не трогает другое: внутренний угол стен (задняя + боковая) остаётся на месте.
 // Только данные — без React, Konva, three.
-import { axes } from '../geometry/furniture';
+import { axes } from '../geometry/furniture/furniture';
 import { cornerLegSections, type CabinetSpec } from './cabinet';
 import { ensureZones } from './cabinetStack';
 import type { FurnitureItem } from './types';

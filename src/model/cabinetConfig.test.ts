@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { editCabinet, setSection } from '../commands/cabinetActions';
 import { patchDraft, pickFurnitureTemplate } from '../commands/draftActions';
-import { cabinetParts, CLOSED } from '../geometry/cabinetParts';
+import { cabinetParts, CLOSED } from '../geometry/furniture/cabinetParts';
 import { DRAFT_ID, loadProject, useEditor } from '../store/editor';
 import { applyLayout, cabinetOf, defaultCabinet, frameOf, layoutOf, newBasket, newDivider, patchSections, type CabinetSpec } from './cabinet';
 import { applyPreset, presetsFor } from './cabinetPresets';

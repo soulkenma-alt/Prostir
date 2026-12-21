@@ -1,7 +1,7 @@
 // ТЗ UX-кухни §13–14: форма мойки отдельно от конфигурации чаш, крыло, несовместимые сочетания; план и 3D — из одних чаш.
 import { describe, expect, it } from 'vitest';
 import { sinkBowls, sinkIncompatible, sinkWingRect, sinkWithShape, type SinkObjectSpec } from './kitchenAppliance';
-import { itemSolid } from '../geometry/itemSolids';
+import { itemSolid } from '../geometry/furniture/itemSolids';
 import { catalogEntry } from './catalog';
 import { furnitureFromCatalog } from './items';
 

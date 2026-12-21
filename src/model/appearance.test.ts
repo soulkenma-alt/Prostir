@@ -1,7 +1,7 @@
 // Этап A (цвета и материалы): одна семантика внешнего вида на плане и в 3D, свой цвет, наследование, область применения.
 import { describe, expect, it } from 'vitest';
-import { cabinetParts, facadeSuffixes } from '../geometry/cabinetParts';
-import { ctAppearance, CT_DEFAULT } from '../geometry/countertop';
+import { cabinetParts, facadeSuffixes } from '../geometry/furniture/cabinetParts';
+import { ctAppearance, CT_DEFAULT } from '../geometry/kitchen/countertop';
 import { getDerived } from '../geometry/derived';
 import { buildScene } from '../geometry/solids';
 import { applyFacadeLook, cabinetTopLook, defaultCabinet, type CabinetSpec } from './cabinet';

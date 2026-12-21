@@ -1,9 +1,9 @@
 // Этап D1 (единое ТЗ D–G): ящики в плечах углового Г, перестановка зон, свои полки плеч, конфликты хода,
 // слепой угол, зеркало. Приёмочные D01–D06, D09.
 import { describe, expect, it } from 'vitest';
-import { cabinetParts, cornerOutline, cornerUnfold, type CabinetPart } from '../geometry/cabinetParts';
-import { cornerConflicts } from '../geometry/cornerAccess';
-import { cabinetProblems } from '../geometry/cabinetChecks';
+import { cabinetParts, cornerOutline, cornerUnfold, type CabinetPart } from '../geometry/furniture/cabinetParts';
+import { cornerConflicts } from '../geometry/kitchen/cornerAccess';
+import { cabinetProblems } from '../geometry/furniture/cabinetChecks';
 import { catalogEntry } from './catalog';
 import { cabinetOf, cornerLegSections, migrateCornerLeg, setCornerShelves, withCornerSide, type CabinetSpec } from './cabinet';
 import { ensureZones, syncCabinet } from './cabinetStack';

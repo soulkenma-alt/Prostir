@@ -41,7 +41,9 @@ const BASE_STORAGE: CabinetPreset[] = [
   { id: 'two_drawers', name: '2 ящика', sections: () => [drawers(2)] },
   { id: 'three_drawers', name: '3 ящика', sections: () => [drawers(3)] },
   { id: 'four_drawers', name: '4 ящика', sections: () => [drawers(4)] },
-  { id: 'small_plus_two_large', name: '1 малый + 2 больших', sections: (f) => [drawerShares([1, 2, 2], frontLower(f))] },
+  // ящики снизу вверх: малые — сверху
+  { id: 'small_plus_two_large', name: '1 малый + 2 больших', sections: (f) => [drawerShares([2, 2, 1], frontLower(f))] },
+  { id: 'two_small_plus_large', name: '2 малых + 1 большой', sections: (f) => [drawerShares([2, 1, 1], frontLower(f))] },
   { id: 'top_drawer_and_door', name: 'Ящик сверху + дверь', sections: () => [shelves(1, { doors: 1, drawers: [newDrawer(150)], drawerMode: 'manual', drawersOnTop: true })] },
   { id: 'door_and_two_bottom_drawers', name: 'Дверь + 2 ящика снизу', sections: () => [section({ doors: 1, drawers: [newDrawer(180), newDrawer(180)], drawerMode: 'manual' })] },
   { id: 'door_with_inner_drawers', name: 'Дверь + внутренние ящики', sections: () => [section({ doors: 1, drawers: [newDrawer(150), newDrawer(150)], drawerMode: 'manual', drawersInside: true })] },
@@ -54,7 +56,7 @@ const BASE_STORAGE: CabinetPreset[] = [
 const noSize = (ids: string[]) => ids.map((id) => BASE_STORAGE.find((p) => p.id === id)!).map((p) => ({ ...p, size: undefined }));
 const HOB: CabinetPreset[] = [
   ...noSize(['two_doors', 'one_door']).map((p) => (p.id === 'two_doors' ? { ...p, id: 'hob_doors', name: 'Дверцы', sections: (f: Pick<FurnitureItem, 'width' | 'height'>) => [shelves(1, { doors: f.width >= 600 ? 2 : 1 })] } : p)),
-  ...noSize(['two_drawers', 'three_drawers', 'four_drawers', 'top_drawer_and_door', 'door_with_inner_drawers']),
+  ...noSize(['two_drawers', 'three_drawers', 'four_drawers', 'small_plus_two_large', 'two_small_plus_large', 'top_drawer_and_door', 'door_with_inner_drawers']),
 ];
 /** Шкаф под мойку: дверцы (внутри — чаша, сифон и трубы; полок и ящиков на всю глубину нет). */
 const SINK: CabinetPreset[] = [

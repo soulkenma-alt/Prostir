@@ -1,5 +1,5 @@
 // Встроенная техника в нишах шкафов: какая техника в какую нишу подходит, где она стоит, синхронизация с шкафом.
-import { axes, footprint, toWorld } from '../geometry/furniture';
+import { axes, footprint, toWorld } from '../geometry/furniture/furniture';
 import { pointInPolygon } from '../geometry/polygon';
 import { checkFit, installSpecOf, nicheKindsFor, type ApplianceInstallSpec, type FitResult } from './appliance';
 import { cabinetOf, fitResize, frameOf, panelT, sectionSpans, type CabinetSpec, type NicheKind, type NicheSpec, type SectionSpec } from './cabinet';

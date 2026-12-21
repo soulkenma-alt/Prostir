@@ -1,5 +1,5 @@
 // Операции с проёмами и мебелью. Чистые функции: Variant → Variant.
-import { boxPolygon } from '../geometry/boxes';
+import { boxPolygon } from '../geometry/walls/boxes';
 import { catalogEntry, type CatalogItem } from './catalog';
 import { uid } from './factory';
 import { applyProfileToNew, type ResolvedProfile } from './sizeProfiles';
@@ -31,8 +31,9 @@ export function openingName(o: Pick<Opening, 'kind' | 'cut'>, long = false): str
   return o.kind === 'door' ? 'Дверь' : o.kind === 'window' ? 'Окно' : long ? 'Проём без двери' : 'Проём';
 }
 
-export function openingTotalWidth(o: Pick<Opening, 'kind' | 'width' | 'balconyDoor'>): number {
-  return o.width + (o.kind === 'window' && o.balconyDoor ? o.balconyDoor.width : 0);
+export function openingTotalWidth(o: Pick<Opening, 'kind' | 'width' | 'balconyDoor'> & { glazing?: Opening['glazing'] }): number {
+  // с остеклением (21.12.2026) ширина — весь блок, двери внутри
+  return o.width + (o.kind === 'window' && o.balconyDoor && !o.glazing ? o.balconyDoor.width : 0);
 }
 
 /** Новый предмет из каталога; с профилем — размеры и основание кухонных модулей по профилю (model/sizeProfiles.ts). */

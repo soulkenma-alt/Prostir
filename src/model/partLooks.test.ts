@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyLookAt, appearanceAt, brushPick, startPipette, stopBrush } from '../commands/brushActions';
 import { copyMaterialFor, materialUseList } from '../commands/finishActions';
-import { cabinetParts } from '../geometry/cabinetParts';
+import { cabinetParts } from '../geometry/furniture/cabinetParts';
 import { parseRoller } from '../io/rollerTemplates';
 import { commitVariant, loadProject, undo, useEditor } from '../store/editor';
 import { cabinetOf, type CabinetSpec } from './cabinet';

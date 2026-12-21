@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wallPairs } from '../geometry/pairs';
+import { wallPairs } from '../geometry/walls/pairs';
 import { createVariant } from './factory';
 import { addPolyline, finishRoomMove, prepareRoomMove, rectangleCorners, stickRoomRotation, type WallProps } from './ops';
 import type { Point } from './types';

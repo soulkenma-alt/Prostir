@@ -1,10 +1,10 @@
 // Операции с комнатами: метки, порядок, тип, «входит в состав», толщина стен комнаты.
-import { computeWallGeometry } from '../geometry/joints';
-import { centroid, pointInPolygon } from '../geometry/polygon';
+import { computeWallGeometry } from '../geometry/walls/joints';
+import { centroid, interiorPoint, pointInPolygon } from '../geometry/polygon';
 import { DEFAULT_ZONE_NAME } from '../geometry/derived';
-import { findRooms, roomAt, type Room, type WallSide } from '../geometry/rooms';
+import { findRooms, roomAt, type Room, type WallSide } from '../geometry/walls/rooms';
 import { dist } from '../geometry/vec';
-import { findZones, hasZoneWalls } from '../geometry/zones';
+import { findZones, hasZoneWalls } from '../geometry/walls/zones';
 import { deleteWalls } from './ops';
 import { uid } from './factory';
 import { DEFAULT_ROOM_NAME, ROOM_TYPES, detectRoomType, typeRoomName, type RoomTypeId } from './roomTypes';
@@ -186,7 +186,8 @@ export function deleteRoom(v: Variant, at: Point): { variant: Variant; removedWa
   for (const b of Object.values(boxes)) if (inside(b.shape === 'rect' ? b : centroid(b.points))) delete boxes[b.id];
   const roomLabels = { ...next.roomLabels };
   for (const l of Object.values(roomLabels)) if (inside(l.anchor)) delete roomLabels[l.id];
-  next = { ...next, furniture, boxes, roomLabels, roomOrder: (next.roomOrder ?? []).filter((id) => roomLabels[id]) };
+  const levelZones = next.levelZones && Object.fromEntries(Object.entries(next.levelZones).filter(([, z]) => !inside(interiorPoint(z.contour))));
+  next = { ...next, furniture, boxes, ...(levelZones ? { levelZones } : {}), roomLabels, roomOrder: (next.roomOrder ?? []).filter((id) => roomLabels[id]) };
   return { variant: next, removedWalls: own.size };
 }
 
@@ -211,6 +212,14 @@ export function relabelAfterEdit(before: Variant, after: Variant): Variant {
     const parts = roomsA.filter((r) => pointInPolygon(r.labelPoint, rb.contour));
     if (parts.length < 2) continue;
     const biggest = parts.reduce((a, b) => (b.area > a.area ? b : a));
+    // уровень пола и потолка — у обеих частей прежней комнаты
+    if (l.floorBase !== undefined || l.ceilingHeight !== undefined)
+      for (const r of parts) {
+        if (r.key === biggest.key || labels.some((x) => x.id !== l.id && roomAt([r], x.anchor))) continue;
+        const id = uid();
+        roomLabels[id] = { id, name: DEFAULT_ROOM_NAME, anchor: r.labelPoint, floorBase: l.floorBase, ceilingHeight: l.ceilingHeight };
+        changed = true;
+      }
     if (roomAt(roomsA, l.anchor)?.key === biggest.key) continue;
     roomLabels[l.id] = { ...l, anchor: biggest.labelPoint };
     changed = true;

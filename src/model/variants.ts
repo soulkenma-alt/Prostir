@@ -5,7 +5,7 @@
 import { uid } from './factory';
 import { openingCenter, rehostOpenings, replanarize } from './ops';
 import { rehostPoints } from './eng';
-import { faceTees } from '../geometry/tees';
+import { faceTees } from '../geometry/walls/tees';
 import { plainCountertop, plainLook } from './finishOptions';
 import { isBought } from './ownership';
 import type { FurnitureItem, Id, Opening, Project, Variant, Wall, WallNode } from './types';

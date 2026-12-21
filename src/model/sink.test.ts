@@ -1,8 +1,8 @@
 // Этап D2 (единое ТЗ D–G): шкаф под мойку — назначение, связь с вырезом, защищённые объёмы, ящик с П-выемкой,
 // проверка хода, пересчёт после сдвига выреза / смены чаши. Приёмочные D07, D08.
 import { describe, expect, it } from 'vitest';
-import { cabinetParts } from '../geometry/cabinetParts';
-import { notchAround, sinkCutoutsOver, sinkIssues, sinkPlace, sinkVolumes } from '../geometry/sink';
+import { cabinetParts } from '../geometry/furniture/cabinetParts';
+import { notchAround, sinkCutoutsOver, sinkIssues, sinkPlace, sinkVolumes } from '../geometry/kitchen/sink';
 import { catalogEntry } from './catalog';
 import { cabinetOf, frameOf, frontZoneH, type CabinetSpec } from './cabinet';
 import { ensureZones, stackLayout, syncCabinet } from './cabinetStack';

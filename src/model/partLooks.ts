@@ -3,7 +3,7 @@
 // ключ детали «sec:<id>:shelf:<id>» / «body:left» … или «role:<группа>». Ключи, которых больше нет (конструкцию поменяли),
 // просто не действуют и не теряются — вернётся деталь, вернётся и её цвет; группы по виду переживают любую перестройку.
 // Применяется последним шагом cabinetParts (одна семантика в 2D, 3D и на развёртке). Без React, Konva и стора.
-import type { CabinetPart, PartRole } from '../geometry/cabinetParts';
+import type { CabinetPart, PartRole } from '../geometry/furniture/cabinetParts';
 import { materialColor, materialDef } from './materials';
 
 export interface PartLook {

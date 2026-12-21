@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { furnitureCrossedByWalls } from '../geometry/crossing';
 import { getDerived } from '../geometry/derived';
-import { roomAt } from '../geometry/rooms';
+import { roomAt } from '../geometry/walls/rooms';
 import { createVariant } from './factory';
 import { addPolyline, deleteWalls, rectangleCorners, setRoomName, type WallProps } from './ops';
 import { ensureRoomLabels, relabelAfterEdit } from './roomOps';

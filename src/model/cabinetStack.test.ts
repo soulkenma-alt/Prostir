@@ -1,6 +1,6 @@
 // Этап B: зоны секции. Перевод старой раскладки без потерь, раскладка, копии с новыми id.
 import { describe, expect, it } from 'vitest';
-import { cabinetParts, type CabinetPart } from '../geometry/cabinetParts';
+import { cabinetParts, type CabinetPart } from '../geometry/furniture/cabinetParts';
 import { cabinetOf, defaultCabinet, isCabinet, type CabinetSpec } from './cabinet';
 import { applyPreset, presetsFor } from './cabinetPresets';
 import { cloneSection, ensureZones, legacyToZones, stackLayout, syncCabinet } from './cabinetStack';

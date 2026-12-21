@@ -6,7 +6,7 @@ import { ensureZones, sectionStack, stackError } from './cabinetStack';
 import { growCabinet, planZones, type LayoutCandidate, type LayoutResult } from './cabinetSolver';
 import { sectionWidthError } from './cabinet';
 import { zonesError } from './cabinetStack';
-import { cabinetParts } from '../geometry/cabinetParts';
+import { cabinetParts } from '../geometry/furniture/cabinetParts';
 import { CATALOG } from './catalog';
 import { cabinetNiches } from './niches';
 import type { FurnitureItem } from './types';

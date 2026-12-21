@@ -1,11 +1,11 @@
 // Закрепления стен в панели: длина, параллельно / перпендикулярно, углы (направление, угол комнаты, угол между стенами),
 // параллельная стена на заданном расстоянии.
-import { blockersFor, pinnedNodes, solveMoves } from '../geometry/constraints';
-import { corners } from '../geometry/corners';
-import { teeFaceLines } from '../geometry/tees';
+import { blockersFor, pinnedNodes, solveCorner, solveMoves, solveParallel } from '../geometry/walls/constraints';
+import { corners } from '../geometry/walls/corners';
+import { teeFaceLines } from '../geometry/walls/tees';
 import { getDerived } from '../geometry/derived';
-import { partnersOf } from '../geometry/pairs';
-import { computeWallGeometry } from '../geometry/joints';
+import { partnersOf } from '../geometry/walls/pairs';
+import { computeWallGeometry } from '../geometry/walls/joints';
 import { segmentIntersection } from '../geometry/segment';
 import { add, cross, dist, dot, len, normalize, perp, scale, sub } from '../geometry/vec';
 import {
@@ -20,7 +20,7 @@ import {
   type WallProps,
 } from './ops';
 import type { Id, Point, Variant, Wall } from './types';
-import type { WallSide } from '../geometry/rooms';
+import type { WallSide } from '../geometry/walls/rooms';
 import { isSolidWall } from './wallKind';
 
 const deg = (rad: number) => (rad * 180) / Math.PI;
@@ -64,8 +64,15 @@ export function makeRelation(v: Variant, a: Id, b: Id, kind: 'parallel' | 'perp'
   // ближайшее к текущему направление из base + k·180°
   const k = Math.round((cur - base) / 180);
   const target = base + 180 * k;
-  const r = Math.abs(target - cur) < 1e-9 ? { variant: v } : setWallAngleChecked(v, b, target, anchor, locked);
-  if (r.error) return r;
+  let r: EditResult = Math.abs(target - cur) < 1e-9 ? { variant: v } : setWallAngleChecked(v, b, target, anchor, locked);
+  if (r.error) {
+    // закреплены длины остальных стен — комната подстраивается вся (20.12.2026)
+    const rad = (-target * Math.PI) / 180;
+    const s = solveParallel(v, b, { x: Math.cos(rad), y: Math.sin(rad) }, locked);
+    const next = s.error ? null : settle(moveNodes(v, s.moves));
+    if (!next || getDerived(next).rooms.length !== getDerived(v).rooms.length) return r;
+    r = { variant: next };
+  }
   const nb = r.variant.walls[b];
   if (!nb) return { variant: v, error: 'Стена изменилась при повороте — закрепите ещё раз' };
   return { variant: { ...r.variant, walls: { ...r.variant.walls, [b]: { ...nb, rel: { kind, to: a } } } } };
@@ -141,7 +148,28 @@ export function setRoomAngleAt(v: Variant, wallId: Id, nodeId: Id, target: numbe
       if (!m.error && keepsPins(w)(m)) return m;
     }
   }
+  if (first?.error) {
+    const r = cornerByLengths(v, nodeId, target - cur.deg, locked, (x) => {
+      const got = roomAngleAt(x, wallId, nodeId, cur.side);
+      return !!got && Math.abs(got.deg - target) <= 0.05;
+    });
+    if (r) return r;
+  }
   return first ?? { variant: v };
+}
+
+/** Последняя попытка: стены с 🔒 длиной поворачиваются и сдвигаются целиком (длины прежние, закреплённые вручную углы стоят). */
+function cornerByLengths(v: Variant, nodeId: Id, delta: number, locked: Set<Id>, ok: (v: Variant) => boolean): EditResult | null {
+  const ws = cornerWalls(v, nodeId);
+  if (ws.length !== 2) return null;
+  const rooms0 = getDerived(v).rooms.length;
+  for (const sgn of [1, -1]) {
+    const r = solveCorner(v, nodeId, other(ws[0], nodeId), other(ws[1], nodeId), (sgn * delta * Math.PI) / 180, locked);
+    if (r.error) continue;
+    const next = settle(moveNodes(v, r.moves));
+    if (getDerived(next).rooms.length === rooms0 && ok(next)) return { variant: next };
+  }
+  return null;
 }
 
 /**
@@ -293,6 +321,14 @@ export function setCornerAngle(v: Variant, nodeId: Id, target: number, locked: S
     if (r.error) {
       // повороты задевают закреплённое — сдвигаем сам угол (дальние концы стоят)
       const m = moveCornerToAngle(v, nodeId, target, locked);
+      if (m.error) {
+        const e = ws.map((x) => other(x, nodeId));
+        const s = cornerByLengths(v, nodeId, target - deg(cur), locked, (y) => {
+          const [p, q] = e.map((id) => normalize(sub(y.nodes[id], y.nodes[nodeId])));
+          return Math.abs(deg(Math.acos(Math.max(-1, Math.min(1, dot(p, q))))) - target) <= 0.05;
+        });
+        if (s) return s;
+      }
       // нельзя и так — сообщение решателя о сдвиге угла (то, что мешает, подсвечивается)
       return m.error ? { variant: v, error: blockersFor(m.error) ? m.error : r.error } : m;
     }

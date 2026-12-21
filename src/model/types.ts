@@ -78,6 +78,20 @@ export interface RoomLabel {
   type?: RoomTypeId;
   /** «Входит в состав» — id метки основной комнаты. */
   partOf?: Id | null;
+  /** Отметка пола комнаты без отделки, мм от плиты перекрытия (нет — 0). */
+  floorBase?: number;
+  /** Высота потолка комнаты, мм от плиты перекрытия (нет — по высоте стен). */
+  ceilingHeight?: number;
+}
+
+/** Перепад внутри комнаты: подиум / ступенька / приямок или опущенная часть потолка (geometry/levels.ts). */
+export interface LevelZone {
+  id: Id;
+  surface: 'floor' | 'ceiling';
+  name?: string;
+  contour: Point[];
+  /** Пол: выше (+) или ниже (−) пола комнаты; потолок: на сколько ниже потолка комнаты, мм. */
+  delta: number;
 }
 
 /** hole — отверстие в стене (сквозное или ниша, см. Opening.cut), не проход: ни двери, ни подоконника. */
@@ -95,6 +109,33 @@ export type OpeningProfile =
 export type OpeningCut = { kind: 'through' } | { kind: 'recess'; side: 'min' | 'max'; depth: number };
 
 /** Балконная дверь в составе оконного блока. */
+/** Створка окна (21.12.2026): глухая, поворотная, поворотно-откидная, откидная, раздвижная; 'door' — балконная дверь в ряду (от пола). */
+export type SashType = 'fixed' | 'turn' | 'tiltTurn' | 'tilt' | 'slide' | 'door';
+export interface WindowSash {
+  type: SashType;
+  /** Петли (поворотная, поворотно-откидная, дверь) или куда уезжает (раздвижная): у начального / конечного края по направлению стены. */
+  hinge?: 'start' | 'end';
+  /** Своя ширина, мм; нет — поровну с остальными без своей. */
+  width?: number;
+  /** Штульп: с предыдущей створкой без стойки (обе открываются). */
+  shtulp?: boolean;
+  /** Дверь: своя высота от пола; нет — до верха среднего ряда. */
+  height?: number;
+}
+/** Фрамуга (верхний ряд) или нижняя часть: свои створки, высота ряда. */
+export interface WindowRow {
+  height: number;
+  sashes: WindowSash[];
+}
+/** Остекление окна: средний ряд, фрамуги, «на всю стену». Нет — по числу створок (`sections`) и `balconyDoor`, как раньше. */
+export interface WindowGlazing {
+  sashes: WindowSash[];
+  top?: WindowRow | null;
+  bottom?: WindowRow | null;
+  /** Витраж на всю стену: ширина — вся грань стены со стороны комнаты, следует за стеной. */
+  fullWall?: boolean;
+}
+
 export interface BalconyDoor {
   /** С какого края блока (по направлению стены) стоит дверь. */
   side: 'start' | 'end';
@@ -107,7 +148,7 @@ export interface BalconyDoor {
  * Механизм открывания двери: распашная, двустворчатая, раздвижная, пенал, складная, маятниковая.
  * 'hidden' и 'glass' — из старых файлов (тогда вид был типом): читаются как распашная + вид полотна.
  */
-export type DoorType = 'single' | 'double' | 'sliding' | 'pocket' | 'folding' | 'pendulum' | 'hidden' | 'glass';
+export type DoorType = 'single' | 'double' | 'sliding' | 'pocket' | 'folding' | 'pendulum' | 'hidden' | 'glass' | 'balcony' | 'balconyDouble';
 /** Вид полотна — независимо от механизма: обычное, стеклянное, скрытое (под покраску, без наличников). */
 export type DoorLeafStyle = 'solid' | 'glass' | 'hidden';
 
@@ -131,6 +172,12 @@ export interface Opening {
   /** Окно: число створок 1–4. */
   sections: number;
   balconyDoor: BalconyDoor | null;
+  /** Смета (21.12.2026): цена за шт., ссылка, куплено — как у мебели. */
+  price?: number;
+  url?: string;
+  paid?: boolean;
+  /** Окно: створки по отдельности, фрамуги, двери в ряду (21.12.2026). С ним `width` — весь блок, `balconyDoor` не используется. */
+  glazing?: WindowGlazing;
   /** Сторона стены, от которой считаются привязочные размеры; нет — автоматически (со стороны комнаты). */
   dimSide?: 'min' | 'max';
   /** Форма проёма (по высоте): прямоугольный, арка, скруглённые углы. */
@@ -172,6 +219,8 @@ export interface OpeningTrimSpec {
   /** Откосы (13.12.2026): отделка — нет / штукатурка + покраска / ПВХ-панели / гипсокартон; глубина — от грани комнаты до рамы (коробки). */
   reveal?: RevealKind;
   revealDepth?: number;
+  /** Место в толще стены (20.12.2026): от какой грани отсчитан revealDepth; нет — от грани комнаты. */
+  revealSide?: 'min' | 'max';
 }
 
 export type RevealKind = 'none' | 'plaster' | 'pvc' | 'drywall';
@@ -225,6 +274,11 @@ export interface FurnitureItem {
   dimensionOverrides?: string[];
   /** Отступ задней грани от стены (сервисная зона за нижним шкафом), мм; нет — 0 (спинкой к стене). */
   wallGap?: number;
+  /**
+   * Свес столешницы за спиной и по торцам шкафа, мм (остров, полуостров: место для ног у стульев, небольшой свес со всех сторон);
+   * нет — только передний свес по профилю (21.12.2026).
+   */
+  counterOver?: { back?: number; left?: number; right?: number };
   /** Плита / варочная панель: источник нагрева (§7.2, §7.3); нет — по карточке. */
   heatSource?: import('./kitchenAppliance').HeatSource;
   /** Варочная / плита: число зон нагрева (конфорок) 1–5; нет — по ширине (300 — две, Domino; иначе четыре). */
@@ -325,7 +379,7 @@ export interface Countertop {
   /** Построена по нижним модулям: из каких, со свесом, и контур на момент построения (по нему видно ручные правки). Нет — ручная. */
   source?: CountertopSource;
   /** Связь со шкафами (ТЗ «Регрессии» §30): нет — независимая (пересчёт по кнопке). */
-  link?: import('../geometry/countertopLink').CtLink;
+  link?: import('../geometry/kitchen/countertopLink').CtLink;
   /** Стыки плит (конструктивно две плиты) и декоративные швы (одна плита, только линия). */
   seams?: CountertopSeam[];
 }
@@ -511,6 +565,10 @@ export interface DuctBox {
   height: number | null;
   /** Низ короба от пола, мм (нет — 0: стоит на полу). */
   elevation?: number;
+  /** Что это: колонна или балка (нет — короб / шахта). У балки width — длина, depth — ширина сечения. */
+  role?: 'column' | 'beam';
+  /** Круглый (shape 'rect'): диаметр = width = depth. */
+  round?: boolean;
 }
 
 export interface Variant {
@@ -521,6 +579,8 @@ export interface Variant {
   roomLabels: Record<Id, RoomLabel>;
   /** Названия зон внутри комнат (границы зон — стены 'virtual' с zone). */
   zoneLabels?: Record<Id, ZoneLabel>;
+  /** Перепады пола и потолка внутри комнат. */
+  levelZones?: Record<Id, LevelZone>;
   openings: Record<Id, Opening>;
   furniture: Record<Id, FurnitureItem>;
   boxes: Record<Id, DuctBox>;
@@ -618,6 +678,8 @@ export interface ProjectSettings {
   /** Отображение (ТЗ v2 §15): названия и площади комнат на плане (нет — показывать), заливка комнат — по типу или белая (нет — по типу). */
   showRoomNames?: boolean;
   showRoomAreas?: boolean;
+  /** Подписи уровней пола и потолка и перепады на плане (нет — показывать). */
+  showLevels?: boolean;
   roomFill?: 'type' | 'white';
   /** Рост жильцов, мм (для проверки открытых фасадов в проходе); пусто — не задан. */
   userHeights: number[];

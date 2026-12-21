@@ -1,4 +1,5 @@
 import type { Id, LayerId, LayerState, Opening, OpeningKind, Project, ProjectSettings, Variant } from './types';
+import { NICHE_SIZE, openingSize } from './standardSizes';
 import { emptyFinishes } from './finish';
 
 export const FORMAT_VERSION = 7;
@@ -74,21 +75,19 @@ export function createVariant(name = 'Вариант 1'): Variant {
   return { id: uid(), name, nodes: {}, walls: {}, roomLabels: {}, openings: {}, furniture: {}, boxes: {}, countertops: {}, points: {}, routes: {}, groups: {}, groupOrder: [], roomOrder: [], finishes: emptyFinishes() };
 }
 
-/** Ширины для быстрого выбора. */
-export const DOOR_WIDTHS = [600, 700, 800, 900];
-
-/** Проём по умолчанию (без стены и положения). */
+/** Проём по умолчанию (без стены и положения): типовые для Украины размеры (`model/standardSizes`). */
 export function defaultOpening(kind: OpeningKind, entrance = false): Omit<Opening, 'id' | 'wallId' | 'offset'> {
   const base = { hinge: 'start' as const, swing: 'max' as const, entrance: false, sections: 2, balconyDoor: null };
-  if (kind === 'door') return { ...base, kind, entrance, width: entrance ? 900 : 800, height: entrance ? 2050 : 2000, sill: 0 };
-  if (kind === 'window') return { ...base, kind, width: 1200, height: 1400, sill: 850 };
-  if (kind === 'hole') return { ...base, kind, width: 600, height: 600, sill: 1000, profile: { shape: 'rectangle' } };
-  return { ...base, kind, width: 900, height: 2100, sill: 0 };
+  const sz = openingSize(kind, entrance);
+  if (kind === 'door') return { ...base, kind, entrance, ...sz };
+  if (kind === 'hole') return { ...base, kind, ...sz, profile: { shape: 'rectangle' } };
+  return { ...base, kind, ...sz };
 }
 
-/** Ниша по умолчанию: 600 × 800 на высоте 900, глубина 100 (сторона уточняется при установке). */
+/** Ниша по умолчанию: 600 × 600 на высоте 900, глубина 150 (сторона уточняется при установке). */
 export function defaultNiche(): Omit<Opening, 'id' | 'wallId' | 'offset'> {
-  return { ...defaultOpening('hole'), width: 600, height: 800, sill: 900, cut: { kind: 'recess', side: 'max', depth: 100 } };
+  const n = NICHE_SIZE;
+  return { ...defaultOpening('hole'), width: n.width, height: n.height, sill: n.sill, cut: { kind: 'recess', side: 'max', depth: n.depth } };
 }
 
 export function createProject(name = 'Моя квартира'): Project {
