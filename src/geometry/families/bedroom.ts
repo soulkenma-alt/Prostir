@@ -1,7 +1,7 @@
 // Спальня: кровать (базовая, с мягким изголовьем, с подъёмным механизмом, с ящиками, выдвижная, домик).
 // Размер матраса — параметр (900…1800 × 1900/2000), не отдельные карточки. Изголовье — у спинки (y = −D/2), изножье — к фасаду.
 import { FB, opt, registerFamily, type Ctx, type FieldDef } from './core';
-import { rectPts } from '../itemSolids';
+import { rectPts } from '../furniture/itemSolids';
 
 const WOOD = '#b9a07a'; // как столешница по умолчанию (CT_DEFAULT)
 const SOFT = '#a3aec0';

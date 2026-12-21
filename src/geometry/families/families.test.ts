@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../../model/catalog';
 import { furnitureFromCatalog } from '../../model/items';
 import type { FurnitureItem, Point } from '../../model/types';
-import { furniturePieces } from '../furnitureShape';
+import { furniturePieces } from '../furniture/furnitureShape';
 import { allFamilies, applyConfig, configLoses, configModified, ctxOf, paramGeom, paramOf, withState, withValue } from './index';
 
 const convex = (poly: Point[]) => {

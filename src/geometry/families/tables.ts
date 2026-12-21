@@ -1,7 +1,7 @@
 // Столы (прямоугольный, круглый, овальный, квадратный, раскладной, барный, письменный, угловой, с регулировкой высоты,
 // стол-подоконник, складной настенный, консоль) и стулья (обеденный, табурет, барный, полубарный, офисное кресло, детский).
 import type { Point } from '../../model/types';
-import { ellipsePts, rectPts, roundRectPts } from '../itemSolids';
+import { ellipsePts, rectPts, roundRectPts } from '../furniture/itemSolids';
 import { FB, opt, registerFamily, type FieldDef, type Look } from './core';
 
 const WOOD = '#b9a07a'; // как столешница по умолчанию (CT_DEFAULT)

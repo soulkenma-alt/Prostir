@@ -3,7 +3,7 @@
 // Не препятствие для мебели и прохода (passive); распашная дверь — зона открывания с ⚠.
 // Оси предмета: x — ширина, y — к фасаду (спинка/стена на −D/2), лицевая сторона — y = +D/2.
 import type { Point } from '../../model/types';
-import { ellipsePts, rectPts } from '../itemSolids';
+import { ellipsePts, rectPts } from '../furniture/itemSolids';
 import { FB, opt, registerFamily, type Ctx } from './core';
 
 const CHROME = '#cdd1d6';

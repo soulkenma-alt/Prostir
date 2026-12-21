@@ -5,7 +5,7 @@ import { catalogEntry } from '../../model/catalog';
 import { materialColor, materialDef, type MaterialGroup } from '../../model/materials';
 import type { ParamSpec, ParamValue, ParamValues } from '../../model/param';
 import type { FurnitureItem, Point } from '../../model/types';
-import { Builder, ellipsePts, rectPts, type ItemLine, type ItemPart } from '../itemSolids';
+import { Builder, ellipsePts, rectPts, type ItemLine, type ItemPart } from '../furniture/itemSolids';
 
 // ───────────── Типы ─────────────
 

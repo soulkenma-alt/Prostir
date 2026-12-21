@@ -3,7 +3,7 @@
 //   top — на столешнице / тумбе / столе (садится сверху и ездит вместе с ней, fixtureMount.ts), floor — на полу, wall — на стене.
 // `cord` — техника на шнуре: нужна розетка в 1,5 м (⚠ только если на плане есть электрика, gadgetChecks.ts).
 // Оси предмета: x — ширина, y — к фасаду (спинка на −D/2), z — от низа предмета.
-import { ellipsePts, rectPts, roundRectPts } from '../itemSolids';
+import { ellipsePts, rectPts, roundRectPts } from '../furniture/itemSolids';
 import { FB, registerFamily, type ConfigDef, type Ctx } from './core';
 
 const DARK = '#2b2d30';

@@ -1,7 +1,7 @@
 // Зеркало (одна модель: форма, установка и подсветка — независимые параметры) и ванная: ванна, душевой поддон / кабина /
 // walk-in, унитаз и биде, раковина, полотенцесушитель, стеклянная перегородка, полки и ниши, душевая система.
 import type { Point } from '../../model/types';
-import { ellipsePts, rectPts, roundRectPts } from '../itemSolids';
+import { ellipsePts, rectPts, roundRectPts } from '../furniture/itemSolids';
 import { FB, opt, registerFamily, type Ctx, type Look } from './core';
 
 const CERAMIC = '#fbfbfa';

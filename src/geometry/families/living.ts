@@ -1,7 +1,7 @@
 // Гостиная: диваны (прямой, Г-образный, радиусный, диван-кровать) и кресло.
 import type { Point } from '../../model/types';
 import { FB, opt, registerFamily, ringPieces, type Ctx, type FieldDef } from './core';
-import { ellipsePts, rectPts } from '../itemSolids';
+import { ellipsePts, rectPts } from '../furniture/itemSolids';
 
 const FABRIC = '#8793a6';
 const FABRIC_L = '#a3aec0';

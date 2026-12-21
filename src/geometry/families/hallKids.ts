@@ -1,6 +1,6 @@
 // Прихожая (банкетка, вешалка, ключница), детская (двухъярусная кровать и кровать-чердак, детская кроватка, ящик для игрушек,
 // спортивный уголок) и балкон (сушилка для белья). Шкафы, обувницы, комоды, стеллажи — корпусная мебель (конструктор шкафов).
-import { ellipsePts, rectPts } from '../itemSolids';
+import { ellipsePts, rectPts } from '../furniture/itemSolids';
 import { buildBed, BED_DEFAULTS, bedComputed } from './bedroom';
 import { FB, opt, registerFamily, type Ctx } from './core';
 

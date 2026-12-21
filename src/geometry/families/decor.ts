@@ -1,5 +1,5 @@
 // Декор: ковёр (лежит под мебелью — не препятствие), шторы (привязаны к окну), картина, настенные часы, растение в горшке.
-import { ellipsePts, rectPts } from '../itemSolids';
+import { ellipsePts, rectPts } from '../furniture/itemSolids';
 import { faceShape } from './bath';
 import { FB, opt, registerFamily } from './core';
 
