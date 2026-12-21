@@ -10,6 +10,12 @@ const DEVICES = [
 async function open(page: Page) {
   await page.goto('/');
   await page.waitForSelector('.app');
+  // первый экран «С чего начать» (пустой план): начать рисовать и сразу вернуться к «Выбору»
+  const start = page.getByRole('dialog', { name: 'С чего начать' });
+  if (await start.isVisible().catch(() => false)) {
+    await start.getByRole('button', { name: /прямоугольник/i }).click();
+    await page.keyboard.press('Escape');
+  }
   // приглашение к уроку не мешает
   const later = page.getByRole('button', { name: 'Не сейчас' });
   if (await later.isVisible().catch(() => false)) await later.click();
@@ -99,7 +105,7 @@ for (const d of DEVICES) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(d.viewport.width + 1);
       await dlg.getByText('Проверки', { exact: true }).first().click();
-      await expect(dlg.getByText(/175 см · по умолчанию/)).toBeVisible();
+      await expect(dlg.getByTitle('Пресет по умолчанию (170–180 см)')).toBeVisible();
       await page.screenshot({ path: `docs/screens-v2/flow-settings-${d.viewport.width}.png` });
       await page.keyboard.press('Escape');
       await expect(dlg).toBeHidden();

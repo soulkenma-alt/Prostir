@@ -4,7 +4,8 @@
   --border: #dfe2e7;
   --text: #22252a;
   --muted: #6b7280;
-  --accent: #1e6fff;
+  /* текст и кнопки: контраст ≥ 4,5 на белом, голубом (--accent-soft) и с белым текстом — WCAG AA (20.12.2026) */
+  --accent: #185fdf;
   --accent-soft: #e6efff;
   --danger: #d33a2c;
   --radius: 8px;
@@ -58,7 +59,7 @@ button.primary {
   color: #fff;
 }
 button.primary:hover:not(:disabled) {
-  background: #155ee0;
+  background: #1350c0;
 }
 button.danger {
   color: var(--danger);
@@ -394,6 +395,25 @@ kbd {
 .muted {
   color: var(--muted);
   margin: 0 0 8px;
+}
+/* Переносы строк (20.12.2026): в кнопках, заголовках и подписях строки одной длины, в пояснениях — без одинокого слова в конце */
+button,
+h1,
+h2,
+h3,
+h4,
+.panel-title,
+.field-label,
+.lib-card-name,
+.section-title,
+.dialog-title {
+  text-wrap: balance;
+}
+p,
+li,
+.muted,
+.hint {
+  text-wrap: pretty;
 }
 .small {
   font-size: 12px;
@@ -1207,7 +1227,7 @@ button.wide {
   border: none;
   background: none;
   padding: 0;
-  color: #1e6fff;
+  color: var(--accent);
   text-decoration: underline;
   min-width: 0;
 }
@@ -3883,6 +3903,15 @@ table.compare tr.compare-section td {
   fill: var(--accent, #1e6fff);
   font-weight: 600;
 }
+.kw-wall.bnd .kw-wall-line {
+  stroke-dasharray: 60 40;
+}
+.kw-bnd line {
+  stroke: #6b7280;
+}
+.kw-bnd text {
+  fill: #4b5563;
+}
 .kw-walls-foot {
   display: flex;
   flex-wrap: wrap;
@@ -5510,7 +5539,7 @@ button.sum-row:hover,
 .start-screen h2 { margin: 0 0 4px; font-size: 20px; }
 .start-actions { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .start-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 14px; min-height: 56px; white-space: normal; }
-.start-btn span { font-size: 12.5px; opacity: 0.8; }
+.start-btn span { font-size: 12.5px; opacity: 0.92; }
 .sample-badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #fff3cd; color: #7a5b00; white-space: nowrap; }
 @media (max-width: 1000px) { .sample-badge { display: none; } }
 .tool-palette .phone-more { position: fixed; bottom: 96px; right: 8px; left: auto; }
@@ -6613,3 +6642,303 @@ label.est-paid { display: inline-flex; align-items: center; gap: 4px; margin-lef
 .seam-tools .join-seams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 4px; }
 .seam-tools .join-seams > button { padding: 2px 8px; }
 .seam-tools .join-seams > button.active { border-color: var(--accent, #1e6fff); background: rgba(30, 111, 255, 0.08); }
+
+/* окно со списком: группы «Выбрать все / Снять все» (стили интерьера, 15.12.2026) */
+.check-group + .check-group { margin-top: 12px; }
+.check-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.check-group-buttons { display: inline-flex; gap: 12px; }
+.check-group-buttons .link-btn:disabled { color: #9aa1ab; text-decoration: none; cursor: default; }
+.check-group .check-list { max-height: 40vh; overflow-y: auto; }
+
+/* каталог «Стили» */
+.style-list { display: flex; flex-direction: column; gap: 8px; }
+.style-card { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; text-align: left; white-space: normal; border: 1px solid #e3e6eb; border-radius: 8px; background: #fff; }
+.style-card:hover { border-color: var(--accent, #1e6fff); }
+.style-card .style-name { font-weight: 600; }
+.style-card .style-hint { font-size: 12px; color: #6b7280; line-height: 1.3; }
+.style-swatches { display: flex; gap: 0; height: 18px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(0, 0, 0, 0.08); }
+.style-swatches > span { flex: 1 1 0; }
+.style-own-row { display: flex; gap: 6px; align-items: stretch; }
+.style-own-row > .style-card { flex: 1 1 auto; min-width: 0; }
+.style-section-title { font-size: 12px; font-weight: 600; color: #6b7280; margin: 10px 0 4px; text-transform: none; }
+
+.level-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+
+/* Обмер комнаты по сторонам и диагоналям (20.12.2026) */
+.measure-dialog {
+  width: min(980px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.measure-dialog > .dialog-actions {
+  position: sticky;
+  bottom: -18px;
+  margin-bottom: -18px;
+  padding: 10px 0 18px;
+  background: #fff;
+}
+.measure-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.measure-left {
+  min-width: 0;
+  position: sticky;
+  top: 0;
+}
+.measure-right {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.measure-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.measure-group > .link-btn,
+.measure-group > select {
+  align-self: flex-start;
+}
+.measure-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+.measure-field {
+  display: grid;
+  grid-template-columns: 30px 136px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.measure-field .input-with-unit input {
+  width: 96px;
+  flex: 1;
+}
+.measure-field small {
+  margin: 0;
+  line-height: 1.25;
+}
+.measure-field.bad .input-with-unit input {
+  border-color: #d33a2f;
+}
+.measure-anchor {
+  white-space: nowrap;
+}
+.measure-scheme {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+}
+@media (max-width: 760px) {
+  .measure-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .measure-left {
+    position: static;
+  }
+  .measure-scheme {
+    max-height: 300px;
+  }
+  .measure-field {
+    grid-template-columns: 30px 136px;
+    gap: 2px 8px;
+  }
+  .measure-field small {
+    grid-column: 2;
+  }
+  .measure-field small:empty {
+    display: none;
+  }
+}
+.measure-scheme .old {
+  fill: none;
+  stroke: #a3a9b2;
+  stroke-dasharray: 4 4;
+}
+.measure-scheme .new {
+  fill: rgba(30, 111, 255, 0.06);
+  stroke: #2b2e33;
+  stroke-width: 1.6;
+}
+.measure-scheme .diag {
+  stroke: var(--accent);
+  stroke-dasharray: 6 5;
+}
+.measure-scheme .anchor {
+  stroke: #2b2e33;
+  stroke-width: 5;
+}
+.measure-scheme .focus {
+  stroke: #ff7a00;
+  stroke-width: 4;
+}
+.measure-scheme .corner {
+  font-size: 15px;
+  font-weight: 700;
+}
+.measure-scheme .corner,
+.measure-scheme .angle {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.measure-scheme .angle {
+  font-size: 12px;
+  fill: #4a5059;
+}
+.measure-scheme .right {
+  fill: none;
+  stroke: #8a9099;
+  stroke-width: 1;
+}
+.measure-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.measure-status .warn-text {
+  color: #b3261e;
+  font-weight: 600;
+}
+.measure-suspect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.seat-scheme {
+  width: 100%;
+  max-height: 130px;
+}
+
+/* ── Единый вид элементов управления (20.12.2026, придирчивый осмотр) ──
+   Одна высота: поля, списки, кнопки и переключатели — 32 px, в верхней строке — 34 px, как её кнопки.
+   Списки — своя стрелка с отступом от текста. В панели свойств и окнах кнопки переключателя — поровну. */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px 12px;
+  text-overflow: ellipsis;
+}
+select:not([multiple]):disabled {
+  opacity: 0.5;
+}
+select:not([multiple]),
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']) {
+  height: 32px;
+  box-sizing: border-box;
+}
+.tb-select {
+  height: 34px !important;
+}
+.side-panel .props > button,
+.side-panel .btn-row > button,
+.side-panel button.ui-control,
+.dialog .btn-row > button,
+.dialog-actions > button,
+.floor-actions > button,
+.mode-btn {
+  min-height: 32px;
+}
+.panel-foot > button {
+  height: 32px;
+}
+.side-panel .segmented,
+.dialog .segmented,
+.mode-bar .segmented {
+  min-height: 32px;
+}
+.mode-bar .segmented button {
+  height: auto;
+}
+.side-panel .segmented:not(.wrap),
+.dialog .segmented:not(.wrap) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.side-panel .segmented:not(.wrap) > button,
+.dialog .segmented:not(.wrap) > button {
+  min-width: 0;
+}
+/* «Порядок:» — подпись перед переключателем, а не внутри его рамки */
+.sort-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sort-row .sort-seg-label {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sort-row .segmented {
+  flex: 1;
+}
+/* Строки внутри одного блока: между строками кнопок / переключателей столько же, сколько между кнопками в строке (8 px).
+   Подпись поля — по-прежнему вплотную к своему полю (3 px); пояснение — сразу под тем, к чему относится. */
+.btn-row {
+  gap: 8px;
+}
+.field > :not(.field-label):not(span:first-child):not(b:first-child):not(small:first-child) + * {
+  margin-top: 5px;
+}
+/* Заголовки групп в списке инструментов («Планировка») */
+.cat-group-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 12px 8px 4px;
+}
+.cat-group-head:first-child {
+  padding-top: 2px;
+}
+.cat-tool-text small {
+  text-wrap: pretty;
+}
+/* Типовые ширины: одна строка равных кнопок (больше пяти — два ровных ряда), 21.12.2026 */
+.width-buttons {
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: 8px;
+}
+.width-buttons button {
+  padding: 0;
+  min-height: 32px;
+}
+
+/* Типовые наборы окна — плитки со схемой (21.12.2026) */
+.glazing-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.glazing-presets button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  min-height: 0;
+  font-size: 11.5px;
+  line-height: 1.2;
+  hyphens: manual;
+}
+.glazing-presets button.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}

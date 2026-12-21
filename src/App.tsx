@@ -29,6 +29,7 @@ import { useHotkeys } from './ui/useHotkeys';
 import { FirstRunOffer, HelpModal, LessonCard } from './ui/HelpUI';
 import { EstimateHost } from './ui/EstimateDialog';
 import { BackupsDialog } from './ui/BackupsDialog';
+import { RoomMeasureHost } from './ui/RoomMeasureDialog';
 
 export function App() {
   const viewMode = useEditor((s) => s.viewMode);
@@ -80,6 +81,7 @@ export function App() {
       <ToolStepStrip />
       <DialogHost />
       <EstimateHost />
+      <RoomMeasureHost />
       <HelpModal />
       <LessonCard />
       <StartScreen />

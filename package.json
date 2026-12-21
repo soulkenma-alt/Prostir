@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "visual": "playwright test visual",
+    "visual:update": "playwright test visual --update-snapshots",
     "github": "npm run build && node scripts/github-copy.mjs"
   },
   "dependencies": {
