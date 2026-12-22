@@ -1,3 +1,5 @@
+import { pointBox } from '../model/pointSize';
+import { pointName } from '../model/socketBlock';
 import { windowCells } from '../model/windowLayout';
 import type { SashType } from '../model/types';
 // Развёртка стены (ТЗ 29.11.2026, п. 61): вид на сторону стены изнутри помещения, из тех же данных, что план и 3D.
@@ -9,7 +11,6 @@ import type { Selection } from '../store/editor';
 import type { ElevationTarget } from '../store/editor';
 import { cabinetOf } from '../model/cabinet';
 import { pointPos } from '../model/eng';
-import { pointType } from '../model/engCatalog';
 import { openingTotalWidth, openingName } from '../model/items';
 import type { FurnitureItem, Id, Opening, Point, Variant } from '../model/types';
 import { boxPolygon, boxRoleName } from './walls/boxes';
@@ -126,8 +127,9 @@ export function roomSequence(v: Variant, room: NamedRoom): ElevWall[] {
     const flip = dot(d, right) < 0;
     return { a: flip ? s.b : s.a, u: flip ? { x: -d.x, y: -d.y } : d, n, flip };
   };
-  const first = orient(surf[0]);
-  const ordered = first.flip ? [...surf].reverse() : surf;
+  // направление обхода — по большинству длины: у крошечной стенки в пару мм сторона комнаты определяется ненадёжно
+  const vote = surf.reduce((sum, s) => sum + (orient(s).flip ? -s.length : s.length), 0);
+  const ordered = vote < 0 ? [...surf].reverse() : surf;
   let x = 0;
   let k = 0;
   return ordered.map((s) => {
@@ -141,6 +143,23 @@ export function roomSequence(v: Variant, room: NamedRoom): ElevWall[] {
     } else w.label = `Открыто · ${Math.round(s.length)}`;
     return w;
   });
+}
+
+/** Сколько той же прямой стены слева и справа от показанного участка (стена разделена на части) — до углов комнаты, мм. */
+export function beyond(ev: Pick<ElevationView, 'sequence'>, w: ElevWall): { left: number; right: number } {
+  const seq = ev.sequence;
+  const i = seq.findIndex((x) => x.surface === w.surface);
+  const go = (step: 1 | -1) => {
+    let sum = 0;
+    for (let k = 1; i >= 0 && k < seq.length; k++) {
+      const x = seq[(((i + step * k) % seq.length) + seq.length) % seq.length];
+      const d = sub(x.a, w.a);
+      if (dot(x.u, w.u) < 0.9999 || Math.abs(d.x * w.u.y - d.y * w.u.x) > 3) break;
+      sum += x.length;
+    }
+    return sum;
+  };
+  return { left: go(-1), right: go(1) };
 }
 
 const distToSeg = (p: Point, a: Point, b: Point) => {
@@ -183,8 +202,13 @@ export function elevationTargetFor(v: Variant, sel: Selection, prev: ElevationTa
     if (o) t = byWall(o.wallId);
   } else if (sel.kind === 'points' && sel.ids.length) {
     const p = v.points[sel.ids[0]];
-    if (p?.host) t = byWall(p.host.wallId, p.host.side);
-    else if (p) t = nearest(pointPos(v, p));
+    if (p) {
+      // комната — та, куда смотрит прибор (держаться он может и за наложенную стену соседней)
+      const pp = pointPos(v, p);
+      const a = (pp.rotation * Math.PI) / 180;
+      t = nearest(p.host && !p.host.reveal ? { x: pp.x - Math.sin(a) * 10, y: pp.y + Math.cos(a) * 10 } : pp);
+      if (!t && p.host) t = byWall(p.host.wallId, p.host.side);
+    }
   } else if (sel.kind === 'furniture' && sel.ids.length) {
     const f = v.furniture[sel.ids[0]];
     if (f) {
@@ -225,7 +249,6 @@ function clip(x0: number, x1: number, L: number) {
   const b = Math.min(L, x1);
   return b - a < 1 ? null : { a, b, clipped: a > x0 + 0.5 || b < x1 - 0.5 };
 }
-
 
 function itemsOn(v: Variant, w: ElevWall, idx: number): ElevItem[] {
   const out: ElevItem[] = [];
@@ -274,10 +297,16 @@ function itemsOn(v: Variant, w: ElevWall, idx: number): ElevItem[] {
   for (const p of Object.values(v.points)) {
     const pos = pointPos(v, p);
     const q = proj(w, pos);
-    const onThis = p.host ? p.host.wallId === w.surface.wallId && p.host.side === w.surface.side : Math.abs(q.d) <= 30;
+    // держаться точка может и за наложенную стену соседней комнаты — тогда по месту: та же плоскость и смотрит в эту комнату
+    const rot = (pos.rotation * Math.PI) / 180;
+    const faces = -Math.sin(rot) * w.n.x + Math.cos(rot) * w.n.y > 0.99;
+    const onThis = (!!p.host && p.host.wallId === w.surface.wallId && p.host.side === w.surface.side) || (Math.abs(q.d) <= 30 && (!p.host || (faces && !p.host.reveal)));
     if (!onThis || q.x < -1 || q.x > L + 1) continue;
-    const S = 40;
-    push({ key: `p:${p.id}`, kind: 'point', id: p.id, x0: q.x - S, x1: q.x + S, z0: p.height - S, z1: p.height + S, d: Math.max(0, q.d), label: pointType(p.type)?.name ?? 'Точка' });
+    // блок в рамке — по её размеру
+    const box = pointBox(p);
+    const sw = box.w / 2;
+    const low = p.height + box.lo;
+    push({ key: `p:${p.id}`, kind: 'point', id: p.id, x0: q.x - sw, x1: q.x + sw, z0: low, z1: p.height + box.hi, d: Math.max(0, q.d), label: pointName(p) });
   }
   // короба
   for (const b of Object.values(v.boxes)) {
@@ -299,7 +328,19 @@ function itemsOn(v: Variant, w: ElevWall, idx: number): ElevItem[] {
     const r = rangeOf(w, pts);
     const centre = proj(w, { x: f.x, y: f.y });
     if (r.d1 < -2 || r.d0 > ELEV_NEAR || centre.d < 0) continue;
-    push({ key: `f:${f.id}`, kind: 'furniture', id: f.id, x0: r.x0, x1: r.x1, z0: f.elevation, z1: f.elevation + f.height, d: Math.max(0, r.d0), label: f.name, fronts: fronts(f, w), ...(f.host ? { host: f.host.cabinetId } : {}) });
+    push({
+      key: `f:${f.id}`,
+      kind: 'furniture',
+      id: f.id,
+      x0: r.x0,
+      x1: r.x1,
+      z0: f.elevation,
+      z1: f.elevation + f.height,
+      d: Math.max(0, r.d0),
+      label: f.name,
+      fronts: fronts(f, w),
+      ...(f.host ? { host: f.host.cabinetId } : {}),
+    });
   }
   return out;
 }
@@ -311,7 +352,10 @@ function fronts(f: FurnitureItem, w: ElevWall): ElevFront[] | undefined {
   const out: ElevFront[] = [];
   for (const p of cabinetParts(f, c)) {
     if (!FRONT_ROLES.includes(p.role)) continue;
-    const r = rangeOf(w, p.poly.map((q) => toWorld(f, q)));
+    const r = rangeOf(
+      w,
+      p.poly.map((q) => toWorld(f, q)),
+    );
     out.push({ role: p.role, x0: r.x0, x1: r.x1, z0: f.elevation + p.z0, z1: f.elevation + p.z1 });
   }
   return out;
@@ -331,7 +375,11 @@ export function buildElevation(v: Variant, t: ElevationTarget): ElevationView | 
     const seq0 = roomSequence(v, room);
     let cur = seq0.findIndex((w) => w.surface.wallId === t.wallId && w.surface.side === t.side);
     if (cur < 0) cur = seq0.findIndex((w) => w.surface.wallId === t.wallId);
-    if (cur < 0) cur = Math.max(0, seq0.findIndex((w) => !!w.surface.wallId));
+    if (cur < 0)
+      cur = Math.max(
+        0,
+        seq0.findIndex((w) => !!w.surface.wallId),
+      );
     if (seq0.length) {
       // общая ось — от текущей стены вправо по кругу
       const rot = [...seq0.slice(cur), ...seq0.slice(0, cur)];

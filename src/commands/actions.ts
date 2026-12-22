@@ -23,6 +23,7 @@ import {
   alignShiftedChecked,
   restoreWalls,
   setWallStep,
+  slideJoint,
   detachWalls,
   flipWalls,
   moveNodesChecked,
@@ -39,7 +40,6 @@ import {
 } from '../model/ops';
 import {
   deleteBoxes,
-  deleteFurniture,
   deleteOpenings,
   normDeg,
   updateBoxes,
@@ -65,6 +65,7 @@ import { deletePointsAction, deleteRouteAction, removeRouteVertex } from './engA
 import { activeProfile, commitVariant, designOnly, flash, flashBlocked, setSelection, useEditor } from '../store/editor';
 import { lowerHeight } from '../model/sizeProfiles';
 import { askDeleteBought } from './ownershipActions';
+import { autoFixtures, deleteWithFixtures } from './fixtureActions';
 
 const v = () => getActiveVariant(useEditor.getState().project);
 /** Закреплённые углы 90° текущего варианта. */
@@ -104,10 +105,7 @@ export function deleteSelection(): void {
     setSelection({ kind: 'none' });
   } else if (sel.kind === 'furniture') {
     if (furnitureLocked()) return;
-    const remove = () => {
-      commitVariant('Удаление мебели', deleteFurniture(v(), sel.ids));
-      setSelection({ kind: 'none' });
-    };
+    const remove = () => deleteWithFixtures(sel.ids, () => setSelection({ kind: 'none' }));
     // купленную — сначала спросить: убрать с плана или удалить насовсем
     if (!askDeleteBought(sel.ids, remove)) remove();
   } else if (sel.kind === 'box') {
@@ -248,7 +246,9 @@ export function duplicateSelection(): void {
   if (!first) return;
   const { ux } = axes(first);
   const r = duplicateFurniture(v(), sel.ids, { x: ux.x * (first.width + 100), y: ux.y * (first.width + 100) });
-  commitVariant('Копия мебели', r.variant);
+  const eng = autoFixtures(r.variant, r.ids);
+  commitVariant('Копия мебели', eng.variant);
+  if (eng.text) flash(eng.text);
   setSelection({ kind: 'furniture', ids: r.ids });
 }
 
@@ -397,6 +397,12 @@ export function dismissBlockers(): void {
 export function changeWallLength(id: Id, length: number): void {
   if (wallsLocked()) return;
   commitChecked('Длина стены', setWallLengthChecked(v(), id, length, useEditor.getState().wallAnchor, locks()));
+}
+
+/** Место разделения стены: сдвинуть на расстояние s от её начала (углы комнаты стоят). */
+export function slideJointAction(nodeId: Id, s: number): void {
+  if (wallsLocked()) return;
+  commitChecked('Место разделения стены', slideJoint(v(), nodeId, s));
 }
 
 export function toggleLengthLock(id: Id): void {

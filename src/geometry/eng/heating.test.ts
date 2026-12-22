@@ -8,7 +8,13 @@ import { HEAT_DEFAULTS, heatArea, heatGroupPower, heatLayout, heatObstacle, heat
 
 const partition: WallProps = { thickness: 100, kind: 'partition', alignment: 'right', height: 2700 };
 // комната 3000 × 2000 в свету
-const room = (): Variant => addPolyline(createVariant(), rectangleCorners({ x: 0, y: 0 }, { x: 3000, y: 2000 }).map((point) => ({ point })), true, partition);
+const room = (): Variant =>
+  addPolyline(
+    createVariant(),
+    rectangleCorners({ x: 0, y: 0 }, { x: 3000, y: 2000 }).map((point) => ({ point })),
+    true,
+    partition,
+  );
 const zone = (p: Partial<HeatZone> = {}): HeatZone => ({ id: 'z', at: { x: 1500, y: 1000 }, power: 150, ...HEAT_DEFAULTS, ...p });
 const wardrobe = (p: Partial<FurnitureItem> = {}): FurnitureItem => ({
   id: 'w',
@@ -53,7 +59,17 @@ describe('тёплый пол: площадь', () => {
   });
 
   it('свой контур — только внутри комнаты', () => {
-    const a = heatArea(room(), zone({ contour: [{ x: -500, y: -500 }, { x: 1000, y: -500 }, { x: 1000, y: 1000 }, { x: -500, y: 1000 }] }));
+    const a = heatArea(
+      room(),
+      zone({
+        contour: [
+          { x: -500, y: -500 },
+          { x: 1000, y: -500 },
+          { x: 1000, y: 1000 },
+          { x: -500, y: 1000 },
+        ],
+      }),
+    );
     expect(m2(a.area)).toBe(0.81); // 100…1000 × 100…1000
   });
 });
@@ -64,8 +80,8 @@ describe('тёплый пол: раскладка', () => {
     expect(heatStep(z)).toBe(120);
     const L = heatLayout(room(), z);
     expect(L.paths.length).toBe(1); // одна змейка
-    expect(L.cableLength).toBeGreaterThan(5.04 / 0.12 * 0.9);
-    expect(L.cableLength).toBeLessThan(5.04 / 0.12 * 1.1);
+    expect(L.cableLength).toBeGreaterThan((5.04 / 0.12) * 0.9);
+    expect(L.cableLength).toBeLessThan((5.04 / 0.12) * 1.1);
     expect(L.power).toBeCloseTo(L.cableLength * 18, 6);
     expect(L.sensor).not.toBeNull();
   });

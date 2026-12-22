@@ -16,7 +16,18 @@ import { getActiveVariant, replaceActiveVariant, uid } from '../model/factory';
 import { floorBuild, type CeilingDecor, type CeilingFinish, type FinishMaterial, type FloorFinish, type FloorTarget, type WallFinish } from '../model/finish';
 import { getMaterial, isStdMaterial } from '../model/finishCatalog';
 import { addFinishOption, finishOptionsOf, plainCountertop, plainLook } from '../model/finishOptions';
-import { DECOR_MATERIAL, DECOR_NAMES, INTERIOR_STYLES, STYLE_AREAS, styleAreaOf, styleFinishIds, styleMaterial, type InteriorStyle, type StyleArea, type StyleSurface } from '../model/interiorStyles';
+import {
+  DECOR_MATERIAL,
+  DECOR_NAMES,
+  INTERIOR_STYLES,
+  STYLE_AREAS,
+  styleAreaOf,
+  styleFinishIds,
+  styleMaterial,
+  type InteriorStyle,
+  type StyleArea,
+  type StyleSurface,
+} from '../model/styles/interiorStyles';
 import { materialColor, materialDef } from '../model/materials';
 import { moduleTypeOf } from '../model/moduleRegistry';
 import { furnitureSig } from '../model/ownership';
@@ -124,7 +135,8 @@ export function setInScope(p: Project, sc: StyleScope, parts: StylePart[]): { pa
     const ceil = sc.ceilings.filter((c) => c.materialId || c.decor?.length);
     if (part === 'ceiling' && ceil.length) out.push({ part, count: ceil.length, text: `Потолок: ${ceil.length} — ${names(ceil.map((c) => c.materialId)) || 'декор'}` });
     const looks = sc.furniture.filter(hasLook);
-    if (part === 'furniture' && looks.length) out.push({ part, count: looks.length, text: `Мебель со своей отделкой: ${looks.length} (${[...new Set(looks.map((f) => f.name))].slice(0, 3).join(', ')})` });
+    if (part === 'furniture' && looks.length)
+      out.push({ part, count: looks.length, text: `Мебель со своей отделкой: ${looks.length} (${[...new Set(looks.map((f) => f.name))].slice(0, 3).join(', ')})` });
     const cts = sc.countertops.filter((c) => c.material || c.color);
     if (part === 'countertops' && cts.length) out.push({ part, count: cts.length, text: `Столешницы со своим материалом: ${cts.length}` });
     const ds = sc.doors.filter((o) => o.leafMaterial);
@@ -257,7 +269,8 @@ export function applyStyle(p: Project, v0: Variant, s: InteriorStyle, labelIds: 
         if (cs.color) next.color = cs.color;
         else delete next.color;
         const own = (c?.decor ?? []).filter((d) => !(d.along === 'perimeter' && STYLE_DECOR.has(d.kind)));
-        const add: CeilingDecor[] = area === 'wet' ? [] : (s.decor ?? []).map((kind) => ({ id: uid(), kind, along: 'perimeter', ...(DECOR_MATERIAL[kind] ? { materialId: DECOR_MATERIAL[kind] } : {}) }));
+        const add: CeilingDecor[] =
+          area === 'wet' ? [] : (s.decor ?? []).map((kind) => ({ id: uid(), kind, along: 'perimeter', ...(DECOR_MATERIAL[kind] ? { materialId: DECOR_MATERIAL[kind] } : {}) }));
         const decor = [...own, ...add];
         if (decor.length) next.decor = decor;
         else delete next.decor;
@@ -394,7 +407,11 @@ function offerLeveling(changed: Id[]): void {
     ...(canLevelMin(v, groups) ? [{ label: `Выровнять по самому низкому`, hint: 'стяжка там, где выше, станет тоньше (не меньше 10 мм)', run: run('min') }] : []),
     { label: 'Оставить как есть', hint: 'перепад покажут проверки ⚠ — пороги или переходные профили', run: () => {} },
   ];
-  askChoice('Чистый пол разошёлся у дверей', `Слои пола поставлены по шаблону покрытия, высота пола в комнатах стала разной:\n${pairs.join('\n')}\nВыровнять можно только стяжкой — покрытие не меняется. Отменить — Ctrl+Z.`, options);
+  askChoice(
+    'Чистый пол разошёлся у дверей',
+    `Слои пола поставлены по шаблону покрытия, высота пола в комнатах стала разной:\n${pairs.join('\n')}\nВыровнять можно только стяжкой — покрытие не меняется. Отменить — Ctrl+Z.`,
+    options,
+  );
 }
 
 // ───────────── окна ─────────────
@@ -463,7 +480,14 @@ function askKeep(s: InteriorStyle, labelIds: Id[], parts: StylePart[], newName: 
       message: 'В этих комнатах уже есть своя отделка. Отмеченное заменится стилем, снятое — останется (стиль заполнит только пустое).',
       items: set.map((x) => ({ id: x.part, label: x.text, checked: true })),
       confirmText: 'Применить',
-      onConfirm: (ids) => run(s, labelIds, parts, set.map((x) => x.part).filter((pt) => !ids.includes(pt)), newName),
+      onConfirm: (ids) =>
+        run(
+          s,
+          labelIds,
+          parts,
+          set.map((x) => x.part).filter((pt) => !ids.includes(pt)),
+          newName,
+        ),
     },
   });
 }
@@ -475,8 +499,19 @@ function run(s: InteriorStyle, labelIds: Id[], parts: StylePart[], keep: StylePa
   const r = applyStyle(p, v, s, labelIds, parts, keep);
   commitProject(`Стиль «${s.name}»`, replaceActiveVariant({ ...p, materials: r.materials }, r.variant));
   const c = r.counts;
-  const what = [c.floor && `пол ${c.floor}`, c.walls && `стены ${c.walls}`, c.ceiling && `потолок ${c.ceiling}`, c.furniture && `мебель ${c.furniture}`, c.countertops && `столешницы ${c.countertops}`, c.doors && `двери ${c.doors}`].filter(Boolean).join(', ');
-  flash(`${newName ? `Создан «${newName}»` : `Стиль «${s.name}»`}: ${what || 'нечего менять'}${r.skipped.length ? `. Вид ручек не подошёл: ${r.skipped.slice(0, 3).join(', ')} — оставлен прежний` : ''}`);
+  const what = [
+    c.floor && `пол ${c.floor}`,
+    c.walls && `стены ${c.walls}`,
+    c.ceiling && `потолок ${c.ceiling}`,
+    c.furniture && `мебель ${c.furniture}`,
+    c.countertops && `столешницы ${c.countertops}`,
+    c.doors && `двери ${c.doors}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  flash(
+    `${newName ? `Создан «${newName}»` : `Стиль «${s.name}»`}: ${what || 'нечего менять'}${r.skipped.length ? `. Вид ручек не подошёл: ${r.skipped.slice(0, 3).join(', ')} — оставлен прежний` : ''}`,
+  );
   if (r.floorIds.length) offerLeveling(r.floorIds);
 }
 
@@ -503,10 +538,15 @@ export function styleFromVariant(p: Project, v: Variant, name: string, base: Int
     const [material, color] = key.split('|');
     return color ? { material, color } : { material };
   };
-  const rec = <T,>(fn: (a: StyleArea) => T): Record<StyleArea, T> => ({ living: fn('living'), wet: fn('wet'), service: fn('service') });
+  const rec = <T>(fn: (a: StyleArea) => T): Record<StyleArea, T> => ({ living: fn('living'), wet: fn('wet'), service: fn('service') });
   const floor = rec((a) => mostCommon(by(a).map(floorOf)) ?? base.floor[a]);
   const walls = rec((a) => surf(by(a).flatMap(wallsOf), base.walls[a]));
-  const ceiling = rec((a) => surf(by(a).map((r) => Object.values(v.finishes.ceilings).find((c) => c.labelId === r.labelId) ?? {}), base.ceiling[a]));
+  const ceiling = rec((a) =>
+    surf(
+      by(a).map((r) => Object.values(v.finishes.ceilings).find((c) => c.labelId === r.labelId) ?? {}),
+      base.ceiling[a],
+    ),
+  );
   const decor = [...new Set(Object.values(v.finishes.ceilings).flatMap((c) => (c.decor ?? []).filter((d) => d.along === 'perimeter' && STYLE_DECOR.has(d.kind)).map((d) => d.kind)))];
   const cabs = Object.values(v.furniture)
     .map((f) => ({ f, c: f.cabinet ?? cabinetOf(f) }))
@@ -582,12 +622,29 @@ export function askDeleteStyle(s: InteriorStyle, onDone: () => void): void {
   ]);
 }
 
-/** Для образцов в карточке: цвет материала отделки или мебели. */
-export function styleSwatches(p: Pick<Project, 'materials'>, s: InteriorStyle): string[] {
+/** Цвета для рисунка комнаты в карточке стиля. */
+export function styleColors(p: Pick<Project, 'materials'>, s: InteriorStyle) {
   const fm = (id: string) => finishMat(p, s, id)?.color ?? '#cccccc';
   const surf = (x: StyleSurface) => x.color ?? fm(x.material);
   const f = s.furniture;
-  return [fm(s.floor.living), surf(s.walls.living), hex(f.facade), ...(f.facadeLower ? [hex(f.facadeLower)] : []), hex(f.countertop), hex(f.soft), fm(s.floor.wet), hex(f.handleColor)];
+  return {
+    wall: surf(s.walls.living),
+    kitchenWall: surf(s.walls.service),
+    wetWall: surf(s.walls.wet),
+    ceiling: surf(s.ceiling.living),
+    floor: fm(s.floor.living),
+    kitchenFloor: fm(s.floor.service),
+    wetFloor: fm(s.floor.wet),
+    upper: hex(f.facade),
+    lower: hex(f.facadeLower ?? f.facade),
+    top: hex(f.countertop),
+    handle: hex(f.handleColor),
+    soft: hex(f.soft),
+    wood: hex(f.wood),
+    metal: hex(f.metal),
+    frame: f.facadeStyle === 'frame',
+    tiled: ['porcelain', 'ceramic'].includes(finishMat(p, s, s.floor.living)?.category ?? ''),
+  };
 }
 
 export { STYLE_AREAS, DECOR_NAMES };

@@ -1,4 +1,8 @@
 // Инженерия: длины трасс со спусками, автотрассы, высоты точек по месту, привязки к углам, итоги групп.
+import { roomSpan } from '../walls/roomSpan';
+import { nicheOf, type NicheSeat } from '../../model/pointNiche';
+import { pointBox } from '../../model/pointSize';
+import { hasLowVoltage } from '../../model/socketBlock';
 import { heatGroupPower } from './heating';
 import { pointType } from '../../model/engCatalog';
 import { pointPos, pointSystem, routePath } from '../../model/eng';
@@ -65,7 +69,7 @@ export function baseHeight(type: string, s: EngSettings): number {
   return h;
 }
 
-const SOCKETS = new Set(['socket', 'socketDouble', 'socketIP', 'lan', 'tv']);
+const SOCKETS = new Set(['socket', 'socketDouble', 'socketTriple', 'socketLan', 'socketDoubleLan', 'socketBlock', 'lowBlock', 'socketIP', 'lan', 'tv']);
 
 /**
  * Высота «по месту»: розетка над столешницей — кухонная высота (1100), за тумбой/комодом/кроватью — выше их верха,
@@ -127,19 +131,40 @@ export function switchSpots(v: Variant): { pos: Point; wallId: Id; side: 'min' |
   return out;
 }
 
-/** Привязка настенной точки к углам: расстояния вдоль грани до её концов. */
-export function pointTieDims(v: Variant, p: EngPoint): { toStart: number; toEnd: number; a: Point; b: Point; at: Point } | null {
+/**
+ * Как назвать углы для человека; startFirst — начало стены первое (левее, выше).
+ * На плане — по чертежу; на развёртке и в 3D (out — куда смотрит точка) — как видит стоящий в комнате лицом к стене.
+ */
+export function tieSides(td: { a: Point; b: Point }, out?: Point): { start: string; end: string; startFirst: boolean } {
+  const dx = td.b.x - td.a.x;
+  const dy = td.b.y - td.a.y;
+  if (out) {
+    const startLeft = dx * out.y - dy * out.x > 0;
+    return { start: startLeft ? 'левого' : 'правого', end: startLeft ? 'правого' : 'левого', startFirst: startLeft };
+  }
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const startFirst = horizontal ? dx > 0 : dy > 0;
+  const [one, two] = horizontal ? ['левого', 'правого'] : ['верхнего', 'нижнего'];
+  return { start: startFirst ? one : two, end: startFirst ? two : one, startFirst };
+}
+
+/** Привязка настенной точки к углам: расстояния вдоль грани до её концов — от середины; half — половина прибора; в нише — до её краёв. */
+export function pointTieDims(v: Variant, p: EngPoint): { toStart: number; toEnd: number; half: number; a: Point; b: Point; at: Point; niche: NicheSeat | null } | null {
   const h = p.host;
   const w = h ? v.walls[h.wallId] : undefined;
   if (!h || !w || (h.reveal && v.openings[h.reveal.openingId])) return null;
   const gw = getDerived(v).geom.walls.get(w.id);
   if (!gw) return null;
   const dir = normalize(sub(gw.b, gw.a));
-  const [f0, f1] = faceRange({ wall: gw, dir }, h.side);
   const [oMin, oMax] = wallOffsets(w);
   const t = h.side === 'max' ? oMax : oMin;
   const P = (s: number) => add(add(gw.a, scale(dir, s)), scale(perp(dir), t));
-  return { toStart: h.offset - f0, toEnd: f1 - h.offset, a: P(f0), b: P(f1), at: P(h.offset) };
+  // до видимых углов комнаты, а не до концов стены под прибором (она может быть частью или стеной соседней комнаты)
+  const span = roomSpan(getDerived(v), P(h.offset), dir, scale(perp(dir), h.side === 'max' ? 1 : -1));
+  const niche = nicheOf(v, p);
+  // прибор в нише — до её краёв
+  const [f0, f1] = niche ? [h.offset + niche.s0, h.offset + niche.s1] : span ? [h.offset + span.s0, h.offset + span.s1] : faceRange({ wall: gw, dir }, h.side);
+  return { toStart: h.offset - f0, toEnd: f1 - h.offset, half: pointBox(p).w / 2, a: P(f0), b: P(f1), at: P(h.offset), niche };
 }
 
 export interface GroupStats {
@@ -222,7 +247,9 @@ export function sourcesFor(v: Variant, system: EngSystem): EngPoint[] {
 
 /** Точки системы, к которым нужна трасса (без источников и узлов). */
 export function routeTargets(v: Variant, system: EngSystem): EngPoint[] {
-  return Object.values(v.points).filter((p) => pointSystem(p) === system && !pointType(p.type)?.source && !['meterCold', 'meterHot', 'filter', 'valve'].includes(p.type));
+  return Object.values(v.points).filter(
+    (p) => (pointSystem(p) === system || (system === 'lowvoltage' && hasLowVoltage(p))) && !pointType(p.type)?.source && !['meterCold', 'meterHot', 'meterPower', 'meterBox', 'waterBox', 'gasBox', 'filter', 'valve'].includes(p.type),
+  );
 }
 
 /** Модули DIN-рейки: ввод (автомат 2P + реле напряжения), группа — автомат 1P (1 модуль) или дифавтомат (2). */

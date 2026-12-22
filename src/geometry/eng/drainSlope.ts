@@ -87,7 +87,7 @@ export function drainIssues(v: Variant, s: S): { key: string; message: string; l
       const what = p.appliance || p.label || pointType(p.type)?.name || 'Слив';
       out.push({
         key: `drain-low-${r.id}-${q.id}`,
-        message: `${what}: слив на высоте ${Math.round(q.height)} мм ниже трубы с уклоном ${fmt(pr.slope)} % (нужно не ниже ${Math.ceil(q.need)} мм) — поднимите слив, опустите врезку в стояк или укоротите трассу`,
+        message: `${what}: низ слива на высоте ${Math.round(q.height - pr.diameter / 2)} мм — ниже трубы с уклоном ${fmt(pr.slope)} % (нужно не ниже ${Math.ceil(q.need - pr.diameter / 2)} мм) — поднимите слив, опустите врезку в стояк или укоротите трассу`,
         level: 'critical',
         ids: [q.id],
       });

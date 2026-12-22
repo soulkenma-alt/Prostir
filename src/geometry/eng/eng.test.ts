@@ -12,7 +12,12 @@ import { autoRoute, contextHeight, groupStats, pointTieDims, routeLength } from 
 const bearingIn: WallProps = { thickness: 200, kind: 'bearing', alignment: 'right', height: 2700 };
 
 function room(): Variant {
-  return addPolyline(createVariant(), rectangleCorners({ x: 0, y: 0 }, { x: 4000, y: 3000 }).map((point) => ({ point })), true, bearingIn);
+  return addPolyline(
+    createVariant(),
+    rectangleCorners({ x: 0, y: 0 }, { x: 4000, y: 3000 }).map((point) => ({ point })),
+    true,
+    bearingIn,
+  );
 }
 const topWall = (v: Variant) => Object.values(v.walls).find((w) => v.nodes[w.startNodeId].y === 0 && v.nodes[w.endNodeId].y === 0)!;
 

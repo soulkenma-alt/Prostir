@@ -192,7 +192,7 @@ export function buildKitchenInto(v0: Variant, spec: KitchenBuildSpec, plan: Kitc
   const kept: KitchenBuildSpec = { ...rest, ...(Object.keys(lockedFlip).length ? { cornerFlip: lockedFlip } : {}) };
   const layout: KitchenLayout = {
     id: old?.id ?? uid(),
-    name: old?.name ?? `Кухня (${SHAPE_NAMES[spec.shape].toLowerCase()})`,
+    name: old?.name ?? `Кухня ${SHAPE_NAMES[spec.shape].replace(/^Прям/, 'прям')}`,
     spec: kept,
     furniture: [...(old?.furniture ?? []).filter((id) => keptIds.has(id) && furniture[id]), ...items.filter((f) => !cornerIds.has(f.id)).map((f) => f.id)],
     corners: [...(old?.corners ?? []).filter((id) => keptIds.has(id) && furniture[id]), ...items.filter((f) => cornerIds.has(f.id)).map((f) => f.id)],

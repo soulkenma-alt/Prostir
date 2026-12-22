@@ -5,6 +5,7 @@ import { pointType, systemLayer } from '../model/engCatalog';
 import { getActiveVariant, uid } from '../model/factory';
 import { regroupCopies, rehostCopy } from '../model/items';
 import type { Countertop, DuctBox, EngPoint, EngRoute, FurnitureItem, Id, Point, Variant } from '../model/types';
+import { autoFixtures } from './fixtureActions';
 import { commitVariant, designOnly, flash, screenToWorld, setSelection, useEditor } from '../store/editor';
 
 export interface Clip {
@@ -111,7 +112,7 @@ export function pasteInto(v: Variant, c: Clip, d: Point): { variant: Variant; se
     points[id] = { ...p, id, ...(hit ? hit.pos : at), host: hit ? hit.host : null, groupId: p.groupId && v.groups[p.groupId] ? p.groupId : undefined };
     // связь светильника с выключателем: скопированный выключатель — копия, иначе прежний (если он есть в этом варианте)
     const control = p.control?.map((k) => ({ ...k, switchId: newId.get(k.switchId) ?? k.switchId })).filter((k) => copied.has(k.switchId) || v.points[k.switchId]);
-    points[id] = { ...points[id], control: control?.length ? control : undefined };
+    points[id] = { ...points[id], control: control?.length ? control : undefined, serves: undefined };
     pIds.push(id);
   }
   const routes = { ...v.routes };
@@ -178,6 +179,8 @@ export function pasteClip(at?: Point): void {
   const cur = at ?? (s.cursor && s.viewMode === '2d' ? screenToWorld(s.cursor, s.view) : null);
   const d = cur ? { x: cur.x - clip.center.x, y: cur.y - clip.center.y } : { x: PASTE_STEP * pastes, y: PASTE_STEP * pastes };
   const r = pasteInto(getActiveVariant(s.project), clip, d);
-  commitVariant('Вставка', r.variant);
+  const eng = autoFixtures(r.variant, r.sel.kind === 'furniture' ? r.sel.ids : []);
+  commitVariant('Вставка', eng.variant);
+  if (eng.text) flash(eng.text);
   setSelection(r.sel);
 }

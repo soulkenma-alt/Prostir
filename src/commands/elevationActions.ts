@@ -6,6 +6,8 @@ import type { ElevItem, ElevationView, ElevWall } from '../geometry/elevation';
 import { NICHE_MIN_BACK, polygonPatch, polygonProblem } from '../geometry/walls/openingProfile';
 import { openingGeom } from '../geometry/walls/openings';
 import { add, dot, normalize, scale, sub } from '../geometry/vec';
+import { hostOnWall } from '../model/eng';
+import { seatInNiche } from '../model/pointNiche';
 import { addOpening, openingName, updateFurniture, updateOpening } from '../model/items';
 import { defaultNiche, defaultOpening } from '../model/factory';
 import type { Id, Opening, Variant } from '../model/types';
@@ -32,10 +34,13 @@ export function applyMove(v: Variant, ev: ElevationView, it: ElevItem, dx: numbe
         if (a && b) {
           const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
           const k = dot(w.u, { x: (b.x - a.x) / L, y: (b.y - a.y) / L });
-          patch.host = { ...p.host, offset: p.host.offset + dx * k };
+          patch.host = hostOnWall(v, { ...p.host, offset: p.host.offset + dx * k });
         }
       } else Object.assign(patch, { x: p.x + w.u.x * dx, y: p.y + w.u.y * dx });
     }
+    // отпустили у ниши — встаёт в неё
+    const seat = seatInNiche(v, { ...p, ...patch });
+    if (seat) Object.assign(patch, { host: seat.host, height: seat.height });
     updatePointsAction([p.id], patch, dz && !dx ? 'Высота точки' : 'Перенос точки на развёртке');
     return;
   }

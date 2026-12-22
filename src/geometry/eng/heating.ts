@@ -27,21 +27,7 @@ export function defaultHeatPower(roomType: string | undefined): number {
 }
 
 /** Предметы, которые по умолчанию не мешают тёплому полу (стоят на ножках, лёгкие, висят). */
-const FREE_SYMBOLS = new Set<SymbolKind>([
-  'table',
-  'tableRound',
-  'chair',
-  'armchair',
-  'coffeeTable',
-  'desk',
-  'bench',
-  'towelRail',
-  'hood',
-  'microwave',
-  'kitchenUpper',
-  'washbasin',
-  'dresser',
-]);
+const FREE_SYMBOLS = new Set<SymbolKind>(['table', 'tableRound', 'chair', 'armchair', 'coffeeTable', 'desk', 'bench', 'towelRail', 'hood', 'microwave', 'kitchenUpper', 'washbasin', 'dresser']);
 
 /** Мешает ли предмет тёплому полу: стоит на полу и не «на ножках» (галочка у предмета важнее типа). */
 export function heatObstacle(f: FurnitureItem): boolean {
@@ -270,7 +256,14 @@ export function heatLayout(v: Variant, z: HeatZone): HeatLayout {
       const mid = scan(local, y + W / 2);
       const bot = scan(local, y + W - 1);
       for (const [a, b] of intersect(intersect(top, mid), bot)) {
-        mats.push([{ x: a, y }, { x: b, y }, { x: b, y: y + W }, { x: a, y: y + W }].map(toW));
+        mats.push(
+          [
+            { x: a, y },
+            { x: b, y },
+            { x: b, y: y + W },
+            { x: a, y: y + W },
+          ].map(toW),
+        );
         matArea += ((b - a) * W) / 1e6;
       }
     }

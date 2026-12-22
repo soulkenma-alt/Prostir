@@ -8,32 +8,58 @@ import { catalogEntry } from '../model/catalog';
 import { createProject, getActiveVariant, replaceActiveVariant } from '../model/factory';
 import { floorBuild } from '../model/finish';
 import { finishOptionsOf } from '../model/finishOptions';
-import { INTERIOR_STYLES, readOwnStyle, STYLE_MATERIALS, styleFinishIds } from '../model/interiorStyles';
+import { INTERIOR_STYLES, readOwnStyle, STYLE_AREAS, STYLE_MATERIALS, styleFinishIds, styleMaterial, tonesOf, withTone } from '../model/styles/interiorStyles';
+import { getMaterial } from '../model/finishCatalog';
 import { addFurniture, furnitureFromCatalog } from '../model/items';
-import { materialColor, materialDef } from '../model/materials';
+import { materialColor, materialDef, MATERIALS } from '../model/materials';
 import { addPolyline, rectangleCorners, type WallProps } from '../model/ops';
 import type { Opening, Variant } from '../model/types';
 import { commitProject, commitVariant, loadProject, useEditor } from '../store/editor';
+import { STYLE_MOODS, STYLE_TONES } from '../model/styles/styleTones';
 import { floorForRooms } from './floorActions';
-import { applyStyle, leveled, levelGroups, missingMaterials, setInScope, styleFromVariant, styleScope, type StylePart } from './styleActions';
+import { applyStyle, leveled, levelGroups, missingMaterials, setInScope, styleColors, styleFromVariant, styleScope, type StylePart } from './styleActions';
 
 const partition: WallProps = { thickness: 100, kind: 'partition', alignment: 'right', height: 2700 };
 const v = () => getActiveVariant(useEditor.getState().project);
 const p = () => useEditor.getState().project;
 const ALL: StylePart[] = ['floor', 'walls', 'ceiling', 'furniture', 'countertops', 'doors', 'construction'];
+const ALL_TONES = INTERIOR_STYLES.flatMap((s) => tonesOf(s).map((t) => withTone(s, t.id)));
 const style = (id: string) => INTERIOR_STYLES.find((s) => s.id === id)!;
 
 /** Комната 3×2 м и ванная 3×2 м через перегородку x = 3000…3100, дверь в ней; в комнате — кухонный шкаф и диван. */
 function setup(): { living: string; bath: string } {
   loadProject(createProject());
-  let nv = addPolyline(v(), rectangleCorners({ x: 0, y: 0 }, { x: 3000, y: 2000 }).map((point) => ({ point })), true, partition);
-  nv = addPolyline(nv, rectangleCorners({ x: 3100, y: 0 }, { x: 6000, y: 2000 }).map((point) => ({ point })), true, partition);
+  let nv = addPolyline(
+    v(),
+    rectangleCorners({ x: 0, y: 0 }, { x: 3000, y: 2000 }).map((point) => ({ point })),
+    true,
+    partition,
+  );
+  nv = addPolyline(
+    nv,
+    rectangleCorners({ x: 3100, y: 0 }, { x: 6000, y: 2000 }).map((point) => ({ point })),
+    true,
+    partition,
+  );
   commitVariant('R', nv);
   const rooms = getDerived(v()).rooms;
   const living = rooms.find((r) => r.labelPoint.x < 3000)!.labelId!;
   const bath = rooms.find((r) => r.labelPoint.x > 3000)!.labelId!;
   const g = [...getDerived(v()).geom.walls.values()].find((x) => Math.abs(x.a.x - 3000) < 1 && Math.abs(x.b.x - 3000) < 1)!;
-  const o: Opening = { id: 'door1', kind: 'door', wallId: g.wall.id, offset: Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y) / 2, width: 800, height: 2000, sill: 0, hinge: 'start', swing: 'max', entrance: false, sections: 1, balconyDoor: null };
+  const o: Opening = {
+    id: 'door1',
+    kind: 'door',
+    wallId: g.wall.id,
+    offset: Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y) / 2,
+    width: 800,
+    height: 2000,
+    sill: 0,
+    hinge: 'start',
+    swing: 'max',
+    entrance: false,
+    sections: 1,
+    balconyDoor: null,
+  };
   const cab = furnitureFromCatalog(catalogEntry('kitchen-cabinet')!, { x: 400, y: 400 });
   const sofa = furnitureFromCatalog(catalogEntry('sofa')!, { x: 1500, y: 1400 });
   let w: Variant = addFurniture({ ...v(), openings: { ...v().openings, door1: o } }, [cab, sofa]);
@@ -51,12 +77,15 @@ describe('стили интерьера', () => {
   });
 
   it('у всех стилей материалы существуют (отделка — стандартные или материалы стилей, мебель — каталог мебели)', () => {
-    expect(INTERIOR_STYLES).toHaveLength(8);
+    expect(INTERIOR_STYLES.length).toBeGreaterThanOrEqual(18);
+    expect(new Set(STYLE_MATERIALS.map((m) => m.id)).size).toBe(STYLE_MATERIALS.length);
+    expect(new Set(MATERIALS.map((m) => m.id)).size).toBe(MATERIALS.length);
     const known = new Set(STYLE_MATERIALS.map((m) => m.id));
-    for (const s of INTERIOR_STYLES) {
+    for (const s of ALL_TONES) {
       for (const id of styleFinishIds(s)) expect(id.startsWith('std-') || known.has(id), `${s.name}: ${id}`).toBe(true);
       const f = s.furniture;
-      for (const id of [f.body, f.facade, f.facadeLower, f.countertop, f.handleColor, f.soft, f.wood, f.metal, f.door].filter((x): x is string => !!x)) expect(materialDef(id), `${s.name}: ${id}`).toBeTruthy();
+      for (const id of [f.body, f.facade, f.facadeLower, f.countertop, f.handleColor, f.soft, f.wood, f.metal, f.door].filter((x): x is string => !!x))
+        expect(materialDef(id), `${s.name}: ${id}`).toBeTruthy();
     }
   });
 
@@ -86,7 +115,11 @@ describe('стили интерьера', () => {
     expect(ceil(ids.bath).decor).toBeUndefined();
     // смена стиля убирает прежний декор по периметру
     const r2 = applyStyle({ ...p(), materials: r.materials }, r.variant, style('minimal'), [ids.living], ['ceiling']);
-    expect(Object.values(r2.variant.finishes.ceilings).find((c) => c.labelId === ids.living)!.decor?.map((d) => d.kind)).toEqual(['lightLine']);
+    expect(
+      Object.values(r2.variant.finishes.ceilings)
+        .find((c) => c.labelId === ids.living)!
+        .decor?.map((d) => d.kind),
+    ).toEqual(['lightLine']);
   });
 
   it('мебель: корпус, фасады (нижний — свой), ручки; обивка дивана; дверь; конструкция — по галочке', () => {
@@ -117,6 +150,41 @@ describe('стили интерьера', () => {
     expect(floorOf(r.variant, ids.bath)!.materialId).toBe('style-tile-concrete');
   });
 
+  it('гаммы: у каждого стиля четыре, все разные; у каждого настроения есть из чего выбрать', () => {
+    expect(Object.keys(STYLE_TONES).sort()).toEqual(INTERIOR_STYLES.map((s) => s.id).sort());
+    for (const s of INTERIOR_STYLES) {
+      const ts = tonesOf(s);
+      expect(ts, s.name).toHaveLength(4);
+      expect(ts[0].id).toBe('base');
+      expect(withTone(s, 'base')).toBe(s);
+    }
+    const look = ALL_TONES.map((s) => JSON.stringify(styleColors({ materials: {} }, s)));
+    expect(new Set(look).size).toBe(look.length);
+    for (const m of STYLE_MOODS) expect(INTERIOR_STYLES.filter((s) => tonesOf(s).some((t) => t.mood === m.id)).length, m.name).toBeGreaterThanOrEqual(9);
+  });
+
+  it('в мокрых комнатах пол — плитка; обивка, дерево и металл — своих групп; фасад отличим от столешницы', () => {
+    for (const s of ALL_TONES) {
+      const fin = (id: string) => styleMaterial(id) ?? getMaterial({ materials: {} }, id)!;
+      expect(['porcelain', 'ceramic'], s.name).toContain(fin(s.floor.wet).category);
+      for (const a of STYLE_AREAS) expect(fin(s.floor[a]).color, s.name).toBeTruthy();
+      expect(['Ткань', 'Кожа'], s.name).toContain(materialDef(s.furniture.soft)!.group);
+      expect(materialDef(s.furniture.wood)!.group, s.name).toBe('Дерево');
+      expect([materialDef(s.furniture.metal)!.group, materialDef(s.furniture.handleColor)!.group], s.name).toEqual(['Металл', 'Металл']);
+    }
+  });
+
+  it('гамма применяется: краска, фасад и обивка — её; название варианта — с гаммой', () => {
+    const s = withTone(style('scandi'), 'forest');
+    expect(s.name).toBe('Скандинавский, хвойный');
+    const r = applyStyle(p(), v(), s, [ids.living, ids.bath], ALL);
+    const cab = cabinetOf(Object.values(r.variant.furniture).find((f) => f.type.startsWith('kitchen'))!)!;
+    expect(cab.facadeMaterial).toBe('green-deep');
+    expect(cab.bodyMaterial).toBe('white-matte');
+    expect(Object.values(Object.values(r.variant.furniture).find((f) => f.type === 'sofa')!.param?.v ?? {})).toContain('fabric-green');
+    expect(styleScope(r.variant, [ids.bath]).walls.every((w) => w.materialId === 'style-wtile-green')).toBe(true);
+  });
+
   it('только отмеченные комнаты', () => {
     const r = applyStyle(p(), v(), style('japandi'), [ids.bath], ALL);
     expect(floorOf(r.variant, ids.living)).toBeUndefined();
@@ -129,7 +197,10 @@ describe('стили интерьера', () => {
     const r = applyStyle(p(), v(), style('minimal'), [ids.living, ids.bath], ['floor']);
     const groups = levelGroups(r.variant, r.floorIds);
     expect(groups).toHaveLength(1);
-    const lv = (vv: Variant) => floorPieces(vv).map((pc) => pc.level).sort();
+    const lv = (vv: Variant) =>
+      floorPieces(vv)
+        .map((pc) => pc.level)
+        .sort();
     // кварцвинил 4 + стяжка 50 = 54; керамогранит 9 + клей 5 + гидро 2 + стяжка 50 = 66
     expect(lv(r.variant)).toEqual([54, 66]);
     expect(groups[0].pairs[0]).toMatch(/мм$/);
