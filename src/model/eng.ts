@@ -6,6 +6,7 @@ import { add, cross, dist, dot, normalize, perp, scale, sub } from '../geometry/
 import { GROUP_COLORS, pointType, systemLayer } from './engCatalog';
 import { uid } from './factory';
 import type { CircuitGroup, EngPoint, EngRoute, EngSystem, Id, LayerId, Point, Variant, WallHost } from './types';
+import { pointPlace } from './pointNiche';
 import { isSolidWall } from './wallKind';
 
 /** Положение и поворот точки: на стене — по грани стены (едет вместе со стеной), иначе x, y. */
@@ -54,7 +55,7 @@ export function routePoints(v: Variant, r: EngRoute): Point[] {
     const id = r.attach[i];
     const p = id ? v.points[id] : undefined;
     if (!p) return q;
-    const pp = pointPos(v, p);
+    const pp = pointPlace(v, p);
     return { x: pp.x, y: pp.y };
   });
 }
@@ -141,6 +142,22 @@ export function deleteGroup(v: Variant, id: Id): Variant {
 }
 
 /** Ближайшая к точке грань стены: привязка для настенной точки. */
+/** Точка у стены после сдвига вдоль неё: вышла за конец своей стены — на той, чья грань там (часть стены, наложенная стена соседа). */
+export function hostOnWall(v: Variant, host: WallHost): WallHost {
+  const w = v.walls[host.wallId];
+  const a = w && v.nodes[w.startNodeId];
+  const b = w && v.nodes[w.endNodeId];
+  if (!a || !b || host.reveal || (host.offset >= 0 && host.offset <= dist(a, b))) return host;
+  const pp = pointPos(v, { host, x: 0, y: 0, rotation: 0 } as EngPoint);
+  const r = (pp.rotation * Math.PI) / 180;
+  const look = { x: -Math.sin(r), y: Math.cos(r) };
+  const hit = wallHostAt(v, add(pp, scale(look, 1)), 20);
+  if (!hit) return host;
+  const q = pointPos(v, { host: hit.host, x: 0, y: 0, rotation: 0 } as EngPoint);
+  // та же сторона: грань другой стены рядом смотрит туда же
+  return Math.abs(Math.cos(((q.rotation - pp.rotation) * Math.PI) / 180) - 1) < 1e-3 ? hit.host : host;
+}
+
 export function wallHostAt(v: Variant, p: Point, maxDist: number): { host: WallHost; pos: Point; d: number } | null {
   let best: { host: WallHost; pos: Point; d: number } | null = null;
   for (const w of Object.values(v.walls)) {

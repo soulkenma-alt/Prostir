@@ -7,6 +7,7 @@ export type PointMount = 'wall' | 'ceiling' | 'floor';
 export type PointSymbol =
   | 'socket'
   | 'socketDouble'
+  | 'socketTriple'
   | 'socketIP'
   | 'socketPower'
   | 'switch1'
@@ -29,6 +30,7 @@ export type PointSymbol =
   | 'riser'
   | 'floorDrain'
   | 'meter'
+  | 'cabinet'
   | 'manifold'
   | 'boiler'
   | 'filter'
@@ -56,6 +58,8 @@ export interface PointType {
   tag?: string;
   /** Источник трасс: щиток, стояк, коллектор — от него прокладывается автотрасса. */
   source?: boolean;
+  /** Не показывать в библиотеке (получается сам из другой точки). */
+  hidden?: boolean;
   /** Радиатор / конвектор: размеры по умолчанию, мм. */
   size?: { width: number; height: number };
   /** Вода / канализация: диаметр по умолчанию, мм. */
@@ -77,6 +81,10 @@ export const POINT_CATALOG: PointType[] = [
   // ── Розетки
   P('socket', 'Розетка', 'Розетки', 'power', 'socket', 'wall', 'socket', { power: 300 }),
   P('socketDouble', 'Розетка двойная', 'Розетки', 'power', 'socketDouble', 'wall', 'socket', { power: 600 }),
+  P('socketTriple', 'Розетка тройная', 'Розетки', 'power', 'socketTriple', 'wall', 'socket', { power: 900 }),
+  P('socketLan', 'Розетка + интернет', 'Розетки', 'power', 'socket', 'wall', 'socket', { power: 300, tag: 'LAN' }),
+  P('socketDoubleLan', 'Розетка двойная + интернет', 'Розетки', 'power', 'socketDouble', 'wall', 'socket', { power: 600, tag: 'LAN' }),
+  P('socketBlock', 'Свой блок розеток…', 'Розетки', 'power', 'socketDouble', 'wall', 'socket', { power: 600 }),
   P('socketIP', 'Розетка влагозащищённая IP44', 'Розетки', 'power', 'socketIP', 'wall', 'socket', { power: 300 }),
   P('socketPower', 'Силовая розетка (плита)', 'Розетки', 'power', 'socketPower', 'wall', 600, { power: 7000 }),
   // ── Выключатели
@@ -84,11 +92,14 @@ export const POINT_CATALOG: PointType[] = [
   P('switch2', 'Выключатель двухклавишный', 'Выключатели', 'light', 'switch2', 'wall', 'switch'),
   P('switchPass', 'Выключатель проходной', 'Выключатели', 'light', 'switchPass', 'wall', 'switch'),
   P('dimmer', 'Диммер', 'Выключатели', 'light', 'dimmer', 'wall', 'switch'),
+  P('switchMaster', 'Мастер-выключатель (весь свет)', 'Выключатели', 'light', 'switch1', 'wall', 'switch', { tag: 'М' }),
+  P('switchBlock', 'Свой блок с выключателями…', 'Выключатели', 'light', 'switch2', 'wall', 'switch'),
   // ── Освещение
   P('lightCeiling', 'Светильник потолочный', 'Освещение', 'light', 'lightCeiling', 'ceiling', 'ceiling', { power: 100 }),
   P('lightPendant', 'Подвесной светильник', 'Освещение', 'light', 'lightPendant', 'ceiling', 'ceiling', { power: 100 }),
   P('lightSpot', 'Точечный светильник', 'Освещение', 'light', 'lightSpot', 'ceiling', 'ceiling', { power: 10 }),
   P('lightWall', 'Бра (настенный)', 'Освещение', 'light', 'lightWall', 'wall', 1800, { power: 60 }),
+  P('lightStrip', 'Подсветка (LED-лента)', 'Освещение', 'light', 'lightWall', 'wall', 1400, { power: 20 }),
   // ── Выводы и щиток
   P('outHob', 'Вывод под варочную панель', 'Выводы и щиток', 'power', 'output', 'wall', 600, { power: 7000, tag: 'ВП' }),
   P('outOven', 'Вывод под духовку', 'Выводы и щиток', 'power', 'output', 'wall', 300, { power: 3500, tag: 'Д' }),
@@ -99,10 +110,13 @@ export const POINT_CATALOG: PointType[] = [
   P('outInverter', 'Вывод под инвертор (АВР)', 'Выводы и щиток', 'power', 'output', 'wall', 1200, { power: 3000, tag: 'ИНВ' }),
   P('output', 'Вывод кабеля (другое)', 'Выводы и щиток', 'power', 'output', 'wall', 600, { power: 1000 }),
   P('panel', 'Электрощит', 'Выводы и щиток', 'power', 'panel', 'wall', 1700, { source: true }),
+  P('meterPower', 'Счётчик электроэнергии', 'Выводы и щиток', 'power', 'meter', 'wall', 1500),
+  P('meterBox', 'Щит учёта со счётчиком', 'Выводы и щиток', 'power', 'cabinet', 'wall', 1400),
   P('junction', 'Распаечная коробка', 'Выводы и щиток', 'power', 'junction', 'wall', 'ceiling'),
   // ── Слаботочные
   P('lan', 'Интернет (RJ45)', 'Слаботочные', 'lowvoltage', 'lowSocket', 'wall', 'socket', { tag: 'LAN' }),
   P('tv', 'ТВ-розетка', 'Слаботочные', 'lowvoltage', 'lowSocket', 'wall', 'socket', { tag: 'TV' }),
+  P('lowBlock', 'Свой блок слаботочных', 'Слаботочные', 'lowvoltage', 'lowSocket', 'wall', 'socket', { hidden: true }),
   P('intercom', 'Домофон', 'Слаботочные', 'lowvoltage', 'lowSocket', 'wall', 1500, { tag: 'Д' }),
   P('lvPanel', 'Слаботочный щит', 'Слаботочные', 'lowvoltage', 'lvPanel', 'wall', 1700, { source: true }),
   // ── Климат и вентиляция
@@ -126,10 +140,10 @@ export const POINT_CATALOG: PointType[] = [
   P('hotBath', 'ГВС смеситель ванны', 'Водоснабжение', 'hot', 'water', 'wall', 800, { tag: 'Т3', diameter: 20 }),
   P('coldShower', 'ХВС душ', 'Водоснабжение', 'cold', 'water', 'wall', 1100, { tag: 'В1', diameter: 20 }),
   P('hotShower', 'ГВС душ', 'Водоснабжение', 'hot', 'water', 'wall', 1100, { tag: 'Т3', diameter: 20 }),
-  P('towelRail', 'Полотенцесушитель (вывод)', 'Водоснабжение', 'hot', 'towelRail', 'wall', 900),
+  P('towelRail', 'Полотенцесушитель', 'Водоснабжение', 'hot', 'towelRail', 'wall', 900),
   // ── Канализация
   P('drain50', 'Канализация Ø50 (мойка, раковина)', 'Канализация', 'drain', 'water', 'wall', 500, { tag: 'К1', diameter: 50 }),
-  P('drain110', 'Канализация Ø110 (унитаз)', 'Канализация', 'drain', 'water', 'wall', 200, { tag: 'К1', diameter: 110 }),
+  P('drain110', 'Канализация Ø110 (унитаз)', 'Канализация', 'drain', 'water', 'wall', 125, { tag: 'К1', diameter: 110 }),
   P('drainWasher', 'Слив стиральной машины', 'Канализация', 'drain', 'water', 'wall', 600, { tag: 'К1', diameter: 50 }),
   P('drainBath', 'Слив ванны / душа', 'Канализация', 'drain', 'water', 'floor', 0, { tag: 'К1', diameter: 50 }),
   P('floorDrain', 'Трап', 'Канализация', 'drain', 'floorDrain', 'floor', 0),
@@ -139,6 +153,7 @@ export const POINT_CATALOG: PointType[] = [
   P('riserDrain', 'Стояк канализации Ø110', 'Узлы и стояки', 'drain', 'riser', 'floor', 0, { tag: 'К1', source: true }),
   P('meterCold', 'Счётчик ХВС', 'Узлы и стояки', 'cold', 'meter', 'wall', 600),
   P('meterHot', 'Счётчик ГВС', 'Узлы и стояки', 'hot', 'meter', 'wall', 600),
+  P('waterBox', 'Шкаф для счётчиков воды', 'Узлы и стояки', 'cold', 'cabinet', 'wall', 300),
   P('manifold', 'Коллектор', 'Узлы и стояки', 'cold', 'manifold', 'wall', 600, { source: true }),
   P('boiler', 'Бойлер', 'Узлы и стояки', 'hot', 'boiler', 'wall', 1700, { source: true }),
   P('filter', 'Фильтр', 'Узлы и стояки', 'cold', 'filter', 'wall', 600),
@@ -147,6 +162,7 @@ export const POINT_CATALOG: PointType[] = [
   P('gasOutlet', 'Вывод газа (плита, варочная)', 'Газ', 'gas', 'valve', 'wall', 600, { tag: 'Г' }),
   P('gasRiser', 'Стояк газа', 'Газ', 'gas', 'riser', 'floor', 0, { tag: 'Г1', source: true }),
   P('gasMeter', 'Счётчик газа', 'Газ', 'gas', 'meter', 'wall', 1600, { tag: 'Г' }),
+  P('gasBox', 'Шкаф для счётчика газа', 'Газ', 'gas', 'cabinet', 'wall', 1500),
 ];
 
 export const POINT_CATEGORIES = [...new Set(POINT_CATALOG.map((p) => p.category))];

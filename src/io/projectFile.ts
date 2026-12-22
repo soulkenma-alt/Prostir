@@ -4,6 +4,9 @@ import { emptyFinishes } from '../model/finish';
 import { DEFAULT_SETTINGS, FORMAT_VERSION, LAYER_IDS, defaultLayers, uid } from '../model/factory';
 import type { LayerId, LayerState, Project, Underlay, Variant } from '../model/types';
 import { migrate, ProjectFormatError } from './migrations';
+import { refreshEng } from '../geometry/eng/refreshEng';
+import { loadPrefs } from '../store/uiPrefs';
+import { devicesIntoNiches } from '../model/pointNiche';
 import { withoutPurchases } from '../model/ownership';
 
 type Raw = Record<string, unknown>;
@@ -90,6 +93,7 @@ export function normalizeProject(input: unknown): Project {
       groupOrder: Array.isArray(v.groupOrder) ? v.groupOrder.filter((x): x is string => typeof x === 'string') : [],
       // зоны внутри комнат и тёплый пол — необязательные поля (раньше названия зон при открытии файла терялись)
       ...(isObj(v.zoneLabels) ? { zoneLabels: v.zoneLabels as Variant['zoneLabels'] } : {}),
+      ...(isObj(v.levelZones) ? { levelZones: v.levelZones as Variant['levelZones'] } : {}),
       ...(isObj(v.heating) ? { heating: v.heating as Variant['heating'] } : {}),
       // группы «Собрать кухню» — только ссылки; битые записи пропускаем, а не роняем файл
       ...(isObj(v.kitchens) && normalizeKitchens(v.kitchens) ? { kitchens: normalizeKitchens(v.kitchens) } : {}),
@@ -103,7 +107,11 @@ export function normalizeProject(input: unknown): Project {
       finishes: normalizeFinishes(v.finishes),
     }))
     // купленная мебель выключена (решение 11.12.2026): отметки снимаются, не размещённая — удаляется
-    .map(withoutPurchases);
+    .map(withoutPurchases)
+    // радиатор и другие приборы, стоявшие поверх ниши, — внутрь (22.12.2026)
+    .map(devicesIntoNiches)
+    // поставленное по старым правилам: шкафы счётчиков, вода ванны, полотенцесушители (22.12.2026) — один раз
+    .map((v) => (Number(input.formatVersion) < 8 ? refreshEng(v, loadPrefs().autoFixtures !== false) : v));
 
   const settingsRaw = isObj(raw.settings) ? raw.settings : {};
   const settings = {

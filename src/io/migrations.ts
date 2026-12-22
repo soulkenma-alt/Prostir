@@ -11,43 +11,33 @@ const MIGRATIONS: Record<number, (raw: Raw) => Raw> = {
   // 1 → 2: этап 2 — проёмы и мебель в вариантах (слой «Мебель» и настройки дополнятся по умолчанию)
   1: (raw) => ({
     ...raw,
-    variants: Array.isArray(raw.variants)
-      ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { openings: {}, furniture: {}, ...v } : v))
-      : raw.variants,
+    variants: Array.isArray(raw.variants) ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { openings: {}, furniture: {}, ...v } : v)) : raw.variants,
   }),
 };
 
 // 2 → 3: короба и ручной порядок комнат
 MIGRATIONS[2] = (raw) => ({
   ...raw,
-  variants: Array.isArray(raw.variants)
-    ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { boxes: {}, roomOrder: [], ...v } : v))
-    : raw.variants,
+  variants: Array.isArray(raw.variants) ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { boxes: {}, roomOrder: [], ...v } : v)) : raw.variants,
 });
 
 // 3 → 4: столешницы
 MIGRATIONS[3] = (raw) => ({
   ...raw,
-  variants: Array.isArray(raw.variants)
-    ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { countertops: {}, ...v } : v))
-    : raw.variants,
+  variants: Array.isArray(raw.variants) ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { countertops: {}, ...v } : v)) : raw.variants,
 });
 
 // 4 → 5: инженерия — точки, трассы, группы
 MIGRATIONS[4] = (raw) => ({
   ...raw,
-  variants: Array.isArray(raw.variants)
-    ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { points: {}, routes: {}, groups: {}, groupOrder: [], ...v } : v))
-    : raw.variants,
+  variants: Array.isArray(raw.variants) ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { points: {}, routes: {}, groups: {}, groupOrder: [], ...v } : v)) : raw.variants,
 });
 
 // 5 → 6: отделка — материалы проекта и отделка поверхностей в вариантах
 MIGRATIONS[5] = (raw) => ({
   materials: {},
   ...raw,
-  variants: Array.isArray(raw.variants)
-    ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { finishes: { floors: {}, walls: {}, ceilings: {} }, ...v } : v))
-    : raw.variants,
+  variants: Array.isArray(raw.variants) ? raw.variants.map((v) => (typeof v === 'object' && v !== null ? { finishes: { floors: {}, walls: {}, ceilings: {} }, ...v } : v)) : raw.variants,
 });
 
 // 6 → 7: угловой Г-образный модуль — независимые глубины плеч вместо одного corner.leg (тот же контур)
@@ -61,12 +51,18 @@ MIGRATIONS[6] = (raw) => ({
         const next: Raw = {};
         for (const [id, f] of Object.entries(furniture as Raw)) {
           const item = f as { width?: number; depth?: number; cabinet?: CabinetSpec };
-          next[id] = item && item.cabinet?.corner && typeof item.width === 'number' && typeof item.depth === 'number' ? { ...item, cabinet: migrateCornerLeg({ width: item.width, depth: item.depth }, item.cabinet) } : f;
+          next[id] =
+            item && item.cabinet?.corner && typeof item.width === 'number' && typeof item.depth === 'number'
+              ? { ...item, cabinet: migrateCornerLeg({ width: item.width, depth: item.depth }, item.cabinet) }
+              : f;
         }
         return { ...v, furniture: next };
       })
     : raw.variants,
 });
+
+// 7 → 8: приборы инженерии по нынешним правилам — нужна геометрия плана, поэтому в normalizeProject (geometry/eng/refreshEng.ts)
+MIGRATIONS[7] = (raw) => raw;
 
 export class ProjectFormatError extends Error {}
 

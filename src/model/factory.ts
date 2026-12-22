@@ -2,7 +2,7 @@ import type { Id, LayerId, LayerState, Opening, OpeningKind, Project, ProjectSet
 import { NICHE_SIZE, openingSize } from './standardSizes';
 import { emptyFinishes } from './finish';
 
-export const FORMAT_VERSION = 7;
+export const FORMAT_VERSION = 8;
 
 let counter = 0;
 
