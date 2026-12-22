@@ -69,17 +69,23 @@ interface LabelProps {
   areas?: boolean;
   /** Третья строка: уровни пола и потолка. */
   note?: (r: NamedRoom) => string;
+  /** На экране: подпись, которая заметно шире комнаты, — только номер (полностью — у выбранной и при приближении). */
+  compact?: boolean;
 }
 
-export function RoomLabels({ rooms, scale, selectedKey, obstacles, names = true, areas = true, note }: LabelProps) {
+export function RoomLabels({ rooms, scale, selectedKey, obstacles, names = true, areas = true, note, compact }: LabelProps) {
   const fontSize = 13 / scale;
   if (!names && !areas && !note) return null;
   return (
     <Group listening={false}>
       {rooms.map((r) => {
-        const title = names ? r.displayName : '';
-        const area = areas ? formatArea(r.area) : '';
-        const levels = note?.(r) ?? '';
+        const xs = r.contour.map((p) => p.x);
+        const roomW = Math.max(...xs) - Math.min(...xs);
+        const full = names ? r.displayName : '';
+        const tight = !!compact && r.key !== selectedKey && Math.max(full.length, 7) * fontSize * 0.6 > roomW;
+        const title = tight ? (/^\S+?(?=\.\s)/.exec(full)?.[0] ?? '') : full;
+        const area = areas && (!tight || formatArea(r.area).length * fontSize * 0.75 < roomW) ? formatArea(r.area) : '';
+        const levels = tight ? '' : (note?.(r) ?? '');
         const chars = Math.max(title.length, area.length, levels.length);
         const w = Math.min(chars * fontSize * 0.6, 320 / scale);
         const h = fontSize * (levels ? 3.85 : 2.6);

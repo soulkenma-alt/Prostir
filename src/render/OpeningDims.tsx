@@ -1,6 +1,7 @@
+import { openingSpan } from '../geometry/walls/roomSpan';
 import { Group, Line, Text } from 'react-konva';
 import type { Derived } from '../geometry/derived';
-import { faceRange, openingDimSide, openingGeom, wallPoint } from '../geometry/walls/openings';
+import { openingDimSide, openingGeom, wallPoint } from '../geometry/walls/openings';
 import { formatLength } from '../model/units';
 import type { LengthUnit, Opening, Point } from '../model/types';
 import { COLORS, FONT, flat, readableAngleDeg } from './style';
@@ -27,7 +28,7 @@ export function OpeningDims({ openings, derived, scale, unit }: Props) {
         const og = openingGeom(derived.geom, o);
         if (!og) return null;
         const side = openingDimSide(o, derived.roomSides.get(o.wallId));
-        const [f0, f1] = faceRange(og, side);
+        const [f0, f1] = openingSpan(derived, og, side);
         const t = side === 'max' ? og.oMax + pad : og.oMin - pad;
         const stops = [f0, og.s0, ...og.parts.slice(1).map((p) => p.s0), og.s1, f1].filter(
           (s, i, arr) => i === 0 || s - arr[i - 1] > 0.5,

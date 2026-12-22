@@ -1,5 +1,7 @@
 // 3D-просмотр: строится из той же модели, что и план (geometry/solids.ts). Правка — в панели свойств,
 // любое изменение данных сразу перестраивает сцену.
+import { setHeadingSource } from './viewHeading';
+import { pointPos } from '../model/eng';
 import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -8,6 +10,8 @@ import { getDerived } from '../geometry/derived';
 import { wallSideAt } from '../geometry/finish/wallFinish';
 import { buildScene, mergeScenes, sceneInRoom, type Prism, type Scene3, type SolidPick } from '../geometry/solids';
 import { cabinetOf } from '../model/cabinet';
+import { engLabels, labelLayer } from './engLabels3d';
+import { pointLayer } from '../model/eng';
 import type { Id, Point } from '../model/types';
 import {
   azimuthOf,
@@ -47,7 +51,28 @@ function prismGeometry(p: Prism): THREE.BufferGeometry {
   // контур в плоскости XY, выдавливание по +Z → поворот: план y → мир Z, высота → мир Y
   g.rotateX(Math.PI / 2);
   g.translate(0, p.z1 * M, 0);
+  const h = p.hidden;
+  if (h && (h.top || h.bottom || h.sides.length || h.allSides)) dropFaces(g, p, h);
   return g;
+}
+
+/** Убрать треугольники закрытых торцов (`Prism.hidden`). */
+function dropFaces(g: THREE.BufferGeometry, p: Prism, h: NonNullable<Prism['hidden']>): void {
+  const pos = g.getAttribute('position');
+  const on = (i: number, [a, b]: [Point, Point]) => {
+    const [x, y] = [pos.getX(i) / M, pos.getZ(i) / M];
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return Math.abs((x - a.x) * (b.y - a.y) - (y - a.y) * (b.x - a.x)) / l < 0.1;
+  };
+  const keep: number[] = [];
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    const t = [i, i + 1, i + 2];
+    const flat = (z: number) => t.every((k) => Math.abs(pos.getY(k) / M - z) < 0.1);
+    if (flat(p.z0) ? h.bottom : flat(p.z1) ? h.top : h.allSides || h.sides.some((s) => t.every((k) => on(k, s)))) continue;
+    keep.push(...t);
+  }
+  g.clearGroups();
+  g.setIndex(keep);
 }
 
 const samePick = (a: SolidPick | null, s: Selection): boolean => {
@@ -112,6 +137,7 @@ export function View3D({
   room,
   reset = 0,
   wallId = null,
+  engNames = true,
 }: {
   camera: CameraView;
   walls: WallMode;
@@ -120,6 +146,7 @@ export function View3D({
   room?: Point[] | null;
   reset?: number;
   wallId?: Id | null;
+  engNames?: boolean;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const ctx = useRef<{
@@ -132,6 +159,7 @@ export function View3D({
     camera: THREE.Camera;
     frame: number;
     dirty: boolean;
+    labels: ReturnType<typeof labelLayer>;
   } | null>(null);
   const project = useEditor((s) => s.project);
   const selection = useEditor((s) => s.selection);
@@ -156,9 +184,10 @@ export function View3D({
     controls.screenSpacePanning = true;
     // ЛКМ — вращать, средняя и ПКМ — двигать (параллельно экрану), колесо — масштаб; ЛКМ по объекту без движения — выбрать
     controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
-    // колесо — плавнее, в разумных пределах; центр при приближении не уезжает (масштаб к центру вращения)
+    // колесо — плавнее, в разумных пределах; приближает к месту под курсором (22.12.2026): к центру вращения к розетке у стены было не подлететь
     controls.zoomSpeed = 0.8;
-    controls.minDistance = 0.3;
+    controls.zoomToCursor = true;
+    controls.minDistance = 0.12;
     controls.maxDistance = 200;
     controls.minZoom = 0.1;
     controls.maxZoom = 40;
@@ -166,7 +195,7 @@ export function View3D({
     controls.maxPolarAngle = PERSP_POLAR_MAX;
     const content = new THREE.Group();
     scene.add(content);
-    const c = { renderer, scene, persp, ortho, controls, content, camera: persp as THREE.Camera, frame: 0, dirty: true };
+    const c = { renderer, scene, persp, ortho, controls, content, camera: persp as THREE.Camera, frame: 0, dirty: true, labels: labelLayer(scene) };
     ctx.current = c;
     // для проверки в браузере (только dev-сервер): камера, центр вращения
     if (import.meta.env.DEV) (window as unknown as { __view3d?: unknown }).__view3d = c;
@@ -188,9 +217,20 @@ export function View3D({
     ro.observe(el);
     resize();
 
+    // «от себя» на плане: взгляд камеры, а сверху — верх экрана
+    setHeadingSource(() => {
+      c.camera.updateMatrixWorld();
+      const d = c.camera.getWorldDirection(new THREE.Vector3());
+      if (Math.hypot(d.x, d.z) < 0.3) d.setFromMatrixColumn(c.camera.matrixWorld, 1);
+      const l = Math.hypot(d.x, d.z);
+      return l > 1e-6 ? { x: d.x / l, y: d.z / l } : null;
+    });
     const loop = () => {
       c.frame = requestAnimationFrame(loop);
       if (controls.update() || c.dirty) {
+        c.labels.update(c.camera, el.clientHeight, () =>
+          content.children.flatMap((g) => g.children.filter((o) => o.visible && (o.userData.pick?.kind === 'walls' || o.userData.pick?.kind === 'box'))),
+        );
         renderer.render(scene, c.camera);
         c.dirty = false;
       }
@@ -212,6 +252,16 @@ export function View3D({
       ray.setFromCamera(ndc, c.camera);
       return ray.intersectObjects(content.children, true).find((h) => h.object.visible && h.object.userData.pick);
     };
+    // центр вращения — на глубину предмета под курсором (вид не меняется): приближение доходит до него, а не останавливается в воздухе
+    const onWheel = (e: WheelEvent) => {
+      if (c.camera !== persp) return;
+      const hit = hitAt(e as unknown as PointerEvent);
+      if (!hit) return;
+      const fwd = persp.getWorldDirection(new THREE.Vector3());
+      const depth = hit.point.clone().sub(persp.position).dot(fwd);
+      if (depth > controls.minDistance) controls.target.copy(persp.position).addScaledVector(fwd, depth);
+    };
+    el.addEventListener('wheel', onWheel, { capture: true, passive: true });
     const wallFaceOf = (hit: THREE.Intersection | undefined) => {
       const pick = hit?.object.userData.pick as SolidPick | undefined;
       if (!hit || pick?.kind !== 'walls') return null;
@@ -264,9 +314,12 @@ export function View3D({
 
     return () => {
       cancelAnimationFrame(c.frame);
+      setHeadingSource(null);
+      el.removeEventListener('wheel', onWheel, { capture: true });
       ro.disconnect();
       controls.dispose();
       disposeGroup(content);
+      c.labels.dispose();
       faceMesh.geometry.dispose();
       faceMat.dispose();
       renderer.dispose();
@@ -282,6 +335,21 @@ export function View3D({
   // в «Проектировании» отделка (пол, стены, потолок) не показывается — только в «Отделке» (11.12.2026)
   const design = useEditor((s) => s.workspace) === 'design';
   const layers = useMemo(() => (design && project.layers.finish ? { ...project.layers, finish: { ...project.layers.finish, visible: false } } : project.layers), [design, project.layers]);
+  // подписи инженерии: соседние выводы одной табличкой
+  useEffect(() => {
+    const c = ctx.current;
+    if (!c) return;
+    c.labels.set(
+      engNames
+        ? engLabels(
+            vis,
+            Object.values(vis.points ?? {}).filter((p) => layers[pointLayer(p)]?.visible !== false),
+            room,
+          )
+        : [],
+    );
+    c.dirty = true;
+  }, [vis, layers, room, engNames]);
   // открыть / без фасадов — у выбранной мебели, а если ничего не выбрано — у всей; выбор важен, только когда что-то открыто
   const selIds = selection.kind === 'furniture' ? selection.ids : [];
   const openIds = (open.open || open.hideFronts) && selIds.length ? selIds.join(',') : '';
@@ -381,13 +449,14 @@ export function View3D({
   // Щелчок по другому предмету камеру не трогает (14.12.2026): подлететь к нему — снова «К выбранному».
   // Спереди / сзади / слева / справа после «К выбранному» на одном предмете — относительно него (его фасада).
   // рамка запоминается в момент нажатия: открытые потом дверцы и новый выбор кадр не сдвигают
-  const fz = useRef<{ n: number; facingId?: Id; box: Box3 | null }>({ n: 0, box: null });
+  const fz = useRef<{ n: number; facingId?: Id; /** Точка на стене: поворот — смотреть из комнаты. */ rot?: number; box: Box3 | null }>({ n: 0, box: null });
   if (fz.current.n !== focus) {
     const sel: Selection = selection.kind === 'furniture' ? { ...selection, part: undefined } : selection;
     const ps = focus > 0 && sel.kind !== 'none' ? all3.prisms.filter((p) => samePick(p.pick, sel)) : [];
     fz.current = {
       n: focus,
       ...(sel.kind === 'furniture' && sel.ids.length === 1 ? { facingId: sel.ids[0] } : {}),
+      ...(focus > 0 && sel.kind === 'points' && v.points[sel.ids[0]]?.host ? { rot: pointPos(v, v.points[sel.ids[0]]).rotation } : {}),
       box: ps.length
         ? {
             minX: Math.min(...ps.flatMap((p) => p.polygon.map((q) => q.x))),
@@ -407,7 +476,7 @@ export function View3D({
   const boundsKey = `${Math.round(b.minX)},${Math.round(b.minY)},${Math.round(b.maxX)},${Math.round(b.maxY)},${focus},${roomKey},${objectFocus}`;
   // у предмета, к которому подлетели, «спереди» — со стороны его фасада
   const facing = objectFocus && fz.current.facingId ? v.furniture[fz.current.facingId] : undefined;
-  const facingRot = facing?.rotation ?? 0;
+  const facingRot = facing?.rotation ?? fz.current.rot ?? 0;
   // ракурс каждого режима (перспектива / изометрия) помнится отдельно, пока не сменился кадр (комната, «К выбранному», план)
   const saved = useRef<{ persp?: CamSnap; iso?: CamSnap; frame: string; view: CameraView | null; reset: number; ctx: unknown }>({ frame: '', view: null, reset: 0, ctx: null });
   useEffect(
@@ -453,6 +522,13 @@ export function View3D({
     const cam = cameraView === 'persp' ? c.persp : c.ortho;
     const el = c.renderer.domElement;
     const aspect = el.clientWidth / Math.max(1, el.clientHeight);
+    if (cameraView === 'persp' && !objectFocus) {
+      // вся квартира (или комната) — по размеру окна, а не маленькой посередине
+      const v2 = (c.persp.fov * Math.PI) / 360;
+      const h2 = Math.atan(Math.tan(v2) * aspect);
+      const r = (Math.hypot(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ) / 2) * M;
+      dist = (r / Math.sin(Math.min(v2, h2))) * (aspect < 1 ? 1.08 : 0.95) + 0.3;
+    }
     let half = size * (cameraView === 'iso' ? 0.85 : 0.62);
     let near = -500;
     let dir: Vec3;
@@ -478,7 +554,7 @@ export function View3D({
       half = Math.max((rf.wMax - rf.wMin) / 2, (rf.uMax - rf.uMin) / 2 / Math.max(0.5, aspect)) * M * 1.15;
     } else if (cameraView === 'persp') {
       dir = rf ? relativeDir(PERSP_DEFAULT, roomRot) : PERSP_DEFAULT;
-      if (facing) {
+      if (facing || (objectFocus && fz.current.rot !== undefined)) {
         // спереди-сбоку от фасада предмета
         const r = (facingRot * Math.PI) / 180;
         const fx = -Math.sin(r);
@@ -618,11 +694,14 @@ function fillGroup(g: THREE.Group, s: Scene3, tech: boolean, opacity: (p: Prism)
     const op = opacity(p);
     if (op === null) continue;
     const withEdges = (tech || p.kind !== 'floor') && p.kind !== 'glass' && !p.noEdges;
-    const gk = `${ringKey(p.polygon)}|${(p.holes ?? []).map(ringKey).join('/')}|${n1(p.z0)}|${n1(p.z1)}|${withEdges ? 1 : 0}`;
+    const gk = `${ringKey(p.polygon)}|${(p.holes ?? []).map(ringKey).join('/')}|${n1(p.z0)}|${n1(p.z1)}|${withEdges ? 1 : 0}${withEdges && p.edges ? ringKey(p.edges) + p.edges.map((q) => n1(q.z)).join() : ''}${p.hidden ? `h${p.hidden.sides.map(ringKey).join('/')}${p.hidden.bottom ? 'b' : ''}${p.hidden.top ? 't' : ''}${p.hidden.allSides ? 'a' : ''}` : ''}`;
     let geo = nextGeo.get(gk) ?? cache.geo.get(gk);
     if (!geo) {
       const mesh = prismGeometry(p);
-      geo = { mesh, edges: withEdges ? new THREE.EdgesGeometry(mesh, 20) : null };
+      geo = {
+        mesh,
+        edges: !withEdges ? null : p.edges ? new THREE.BufferGeometry().setFromPoints(p.edges.map((q) => new THREE.Vector3(q.x * M, q.z * M, q.y * M))) : new THREE.EdgesGeometry(mesh, 20),
+      };
     }
     nextGeo.set(gk, geo);
     const tex = tech ? null : p.finish ? finishTexture(p.finish, p.color, !p.laid) : materialTexture(p.material);

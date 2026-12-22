@@ -4,7 +4,7 @@ import { flipOpeningSide } from '../commands/actions';
 import { commitVariant, flash, setSelection, useEditor } from '../store/editor';
 import { parseExactInput } from './exactInput';
 import { setOverlay, setStatus, tolerance, variant, wallsEditable } from './helpers';
-import { placeOpening, placementLabels, type OpeningPlacement } from './openingPlace';
+import { placeOpening, placementGuide, placementLabels, type OpeningPlacement } from './openingPlace';
 import type { Tool, ToolPointer } from './types';
 import { getDerived } from '../geometry/derived';
 import { wallOffsets } from '../geometry/walls/joints';
@@ -63,6 +63,7 @@ export class OpeningTool implements Tool {
   private pressed = false;
   private lastWorld = { x: 0, y: 0 };
   private lastPointer = 'mouse';
+  private free = false;
 
   activate(): void {
     this.place = null;
@@ -77,6 +78,7 @@ export class OpeningTool implements Tool {
   private track(e: ToolPointer): void {
     this.lastWorld = e.world;
     this.lastPointer = e.pointerType;
+    this.free = e.alt;
     this.recompute();
   }
 
@@ -86,7 +88,8 @@ export class OpeningTool implements Tool {
     const tmpl = st.openingTemplate;
     this.place = placeOpening(variant(), this.lastWorld, tmpl, {
       tol: tolerance({ pointerType: this.lastPointer }, 12),
-      grid: st.project.settings.snapGrid,
+      grid: st.project.settings.snapGrid && !this.free,
+      snap: st.project.settings.snapObjects && !this.free,
       step: st.project.settings.gridStep,
     });
     this.update();
@@ -112,7 +115,7 @@ export class OpeningTool implements Tool {
       return;
     }
     const tmpl = useEditor.getState().openingTemplate;
-    if (this.place.f1 - this.place.f0 < openingTotalWidth(tmpl) - 1) {
+    if (this.place.w1 - this.place.w0 < openingTotalWidth(tmpl) - 1) {
       flash('Проём шире участка стены');
       return;
     }
@@ -150,7 +153,7 @@ export class OpeningTool implements Tool {
     const total = openingTotalWidth(tmpl);
     const fromStart = p.s0 - p.f0 <= p.f1 - p.s1;
     const s0 = fromStart ? p.f0 + parsed.values[0] : p.f1 - parsed.values[0] - total;
-    if (s0 < p.f0 - 0.5 || s0 + total > p.f1 + 0.5) {
+    if (s0 < p.w0 - 0.5 || s0 + total > p.w1 + 0.5) {
       flash('Проём не помещается на этом участке стены');
       return true;
     }
@@ -169,6 +172,7 @@ export class OpeningTool implements Tool {
         ? {
             previewOpenings: [{ ...nicheOnWall(variant(), doorByRooms(variant(), tmpl, p.wallId, p.offset), p.wallId, this.lastWorld), id: 'preview', wallId: p.wallId, offset: p.offset }],
             labels: placementLabels(variant(), p, st.project.settings.unit),
+            ...placementGuide(p),
           }
         : {},
     );

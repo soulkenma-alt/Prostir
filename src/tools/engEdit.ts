@@ -1,10 +1,14 @@
 // Правка инженерии инструментом «Выбор»: перенос точек (по стене или свободно), вершин и участков трасс.
+import { planSpots } from '../geometry/eng/planSpots';
+import { bodyFrom, pointBody } from '../model/pointLook';
+import { planStep, socketsOf } from '../model/socketBlock';
 import { add, dist, dot, sub } from '../geometry/vec';
 import { pointLayer, pointPos, routePoints, routeSegmentSamples, updatePoints, updateRoute } from '../model/eng';
 import { pointType, systemLayer } from '../model/engCatalog';
-import type { EngRoute, Id, LayerId, Point, Variant } from '../model/types';
+import type { EngPoint, EngRoute, Id, LayerId, Point, Variant } from '../model/types';
 import { commitVariant, previewVariant, useEditor, type Selection } from '../store/editor';
 import { setOverlay, variant } from './helpers';
+import { AlignSnapper } from './align';
 import { placePoint } from './pointTool';
 import { snapRouteVertex } from './routeTool';
 import type { ToolPointer } from './types';
@@ -35,10 +39,28 @@ export function hitEng(v: Variant, p: Point, tol: number, sel: Selection, layers
   const scale = useEditor.getState().view.scale;
   const r = 9 / scale;
   let best: { id: Id; d: number } | null = null;
-  for (const q of Object.values(v.points ?? {})) {
-    if (!layers[pointLayer(q)].visible) continue;
-    const pp = pointPos(v, q);
-    const d = dist(pp, p);
+  let device: Id | null = null;
+  const shown = Object.values(v.points ?? {}).filter((q) => layers[pointLayer(q)].visible);
+  const spots = planSpots(v, shown, scale);
+  for (const q of shown) {
+    // попадание — по значку, где он нарисован (соседние раздвинуты)
+    const spot = spots.get(q.id)!;
+    const pp = { ...spot.pos, ...spot.at };
+    const body = pointBody(q);
+    if (body) {
+      const c = Math.cos((pp.rotation * Math.PI) / 180);
+      const w = Math.sin((pp.rotation * Math.PI) / 180);
+      const [dx, dy] = [p.x - pp.x, p.y - pp.y];
+      const from = bodyFrom(body, !!q.host);
+      if (Math.abs(dx * c + dy * w) <= Math.max(body.w / 2, 11 / scale) && dy * c - dx * w >= from - 3 / scale && dy * c - dx * w <= from + Math.max(body.d, 10 / scale) + 3 / scale) device = q.id;
+      continue;
+    }
+    // значки гнёзд стоят в ряд вдоль стены — попадание по любому
+    const n = q.type === 'socketIP' ? 1 : (socketsOf(q)?.length ?? 1);
+    const a = (pp.rotation * Math.PI) / 180;
+    const s = (p.x - pp.x) * Math.cos(a) + (p.y - pp.y) * Math.sin(a);
+    const over = Math.max(-1, Math.min(1, s / Math.max(1e-6, ((n - 1) / 2) * planStep(scale)))) * ((n - 1) / 2) * planStep(scale);
+    const d = Math.hypot(p.x - pp.x - Math.cos(a) * over, p.y - pp.y - Math.sin(a) * over);
     if (d <= Math.max(r * 1.6, tol) && (!best || d < best.d)) best = { id: q.id, d };
   }
   const segOf = (rt: EngRoute): EngHit | null => {
@@ -50,7 +72,9 @@ export function hitEng(v: Variant, p: Point, tol: number, sel: Selection, layers
   };
   const selRoute = sel.kind === 'route' ? v.routes[sel.id] : undefined;
   if (stage !== 'segments') {
+    // мелкий значок поверх прибора — важнее прибора под ним
     if (best) return { kind: 'point', id: best.id };
+    if (device) return { kind: 'point', id: device };
     if (selRoute) {
       const pts = routePoints(v, selRoute);
       const i = pts.findIndex((q) => dist(q, p) <= tol * 1.3);
@@ -81,12 +105,14 @@ export class EngDrag {
   private hit: EngHit | null = null;
   private ids: Id[] = [];
   private start: Point = { x: 0, y: 0 };
+  private align = new AlignSnapper();
 
   begin(v: Variant, hit: EngHit, start: Point, ids: Id[]): void {
     this.base = v;
     this.hit = hit;
     this.start = start;
     this.ids = ids;
+    this.align.reset();
   }
 
   move(e: ToolPointer): void {
@@ -94,26 +120,25 @@ export class EngDrag {
     const h = this.hit!;
     const delta = sub(e.world, this.start);
     if (h.kind === 'point') {
-      let next = v;
-      if (this.ids.length <= 1) {
-        const q = v.points[h.id];
-        const pp = pointPos(v, q);
-        // тянем за точку: курсор + смещение захвата
-        const at = add(pp, delta);
-        const pl = placePoint(v, q.type, { ...e, world: at }, null, q.height);
-        next = updatePoints(v, [q.id], { x: pl.pos.x, y: pl.pos.y, rotation: pl.rotation, host: pl.host });
-      } else {
-        for (const id of this.ids) {
-          const q = v.points[id];
-          if (!q) continue;
-          const pp = pointPos(v, q);
-          const at = add(pp, delta);
-          const pl = placePoint(v, q.type, { ...e, world: at }, null, q.height);
-          next = updatePoints(next, [id], { x: pl.pos.x, y: pl.pos.y, rotation: pl.rotation, host: pointType(q.type)?.mount === 'wall' ? pl.host : null });
-        }
+      // тянем за точку: курсор + смещение захвата; ровняем по остальным, а не по самим переносимым
+      const moving = new Set(this.ids.length > 1 ? this.ids : [h.id]);
+      const q = v.points[h.id];
+      const place = (p: EngPoint, d: Point, align: AlignSnapper | null) => placePoint(v, p.type, { ...e, world: add(pointPos(v, p), d) }, align, p.height, p, moving);
+      const pl = place(q, delta, this.align);
+      let next = updatePoints(v, [q.id], { x: pl.pos.x, y: pl.pos.y, rotation: pl.rotation, host: pl.host, height: pl.height });
+      // остальные выбранные — на столько же (светильники держат взаимное расположение)
+      const d = sub(pl.pos, pointPos(v, q));
+      for (const id of moving) {
+        const p = v.points[id];
+        if (!p || id === q.id) continue;
+        const at = add(pointPos(v, p), d);
+        if (pointType(p.type)?.mount === 'wall') {
+          const o = placePoint(v, p.type, { ...e, alt: true, world: at }, null, p.height, p, moving);
+          next = updatePoints(next, [id], { x: o.pos.x, y: o.pos.y, rotation: o.rotation, host: o.host });
+        } else next = updatePoints(next, [id], { x: at.x, y: at.y, host: null });
       }
       previewVariant(next);
-      setOverlay({});
+      setOverlay({ alignGuides: pl.guides, alignTargets: pl.targets });
       return;
     }
     const r = v.routes[h.id];

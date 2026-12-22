@@ -1,3 +1,4 @@
+import { pointLayer } from '../model/eng';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { brushPick, stopBrush } from '../commands/brushActions';
 import { wallSideAt } from '../geometry/finish/wallFinish';
@@ -14,7 +15,8 @@ import { countertopUnder } from '../geometry/kitchen/counterSeat';
 import { inCounter } from '../model/kitchenAppliance';
 import { rebuildCountertop } from '../geometry/kitchen/countertopBuild';
 import { visibleVariant } from '../model/userLayers';
-import { EngView } from './EngView';
+import { EngView, engLabelFit, pointRoom } from './EngView';
+import { planSpots } from '../geometry/eng/planSpots';
 import { boxPolygon } from '../geometry/walls/boxes';
 import { footprint } from '../geometry/furniture/furniture';
 import { WarningsView } from './WarningsView';
@@ -416,6 +418,12 @@ export function PlanCanvas() {
   // размеры проёмов, коробов, столешниц и точек: все / только выбранного / скрыть; мелко — только выбранного (не налезают)
   const dimMode = layers.dimensions.visible ? (settings.dimMode ?? 'selected') : 'none';
   const dimAll = dimMode === 'all' && view.scale >= 0.035;
+  // место значков и подписей инженерии — туда не ставим длины стен
+  const engShown = Object.values(vis.points ?? {}).filter((p) => layers[pointLayer(p)]?.visible !== false);
+  const engSpots = planSpots(vis, engShown, view.scale);
+  const engRoom = engShown.map((p) => pointRoom(vis, p, view.scale, settings.unit, engSpots.get(p.id)!));
+  // название комнаты обходит значки и подписи инженерии
+  const engTaken = engLabelFit(vis, engShown, engSpots, view.scale, settings.unit, undefined, settings.heightFrom).taken;
   const dimOpenings = dimMode === 'none' ? [] : dimAll ? openings : openings.filter((o) => selection.kind === 'opening' && selection.id === o.id);
   const dimBoxes = dimMode === 'none' ? [] : dimAll ? boxes : boxes.filter((b) => selectedBoxes.has(b.id));
   const furnIds = selection.kind === 'furniture' ? selection.ids : [];
@@ -558,21 +566,23 @@ export function PlanCanvas() {
                     scale={view.scale}
                     layers={layers}
                     settings={settings}
+                    selectedPoints={new Set(overlay.previewPoints.map((q) => q.id))}
                     tieDims
                   />
                 </Group>
               )}
-              {layers.dimensions.visible && <DimensionsView boxes={boxes} derived={derived} scale={view.scale} unit={settings.unit} showOuter={settings.showOuterDimensions} />}
+              {layers.dimensions.visible && <DimensionsView boxes={boxes} derived={derived} scale={view.scale} unit={settings.unit} showOuter={settings.showOuterDimensions} avoid={engRoom} />}
               {roomDiagonals && selectedRoom && layers.dimensions.visible && <RoomDiagonals room={selectedRoom} scale={view.scale} unit={settings.unit} />}
               {layers.walls.visible && dimBoxes.length > 0 && <BoxDims boxes={dimBoxes} scale={view.scale} unit={settings.unit} />}
               {layers.walls.visible && dimOpenings.length > 0 && <OpeningDims openings={dimOpenings} derived={derived} scale={view.scale} unit={settings.unit} />}
               {layers.rooms.visible && settings.showLevels !== false && <LevelsView variant={variant} scale={view.scale} editRoom={tool === 'select' && designSpace && !layers.walls.locked ? selectedRoomKey : null} />}
               {layers.rooms.visible && (
                 <RoomLabels
+                  compact
                   rooms={derived.rooms}
                   scale={view.scale}
                   selectedKey={selectedRoomKey}
-                  obstacles={labelObstacles}
+                  obstacles={engTaken.length ? [...labelObstacles, ...engTaken] : labelObstacles}
                   names={settings.showRoomNames !== false}
                   areas={settings.showRoomAreas !== false}
                   note={settings.showLevels === false ? undefined : (r) => roomLevelText(variant, r)}

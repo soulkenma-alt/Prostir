@@ -1,3 +1,4 @@
+import { snapAlong, wallStops } from '../geometry/walls/wallJoint';
 import { splitWall } from '../commands/actions';
 import { getDerived } from '../geometry/derived';
 import { hitWall } from '../geometry/hit';
@@ -13,7 +14,7 @@ import type { Tool, ToolPointer } from './types';
 /** Разделение стены в выбранной точке. */
 export class SplitTool implements Tool {
   id = 'split' as const;
-  private target: { wallId: Id; point: Point; fromStart: boolean } | null = null;
+  private target: { wallId: Id; point: Point; fromStart: boolean; ref?: Point } | null = null;
   private pressed = false;
 
   activate(): void {
@@ -37,11 +38,9 @@ export class SplitTool implements Tool {
       const pr = projectOnSegment(e.world, gw.a, gw.b);
       const st = useEditor.getState().project.settings;
       const fromStart = pr.t <= 0.5;
-      let d = fromStart ? pr.t * gw.length : (1 - pr.t) * gw.length;
-      if (st.snapGrid) d = Math.round(d / st.gridStep) * st.gridStep;
-      d = Math.min(Math.max(d, 0), gw.length);
-      const t = fromStart ? d / gw.length : 1 - d / gw.length;
-      this.target = { wallId, point: lerp(gw.a, gw.b, t), fromStart };
+      // линия соседней стены (её угол или грань) важнее сетки; Alt — свободно
+      const r = snapAlong(pr.t * gw.length, gw.length, st.snapObjects && !e.alt ? wallStops(v, gw.a, gw.b, [wallId]) : [], tolerance(e, 10), st.snapGrid && !e.alt ? st.gridStep : 1);
+      this.target = { wallId, point: lerp(gw.a, gw.b, r.s / gw.length), fromStart, ...(r.stop ? { ref: r.stop.ref } : {}) };
     }
     this.update();
   }
@@ -111,6 +110,7 @@ export class SplitTool implements Tool {
       const b = v.nodes[w.endNodeId];
       setOverlay({
         markers: [t.point],
+        ...(t.ref ? { alignGuides: [{ from: t.ref, to: t.point }], alignTargets: [t.ref] } : {}),
         labels: [
           { at: midpoint(a, t.point), text: formatLength(dist(a, t.point), unit) },
           { at: midpoint(t.point, b), text: formatLength(dist(t.point, b), unit) },

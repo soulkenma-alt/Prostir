@@ -15,6 +15,8 @@ interface Props {
   scale: number;
   unit: LengthUnit;
   showOuter: boolean;
+  /** Значки инженерии у стен: подпись длины отодвигается вдоль стены, чтобы не лечь на них. */
+  avoid?: { at: Point; back: number; fwd: number }[];
 }
 
 interface Dim {
@@ -22,6 +24,7 @@ interface Dim {
   at: Point;
   angle: number;
   text: string;
+  len: number;
 }
 
 /** Отрезок a→b, подпись смещена в сторону side (единичный вектор) на offsetPx. */
@@ -31,10 +34,11 @@ function dimFor(key: string, a: Point, b: Point, side: Point, offsetMm: number, 
     at: add(midpoint(a, b), vscale(side, offsetMm)),
     angle: angleOf(sub(b, a)),
     text: formatLength(dist(a, b), unit),
+    len: dist(a, b),
   };
 }
 
-export function DimensionsView({ boxes, derived, scale, unit, showOuter }: Props) {
+export function DimensionsView({ boxes, derived, scale, unit, showOuter, avoid = [] }: Props) {
   const fontSize = 11 / scale;
   const minLen = 28 / scale;
   const pad = 9 / scale;
@@ -72,6 +76,21 @@ export function DimensionsView({ boxes, derived, scale, unit, showOuter }: Props
       dims.push(dimFor(`o-${g.wall.id}`, face[0], face[1], out, pad, unit));
     }
   }
+
+  if (avoid.length)
+    for (const d of dims) {
+      // вдоль стены — вправо или вниз, как у подписей точек
+      const c = { x: Math.cos(d.angle), y: Math.sin(d.angle) };
+      const u = (Math.abs(c.x) > 0.7 ? c.x : c.y) < 0 ? vscale(c, -1) : c;
+      const own = 20 / scale;
+      const near = avoid.map((q) => ({ ...q, s: (q.at.x - d.at.x) * u.x + (q.at.y - d.at.y) * u.y, t: Math.abs((q.at.y - d.at.y) * u.x - (q.at.x - d.at.x) * u.y) })).filter((q) => q.t * scale < 24);
+      const free = (k: number) => near.every((q) => k + own < q.s - q.back || k - own > q.s + q.fwd);
+      const max = d.len / 2 - own;
+      const spot = [0, ...near.flatMap((q) => [q.s - q.back - own - 1 / scale, q.s + q.fwd + own + 1 / scale])]
+        .filter((k) => Math.abs(k) <= max && free(k))
+        .sort((x, y) => Math.abs(x) - Math.abs(y))[0];
+      if (spot) d.at = add(d.at, vscale(u, spot));
+    }
 
   const boxW = 120 / scale;
   return (

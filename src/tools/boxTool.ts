@@ -245,7 +245,7 @@ export class BoxTool implements Tool {
         guides: this.cursor?.guide ? [this.cursor.guide] : undefined,
       });
       setStatus({
-        hint: this.points.length ? 'Балка: кликните, где она заканчивается. Alt — под своим углом. ПКМ / Esc — начать заново.' : 'Балка: кликните, где она начинается. Край сам встанет по грани или углу стены, колонны.',
+        hint: this.points.length ? 'Балка: кликните, где она заканчивается. Alt — под своим углом. правая кнопка мыши / Esc — начать заново.' : 'Балка: кликните, где она начинается. Край сам встанет по грани или углу стены, колонны.',
         acceptsLength: false,
       });
       return;

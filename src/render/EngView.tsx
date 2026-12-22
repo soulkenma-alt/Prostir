@@ -1,13 +1,21 @@
+import { iconHalf, planSpots, type PlanSpot } from '../geometry/eng/planSpots';
+import { fitLabels, iconDeep, LABEL_FS, LABEL_LINE, labelPoly, textPx, rowHalf, type LabelFit, type LabelShow } from './engLabelFit';
+import { devicePorts, portsText } from '../geometry/eng/devicePorts';
+import { bodyFrom, pointBody, pointCaption, type PointBody } from '../model/pointLook';
+import type { HeightFrom } from '../model/pointSize';
+import { keySlots, MODULE_SYMBOL, planStep, socketsOf } from '../model/socketBlock';
 import { Fragment } from 'react';
 import { Circle, Group, Line, Rect, Text } from 'react-konva';
 import { pointTieDims, routeLength } from '../geometry/eng/eng';
 import { add, angleOf, midpoint, normalize, sub } from '../geometry/vec';
 import { pointType, SYSTEM_COLORS, systemLayer, type PointSymbol } from '../model/engCatalog';
 import { pointLayer, pointPos, pointSystem, routePath, routePoints } from '../model/eng';
-import { switchKeys } from '../model/lightSwitch';
+import { keyLines, keyName, masterLights, switchKeys } from '../model/lightSwitch';
 import { drainProfile } from '../geometry/eng/drainSlope';
 import { formatLength } from '../model/units';
 import type { EngPoint, EngRoute, Id, LayerId, LengthUnit, ProjectSettings, Variant } from '../model/types';
+import { freeDims } from '../geometry/eng/pointAlign';
+import { DimLine } from './DimLine';
 import { COLORS, FONT, flat, readableAngleDeg } from './style';
 
 interface Props {
@@ -31,6 +39,10 @@ export function EngView({ variant, scale, layers, settings, selectedPoints, sele
   const visible = (l: LayerId) => layers[l]?.visible !== false;
   const routes = Object.values(variant.routes ?? {}).filter((r) => visible(systemLayer(r.system)));
   const points = Object.values(variant.points ?? {}).filter((p) => visible(pointLayer(p)));
+  const spots = planSpots(variant, points, scale);
+  const { show } = engLabelFit(variant, points, spots, scale, settings.unit, (p) => !!selectedPoints?.has(p.id) || p.id === hoverId, settings.heightFrom);
+  // сначала крупные приборы, поверх — значки
+  points.sort((a, b) => Number(!!pointBody(b)) - Number(!!pointBody(a)));
   return (
     <Group listening={false}>
       {routes.map((r) => (
@@ -53,8 +65,11 @@ export function EngView({ variant, scale, layers, settings, selectedPoints, sele
           key={p.id}
           v={variant}
           p={p}
+          spot={spots.get(p.id)!}
+          show={show.get(p.id) ?? 'full'}
           scale={scale}
           unit={settings.unit}
+          from={settings.heightFrom}
           selected={!!selectedPoints?.has(p.id)}
           hover={p.id === hoverId}
           tie={!!tieDims || !!selectedPoints?.has(p.id)}
@@ -109,19 +124,8 @@ function RouteShape({
     : `${group ? group.name + ': ' : r.label ? r.label + ': ' : ''}${(Math.round(L.total / 100) / 10).toString().replace('.', ',')} м${slope ? ` · уклон ${slope} %` : ''}`;
   return (
     <Group>
-      {(selected || hover) && (
-        <Line points={path} closed={r.closed} stroke={selected ? COLORS.selection : COLORS.hover} strokeWidth={6} opacity={0.35} strokeScaleEnabled={false} lineJoin="round" />
-      )}
-      <Line
-        points={path}
-        closed={r.closed}
-        stroke={color}
-        fill={r.zone ? 'rgba(226, 96, 42, 0.12)' : undefined}
-        strokeWidth={1.6}
-        dash={dash}
-        strokeScaleEnabled={false}
-        lineJoin="round"
-      />
+      {(selected || hover) && <Line points={path} closed={r.closed} stroke={selected ? COLORS.selection : COLORS.hover} strokeWidth={6} opacity={0.35} strokeScaleEnabled={false} lineJoin="round" />}
+      <Line points={path} closed={r.closed} stroke={color} fill={r.zone ? 'rgba(226, 96, 42, 0.12)' : undefined} strokeWidth={1.6} dash={dash} strokeScaleEnabled={false} lineJoin="round" />
       {label && pts.length >= 2 && lm * scale > 40 && (
         <Text
           x={midpoint(pts[li], pts[li + 1]).x}
@@ -180,23 +184,32 @@ function RouteShape({
 /** Связи «выключатель → светильники» у выбранного выключателя или светильника: пунктир. */
 function LightLinks({ v, selected, scale }: { v: Variant; selected?: Set<Id>; scale: number }) {
   if (!selected?.size) return null;
-  const pairs: [EngPoint, EngPoint, number][] = [];
-  for (const p of Object.values(v.points ?? {})) {
-    for (const c of p.control ?? []) {
-      const sw = v.points[c.switchId];
-      if (sw && (selected.has(p.id) || selected.has(sw.id))) pairs.push([sw, p, c.key]);
-    }
-  }
-  if (!pairs.length) return null;
+  const pairs = new Map<string, { sw: EngPoint; light: EngPoint; keys: number[] }>();
+  const link = (sw: EngPoint, light: EngPoint, key?: number) => {
+    if (!selected.has(light.id) && !selected.has(sw.id)) return;
+    const id = `${sw.id}-${light.id}`;
+    if (!pairs.has(id)) pairs.set(id, { sw, light, keys: [] });
+    if (key) pairs.get(id)!.keys.push(key);
+  };
+  for (const p of Object.values(v.points ?? {})) for (const c of p.control ?? []) if (v.points[c.switchId]) link(v.points[c.switchId], p, c.key);
+  // мастер — ко всему свету, который он гасит (только когда выбран он сам)
+  for (const id of selected) if (v.points[id] && keySlots(v.points[id]).some((k) => k.module === 'master')) for (const l of masterLights(v, v.points[id])) link(v.points[id], l);
+  if (!pairs.size) return null;
   return (
     <Group>
-      {pairs.map(([sw, l, key]) => {
+      {[...pairs].map(([id, { sw, light, keys }]) => {
         const a = pointPos(v, sw);
-        const b = pointPos(v, l);
+        const b = pointPos(v, light);
+        const text = switchKeys(sw) < 2 || !keys.length ? '' : keys.length > 1 ? `клавиши ${keys.sort((x, y) => x - y).join(' и ')}` : keyName(sw, keys[0]);
         return (
-          <Group key={`${sw.id}-${l.id}`}>
-            <Line points={[a.x, a.y, b.x, b.y]} stroke={SYSTEM_COLORS.light} strokeWidth={1.4} dash={[6 / scale, 4 / scale]} strokeScaleEnabled={false} opacity={0.9} />
-            {key > 1 || (v.points[sw.id] && switchKeys(sw) > 1) ? <Text x={(a.x + b.x) / 2 + 4 / scale} y={(a.y + b.y) / 2} text={`клавиша ${key}`} fontSize={8 / scale} fontFamily={FONT} fill={SYSTEM_COLORS.light} /> : null}
+          <Group key={id}>
+            <Line points={[a.x, a.y, b.x, b.y]} stroke={SYSTEM_COLORS.light} strokeWidth={1.4} dash={[6, 4]} strokeScaleEnabled={false} opacity={0.9} />
+            {text ? (
+              <Group x={(a.x + b.x) / 2 + 6 / scale} y={(a.y + b.y) / 2}>
+                <Rect x={-2 / scale} y={-2 / scale} width={(textPx(text) + 5) / scale} height={(LABEL_FS + 4) / scale} fill="#ffffff" opacity={0.92} cornerRadius={2 / scale} />
+                <Text text={text} fontSize={LABEL_FS / scale} fontFamily={FONT} fill={SYSTEM_COLORS.light} wrap="none" />
+              </Group>
+            ) : null}
           </Group>
         );
       })}
@@ -204,41 +217,313 @@ function LightLinks({ v, selected, scale }: { v: Variant; selected?: Set<Id>; sc
   );
 }
 
-function PointShape({ v, p, scale, unit, selected, hover, tie }: { v: Variant; p: EngPoint; scale: number; unit: LengthUnit; selected: boolean; hover: boolean; tie: boolean }) {
-  const pos = pointPos(v, p);
+/** Приборы один над другим — на плане в одном месте: какой из них нижний, какой верхний. */
+const onLevel = (text: string, level?: PlanSpot['level']): string => (level ? `${level === 'low' ? 'снизу' : 'сверху'}: ${text}` : text);
+
+/** Подписи точки на плане: высота, своя подпись, что включают клавиши. */
+const pointLines = (v: Variant, p: EngPoint, unit: LengthUnit, scale: number, selected = false, from: HeightFrom = 'bottom', level?: PlanSpot['level']): string[] => [
+  onLevel(
+    pointCaption(p, (x) => formatLength(x, unit), selected || !!p.label || scale >= NAMES_FROM, from),
+    level,
+  ),
+  ...keyLines(v, p, selected),
+  // где у прибора выводы — у выбранного и вблизи
+  ...(p.host && (selected || scale >= PORTS_FROM) ? [portsText(p, (x) => formatLength(x, unit))].filter(Boolean) : []),
+];
+const PORTS_FROM = 0.1;
+/** Мельче — только высоты: имена закрыли бы план. */
+const NAMES_FROM = 0.05;
+
+/** Подписи без наложений; что показать у каждой точки и занятые места. */
+export const engLabelFit = (v: Variant, points: EngPoint[], spots: Map<Id, PlanSpot>, scale: number, unit: LengthUnit, first?: (p: EngPoint) => boolean, from: HeightFrom = 'bottom'): LabelFit =>
+  fitLabels(
+    points,
+    spots,
+    scale,
+    (p, full) =>
+      full
+        ? pointLines(v, p, unit, scale, !!first?.(p), from, spots.get(p.id)?.level)
+        : [
+            onLevel(
+              pointCaption(p, (x) => formatLength(x, unit), false, from),
+              spots.get(p.id)?.level,
+            ),
+          ],
+    first,
+  );
+
+/** Сколько места вдоль стены занимают значки и подписи точки (назад и вперёд — вправо или вниз), мм: туда не ставим длину стены. */
+export function pointRoom(v: Variant, p: EngPoint, scale: number, unit: LengthUnit, spot: PlanSpot): { at: { x: number; y: number }; back: number; fwd: number } {
+  const pos = { ...spot.pos, ...spot.at };
+  const half = iconHalf(p, scale) - 7 / scale;
+  if (spot.dense) return { at: spot.at, back: half + 12 / scale, fwd: half + 12 / scale };
+  const lines = pointLines(v, p, unit, scale);
+  const horizontal = Math.abs(Math.sin((pos.rotation * Math.PI) / 180)) < 0.7;
+  return { at: { x: pos.x, y: pos.y }, back: half + 12 / scale, fwd: half + (horizontal ? 15 + Math.max(...lines.map(textPx)) : 14 + lines.length * LABEL_LINE) / scale };
+}
+
+function PointShape({
+  v,
+  p,
+  spot,
+  show,
+  scale,
+  unit,
+  from,
+  selected,
+  hover,
+  tie,
+}: {
+  v: Variant;
+  p: EngPoint;
+  spot: PlanSpot;
+  show: LabelShow;
+  scale: number;
+  unit: LengthUnit;
+  from?: HeightFrom;
+  selected: boolean;
+  hover: boolean;
+  tie: boolean;
+}) {
+  const pos = { ...spot.pos, ...spot.at };
   const t = pointType(p.type);
+  const body = pointBody(p);
   const sys = pointSystem(p);
   const group = p.groupId ? v.groups[p.groupId] : undefined;
   const color = selected ? COLORS.selection : (group?.color ?? SYSTEM_COLORS[sys]);
-  const r = 7 / scale;
-  const fs = 8 / scale;
+  const fs = LABEL_FS / scale;
   const td = tie ? pointTieDims(v, p) : null;
+  const a = (pos.rotation * Math.PI) / 180;
+  const out = { x: -Math.sin(a), y: Math.cos(a) };
+  const flip = Math.cos(a) < -0.1;
+  // у каждого гнезда свой значок, в том порядке, как они стоят в рамке (влагозащищённая — одним)
+  const ms = p.type === 'socketIP' ? null : socketsOf(p);
+  const n = ms?.length ?? 1;
+  const r = (n > 1 ? 5.6 : 7) / scale;
+  const half = rowHalf(p, scale);
+  const slots = keySlots(p);
+  // подсветка — на приборе, и когда он утоплен в стену
+  const glow = body && p.recess ? bodyFrom(body, true) + body.d / 2 : r;
+  const lines =
+    show === 'full'
+      ? pointLines(v, p, unit, scale, selected || hover, from, spot.level)
+      : show === 'short'
+        ? [
+            onLevel(
+              pointCaption(p, (x) => formatLength(x, unit), false, from),
+              spot.level,
+            ),
+          ]
+        : [''];
+  const horizontal = Math.abs(out.x) < 0.7;
+  // сколько места от стены занимает сам значок
+  const deep = iconDeep(p, scale);
+  const dense = lines.join(' · ');
+  // подписи: у горизонтальной стены — справа от значков, у вертикальной — под ними, с той стороны, где комната
+  const side = (line: number) => {
+    const w = 200 / scale;
+    const dy = line * fs * 1.15;
+    if (horizontal) return { x: pos.x + half + 13 / scale, y: pos.y + (out.y > 0 ? 4 / scale + dy : -3 / scale - (lines.length - line) * fs * 1.15) };
+    const y = pos.y + half + 11 / scale + dy;
+    return out.x > 0 ? { x: pos.x + 3 / scale, y } : { x: pos.x - 3 / scale - w, y, width: w, align: 'right' as const };
+  };
+  // размерная цепочка — дальше подписей
+  const pad =
+    spot.dense || (body && !horizontal)
+      ? deep + Math.min(190, textPx(dense) + 12) / scale
+      : (horizontal ? Math.max(40, 18 + lines.length * LABEL_LINE) : Math.max(40, 14 + Math.min(170, Math.max(...lines.map(textPx))))) / scale;
+  const has = lines.some((x) => x);
+  const plate = has ? labelPoly(p, spot, lines, scale) : [];
   return (
     <Group>
+      {spot.moved && (
+        <>
+          <Line points={[spot.pos.x, spot.pos.y, pos.x, pos.y]} stroke={color} strokeWidth={0.9} strokeScaleEnabled={false} />
+          <Circle x={spot.pos.x} y={spot.pos.y} radius={1.8 / scale} fill={color} />
+        </>
+      )}
       <Group x={pos.x} y={pos.y} rotation={pos.rotation}>
-        {(selected || hover) && <Circle x={0} y={r} radius={r * 1.9} fill={selected ? COLORS.selectionFill : COLORS.hoverFill} />}
-        <PointSymbolShape symbol={t?.symbol ?? 'output'} r={r} color={color} tag={p.label && t?.symbol === 'output' ? undefined : t?.tag} fs={fs} />
+        {(selected || hover) && <Line points={[-half, glow, half + 0.01 / scale, glow]} stroke={selected ? COLORS.selectionFill : COLORS.hoverFill} strokeWidth={26 / scale} lineCap="round" />}
+        {body ? (
+          <>
+            <BodyShape body={body} symbol={t?.symbol ?? 'output'} hosted={!!p.host} scale={scale} color={color} />
+            {p.host && body.w * scale > 24 && <PortDots p={p} y={bodyFrom(body, true) + body.d / 2} scale={scale} />}
+          </>
+        ) : ms ? (
+          ms.map((m, k) => {
+            const x = k * planStep(scale) - half;
+            if (m === 'blank') return <Rect key={k} x={x - r * 0.5} y={0} width={r} height={r * 0.6} fill="#ffffff" stroke={color} strokeWidth={1} strokeScaleEnabled={false} />;
+            const s = MODULE_SYMBOL[m];
+            // клавиши — теми же номерами, что в подписях рядом
+            // (номера — только когда рядом написано, что клавиша включает)
+            const keys = slots.length > 1 && lines.length > 1 ? slots.filter((q) => q.post === k).map((q) => q.key) : [];
+            return (
+              <Group key={k} x={x}>
+                <PointSymbolShape symbol={s.symbol} r={r} color={color} tag={keys.length ? keys.join('·') : s.tag} fs={(n > 1 ? 6.5 : 9) / scale} flip={flip} />
+              </Group>
+            );
+          })
+        ) : (
+          <PointSymbolShape symbol={t?.symbol ?? 'output'} r={r} color={color} tag={t?.symbol === 'output' ? undefined : t?.tag} fs={9 / scale} flip={flip} />
+        )}
       </Group>
-      {/* высота от пола */}
-      <Text x={pos.x + r * 1.3} y={pos.y + r * 1.3} text={`${Math.round(p.height)}`} fontSize={fs} fontFamily={FONT} fill={color} />
-      {p.label && <Text x={pos.x + r * 1.3} y={pos.y + r * 1.3 + fs * 1.15} text={p.label} fontSize={fs} fontFamily={FONT} fill={COLORS.dimText} />}
-      {td && <TieDim td={td} scale={scale} unit={unit} color={color} />}
+      {spot.dense && has && <Plate poly={plate} scale={scale} />}
+      {spot.dense && dense && <AcrossText at={{ x: pos.x + out.x * deep, y: pos.y + out.y * deep }} out={out} text={dense} fs={fs} scale={scale} color={color} />}
+      {!spot.dense && has && <Plate poly={plate} scale={scale} />}
+      {!spot.dense && lines.map((text, k) => <Text key={k} {...side(k)} text={text} fontSize={fs} fontFamily={FONT} fill={k ? COLORS.dimText : color} wrap="none" {...halo(scale)} />)}
+      {selected && tie && !p.host && freeDims(v, pos, unit).map((d, k) => <DimLine key={`fd${k}`} from={d.from} to={d.to} text={d.text} scale={scale} />)}
+      {td && (selected ? <TieChain td={td} out={out} pad={pad} scale={scale} unit={unit} /> : <TieDim td={td} scale={scale} unit={unit} color={color} />)}
     </Group>
+  );
+}
+
+/** Белая подложка подписи: штриховка короба, мебель и размеры не просвечивают сквозь буквы. */
+function Plate({ poly, scale }: { poly: { x: number; y: number }[]; scale: number }) {
+  return <Line points={flat(poly)} closed fill="#ffffff" stroke="#ffffff" strokeWidth={4 / scale} lineJoin="round" opacity={0.92} />;
+}
+
+/** Белая кромка подписи: читается поверх трассы, стены и заливки. */
+const halo = (scale: number) => ({ stroke: '#ffffff', strokeWidth: 2.4 / scale, lineJoin: 'round' as const, fillAfterStrokeEnabled: true });
+
+/** Подпись поперёк стены, от значка в комнату: рядом другие значки, вдоль стены текст закрыл бы их. */
+function AcrossText({ at, out, text, fs, scale, color }: { at: { x: number; y: number }; out: { x: number; y: number }; text: string; fs: number; scale: number; color: string }) {
+  const rot = readableAngleDeg(angleOf(out));
+  const w = 320 / scale;
+  // читаемый поворот смотрит в комнату — текст начинается у значка, иначе — кончается у него
+  const fwd = Math.cos((rot * Math.PI) / 180) * out.x + Math.sin((rot * Math.PI) / 180) * out.y > 0;
+  return (
+    <Text
+      x={at.x}
+      y={at.y}
+      rotation={rot}
+      width={w}
+      offsetX={fwd ? 0 : w}
+      offsetY={fs / 2}
+      align={fwd ? 'left' : 'right'}
+      text={text}
+      fontSize={fs}
+      fontFamily={FONT}
+      fill={color}
+      wrap="none"
+      {...halo(scale)}
+    />
+  );
+}
+
+/** Прибор настоящего размера (радиатор, конвектор, щит, кондиционер, бойлер, коллектор, полотенцесушитель); мелко — не меньше значка. */
+export function BodyShape({ body, symbol, hosted, scale, color }: { body: PointBody; symbol: PointSymbol; hosted: boolean; scale: number; color: string }) {
+  const w = Math.max(body.w, 22 / scale);
+  const d = Math.max(body.d, 7 / scale);
+  const y = bodyFrom(body, hosted);
+  const L = (pts: number[], sw = 1) => <Line points={pts} stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />;
+  const n = Math.max(3, Math.min(24, Math.round(w / Math.max(80, 5 / scale))));
+  const at = (i: number) => -w / 2 + (w * i) / n;
+  if (body.round)
+    return (
+      <>
+        <Circle x={0} y={y + d / 2} radius={w / 2} fill="#ffffff" stroke={color} strokeWidth={1.5} strokeScaleEnabled={false} />
+        <Circle x={0} y={y + d / 2} radius={w * 0.36} stroke={color} strokeWidth={0.8} strokeScaleEnabled={false} />
+      </>
+    );
+  return (
+    <>
+      <Rect x={-w / 2} y={y} width={w} height={d} fill="#ffffff" stroke={color} strokeWidth={1.5} strokeScaleEnabled={false} />
+      {/* радиатор — секции, конвектор — решётка, щит — диагональ с заливкой, кондиционер — щель выдува */}
+      {symbol === 'radiator' && Array.from({ length: n - 1 }, (_, i) => <Fragment key={i}>{L([at(i + 1), y, at(i + 1), y + d], 0.8)}</Fragment>)}
+      {symbol === 'convector' &&
+        Array.from({ length: n * 2 - 1 }, (_, i) => <Fragment key={i}>{L([-w / 2 + (w * (i + 1)) / (n * 2), y + d * 0.2, -w / 2 + (w * (i + 1)) / (n * 2), y + d * 0.8], 0.8)}</Fragment>)}
+      {symbol === 'panel' && <Line points={[-w / 2, y + d, w / 2, y, w / 2, y + d]} closed fill={color} />}
+      {symbol === 'lvPanel' && L([-w / 2, y + d, w / 2, y])}
+      {symbol === 'cabinet' && <Circle x={0} y={y + d / 2} radius={Math.min(d, w) * 0.3} stroke={color} strokeWidth={1} strokeScaleEnabled={false} />}
+      {symbol === 'cabinet' && L([-w / 2, y + d * 0.88, w / 2, y + d * 0.88])}
+      {symbol === 'ac' && L([-w * 0.42, y + d * 0.78, w * 0.42, y + d * 0.78])}
+      {symbol === 'manifold' && [-0.3, -0.1, 0.1, 0.3].map((k) => <Circle key={k} x={k * w} y={y + d / 2} radius={d * 0.24} stroke={color} strokeWidth={0.8} strokeScaleEnabled={false} />)}
+      {symbol === 'towelRail' && L([-w / 2, y + d / 2, w / 2, y + d / 2])}
+    </>
+  );
+}
+
+/** Выводы прибора на плане: красный — подача, синий — обратка; один над другим — рядом, чтобы видны были оба. */
+function PortDots({ p, y, scale }: { p: EngPoint; y: number; scale: number }) {
+  const r = 3.2 / scale;
+  const seen = new Map<number, number>();
+  return (
+    <>
+      {devicePorts(p).map((q) => {
+        const n = seen.get(q.x) ?? 0;
+        seen.set(q.x, n + 1);
+        const at = r + n * (2 * r + 1.5 / scale);
+        return (
+          <Fragment key={q.name}>
+            <Line points={[q.fx, y, q.x, y, q.x, at]} stroke={SYSTEM_COLORS[q.system]} strokeWidth={1.5} strokeScaleEnabled={false} />
+            <Circle x={q.x} y={at} radius={r} fill={SYSTEM_COLORS[q.system]} stroke="#ffffff" strokeWidth={1} strokeScaleEnabled={false} />
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+/** Место выбранной точки — цепочка, как у двери: угол — край рамки — край рамки — угол (22.12.2026). */
+function TieChain({ td, out, pad, scale, unit }: { td: NonNullable<ReturnType<typeof pointTieDims>>; out: { x: number; y: number }; pad: number; scale: number; unit: LengthUnit }) {
+  const fs = 10 / scale;
+  const u = normalize(sub(td.b, td.a));
+  const at = (k: number, t: number) => ({ x: td.at.x + u.x * k + out.x * t, y: td.at.y + u.y * k + out.y * t });
+  const tick = { x: ((u.x + out.x) * 3) / scale, y: ((u.y + out.y) * 3) / scale };
+  const color = COLORS.selection;
+  const stops = [-td.toStart, ...(td.half ? [-td.half, td.half] : [0]), td.toEnd];
+  return (
+    <Fragment>
+      {td.half > 0 && <Line points={flat([at(-td.half, 0), at(td.half, 0)])} stroke={color} strokeWidth={4} strokeScaleEnabled={false} />}
+      <Line points={flat([at(stops[0], pad), at(stops[stops.length - 1], pad)])} stroke={color} strokeWidth={0.8} strokeScaleEnabled={false} />
+      {stops.map((k, i) => (
+        <Fragment key={i}>
+          {i > 0 && i < stops.length - 1 && <Line points={flat([at(k, 0), at(k, pad + 4 / scale)])} stroke={color} strokeWidth={0.6} opacity={0.5} dash={[3, 3]} strokeScaleEnabled={false} />}
+          <Line points={flat([sub(at(k, pad), tick), add(at(k, pad), tick)])} stroke={color} strokeWidth={1.4} strokeScaleEnabled={false} />
+        </Fragment>
+      ))}
+      {stops.slice(1).map((k, i) => {
+        const d = k - stops[i];
+        if (d * scale < 16) return null;
+        const m = at((k + stops[i]) / 2, pad + fs * 0.9);
+        const w = 80 / scale;
+        return (
+          <Text
+            key={`d${i}`}
+            x={m.x}
+            y={m.y}
+            width={w}
+            offsetX={w / 2}
+            offsetY={fs / 2}
+            align="center"
+            rotation={readableAngleDeg(angleOf(u))}
+            text={formatLength(d, unit)}
+            fontSize={fs}
+            fontStyle="bold"
+            fontFamily={FONT}
+            fill={color}
+          />
+        );
+      })}
+    </Fragment>
   );
 }
 
 /** Привязка к ближнему углу (размерная линия вдоль грани стены). */
 function TieDim({ td, scale, unit, color }: { td: NonNullable<ReturnType<typeof pointTieDims>>; scale: number; unit: LengthUnit; color: string }) {
-  const [d, from] = td.toStart <= td.toEnd ? [td.toStart, td.a] : [td.toEnd, td.b];
+  const [d, from] = td.toStart <= td.toEnd ? [td.toStart - td.half, td.a] : [td.toEnd - td.half, td.b];
   if (d < 1) return null;
+  // до края рамки
+  const dir = normalize(sub(td.at, from));
+  const edge = { x: from.x + dir.x * d, y: from.y + dir.y * d };
   const fs = 8 / scale;
-  const m = midpoint(from, td.at);
+  const m = midpoint(from, edge);
   const tick = 3 / scale;
   const u = normalize(sub(td.at, from));
   const nn = { x: -u.y * tick, y: u.x * tick };
   return (
     <Fragment>
-      <Line points={flat([from, td.at])} stroke={color} strokeWidth={0.7} dash={[4, 3]} strokeScaleEnabled={false} />
+      <Line points={flat([from, edge])} stroke={color} strokeWidth={0.7} dash={[4, 3]} strokeScaleEnabled={false} />
       <Line points={flat([add(from, nn), sub(from, nn)])} stroke={color} strokeWidth={0.8} strokeScaleEnabled={false} />
       <Text
         x={m.x}
@@ -261,11 +546,39 @@ function TieDim({ td, scale, unit, color }: { td: NonNullable<ReturnType<typeof 
  * Условные обозначения в локальных осях точки: стена — по y = 0, комната — в сторону +y.
  * r — «радиус» значка (постоянный на экране).
  */
-export function PointSymbolShape({ symbol, r, color, tag, fs }: { symbol: PointSymbol; r: number; color: string; tag?: string; fs: number }) {
+export function PointSymbolShape({
+  symbol,
+  r,
+  color,
+  tag,
+  fs,
+  flip,
+}: {
+  symbol: PointSymbol;
+  r: number;
+  color: string;
+  tag?: string;
+  fs: number;
+  /** Значок повёрнут вверх ногами — подпись перевернуть обратно. */ flip?: boolean;
+}) {
   const sw = 1.3;
   const L = (pts: number[], extra: Record<string, unknown> = {}) => <Line points={pts} stroke={color} strokeWidth={sw} strokeScaleEnabled={false} {...extra} />;
   const T = (text: string, y = r, size = fs) => (
-    <Text x={-r * 2} y={y - size / 2} width={r * 4} align="center" text={text} fontSize={size} fontFamily={FONT} fill={color} fontStyle="bold" />
+    <Text
+      x={0}
+      y={y}
+      offsetX={r * 8}
+      offsetY={size / 2}
+      rotation={flip ? 180 : 0}
+      width={r * 16}
+      wrap="none"
+      align="center"
+      text={text}
+      fontSize={size}
+      fontFamily={FONT}
+      fill={color}
+      fontStyle="bold"
+    />
   );
   const semi = (fill?: string) => {
     // полукруг, обращённый в комнату, диаметр — у стены
@@ -284,6 +597,7 @@ export function PointSymbolShape({ symbol, r, color, tag, fs }: { symbol: PointS
           {semi(symbol === 'socketIP' ? color : '#ffffff')}
           {L([0, r, 0, r * 1.8])}
           {L([-r * 0.45, r * 1.8, r * 0.45, r * 1.8])}
+          {tag && T(tag, r * 2.4)}
         </>
       );
     case 'socketDouble':
@@ -293,6 +607,18 @@ export function PointSymbolShape({ symbol, r, color, tag, fs }: { symbol: PointS
           {L([-r * 0.35, r * 0.95, -r * 0.35, r * 1.8])}
           {L([r * 0.35, r * 0.95, r * 0.35, r * 1.8])}
           {L([-r * 0.7, r * 1.8, r * 0.7, r * 1.8])}
+          {tag && T(tag, r * 2.4)}
+        </>
+      );
+    case 'socketTriple':
+      return (
+        <>
+          {semi('#ffffff')}
+          {[-0.55, 0, 0.55].map((k) => (
+            <Fragment key={k}>{L([r * k, r * Math.sqrt(1 - k * k), r * k, r * 1.8])}</Fragment>
+          ))}
+          {L([-r * 0.9, r * 1.8, r * 0.9, r * 1.8])}
+          {tag && T(tag, r * 2.4)}
         </>
       );
     case 'socketPower':
@@ -327,6 +653,7 @@ export function PointSymbolShape({ symbol, r, color, tag, fs }: { symbol: PointS
           {symbol === 'switchPass' && L([-c * 0.7, c * 1.7, -r * 1.4, r * 2.0])}
           {symbol === 'switchPass' && L([-r * 1.4, r * 2.0, -r * 1.7, r * 1.6])}
           {symbol === 'dimmer' && L([-c * 0.6, c * 1.6, c * 0.6, c * 0.4])}
+          {tag && T(tag, r * 3)}
         </>
       );
     }
@@ -420,7 +747,7 @@ export function PointSymbolShape({ symbol, r, color, tag, fs }: { symbol: PointS
         <>
           <Circle x={0} y={0} radius={r * 1.3} fill="#ffffff" stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
           <Circle x={0} y={0} radius={r * 0.95} stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
-          {T(tag ? `Ст ${tag}` : 'Ст', 0, fs * 0.7)}
+          {T(tag ?? 'Ст', 0, fs * 0.85)}
         </>
       );
     case 'floorDrain':
@@ -436,6 +763,13 @@ export function PointSymbolShape({ symbol, r, color, tag, fs }: { symbol: PointS
         <>
           <Rect x={-r * 1.1} y={0} width={r * 2.2} height={r * 1.4} fill="#ffffff" stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
           {T('СЧ', r * 0.7, fs * 0.85)}
+        </>
+      );
+    case 'cabinet':
+      return (
+        <>
+          <Rect x={-r * 1.5} y={0} width={r * 3} height={r * 1.4} fill="#ffffff" stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
+          <Circle x={0} y={r * 0.7} radius={r * 0.4} stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
         </>
       );
     case 'manifold':

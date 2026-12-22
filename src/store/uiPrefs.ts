@@ -43,6 +43,8 @@ export interface UiPrefs {
   onFurniture?: boolean;
   /** Диагонали выбранной комнаты на плане (нет — скрыты). 20.12.2026 */
   roomDiagonals?: boolean;
+  /** Ставить воду, слив и розетку вместе с сантехникой и стиральной (нет — да). 22.12.2026 */
+  autoFixtures?: boolean;
 }
 
 const KEY = 'planner.ui';

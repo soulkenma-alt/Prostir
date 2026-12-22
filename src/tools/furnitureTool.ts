@@ -8,6 +8,7 @@ import { linksToWindow, nearestWindow, windowPose } from '../geometry/walls/wind
 import type { FurnitureItem } from '../model/types';
 import { commitVariant, flash, setSelection, useEditor, activeProfile } from '../store/editor';
 import { FurnitureAligner } from '../geometry/furniture/furnitureAlign';
+import { autoFixtures } from '../commands/fixtureActions';
 import { distanceDims, placeItem } from './furniturePlace';
 import { setOverlay, setStatus, tolerance, variant } from './helpers';
 import type { Tool, ToolPointer } from './types';
@@ -115,7 +116,9 @@ export class FurnitureTool implements Tool {
     // своя группа мебели (п. 28) — все её предметы на месте призрака
     const items = expandMyGroup(placed) ?? expandKit(placed) ?? withHostedAppliance(placed) ?? [placed];
     if (!items.length) return flash('Группа не найдена в «Моих модулях»');
-    commitVariant(`Мебель: ${g.name}`, addFurniture(variant(), items));
+    const eng = autoFixtures(addFurniture(variant(), items), items.map((x) => x.id));
+    commitVariant(`Мебель: ${g.name}`, eng.variant);
+    if (eng.text) flash(eng.text);
     // техника в нише модуля выбирается отдельно — выбран сам модуль
     setSelection({ kind: 'furniture', ids: items.filter((x) => !x.host).map((x) => x.id) });
     this.ghost = null;
@@ -150,7 +153,7 @@ export class FurnitureTool implements Tool {
     const t = useEditor.getState().furnitureTemplate;
     setStatus({
       hint: t
-        ? `ЛКМ — поставить · ПКМ / Esc — отменить · у стены — спинкой к ней (Alt — без поворота, R — повернуть на 90°)`
+        ? `Щелчок — поставить · правая кнопка или Esc — отменить · у стены — спинкой к ней (Alt — без поворота, R — повернуть на 90°)`
         : 'Выберите предмет в библиотеке (панель справа, раздел «Мебель»).',
       acceptsLength: false,
     });

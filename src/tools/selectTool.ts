@@ -1,3 +1,5 @@
+import { jointAt, snapAlong, wallStops } from '../geometry/walls/wallJoint';
+import { slideJoint } from '../model/ops';
 import { hitHeatLabel } from '../geometry/eng/heating';
 import { seamLineAt } from '../geometry/finish/floorSeams';
 import { seamHere } from '../commands/floorActions';
@@ -32,7 +34,8 @@ import { routePoints, updateRoute } from '../model/eng';
 import { ctInsertVertex, nearestEdge } from '../geometry/kitchen/countertop';
 import { updateCountertop } from '../model/countertops';
 import { distanceDims, placeItem } from './furniturePlace';
-import { placeOpening, placementLabels } from './openingPlace';
+import { nicheOnWall } from './openingTool';
+import { placeOpening, placementGuide, placementLabels } from './openingPlace';
 import { snapRoomDelta } from '../geometry/walls/roomSnap';
 import { snapPoint } from '../geometry/snap';
 import { teeFaceLines } from '../geometry/walls/tees';
@@ -154,7 +157,7 @@ export class SelectTool implements Tool {
 
   private status(): void {
     setStatus({
-      hint: 'ЛКМ — выбрать и тащить выбранное. ПКМ — двигать план. Выбранную комнату можно тащить и вращать ручкой ⟳ (Shift — шаг 15°). Двойной клик по комнате — переименовать.',
+      hint: 'Щёлкните предмет — выбрать, потяните — сдвинуть. Правой кнопкой — двигать план. Выбранную комнату можно тащить и вращать ручкой ⟳ (Shift — шаг 15°). Двойной клик по комнате — переименовать.',
       acceptsLength: false,
     });
   }
@@ -655,11 +658,14 @@ export class SelectTool implements Tool {
     // берём за точку, а не за центр: сдвиг курсора = сдвиг проёма
     const grab = openingCenter(base, o);
     const target = grab ? add(e.world, sub(grab, this.startWorld)) : e.world;
-    const p = placeOpening(base, target, o, { tol: tolerance(e, 12), grid: st.snapGrid, step: st.gridStep });
+    const free = e.alt || useEditor.getState().freeMove;
+    const p = placeOpening(base, target, o, { tol: tolerance(e, 12), grid: st.snapGrid && !free, step: st.gridStep, snap: st.snapObjects && !free, except: o.id });
     if (!p) return;
-    const next = updateOpening(base, o.id, { wallId: p.wallId, offset: p.offset });
+    // на другой стене ниша встаёт с той стороны, где курсор; на своей сторону меняют в панели
+    const cut = p.wallId !== o.wallId ? nicheOnWall(base, o, p.wallId, e.world).cut : o.cut;
+    const next = updateOpening(base, o.id, { wallId: p.wallId, offset: p.offset, cut });
     previewVariant(next);
-    setOverlay({ labels: placementLabels(next, p, st.unit) });
+    setOverlay({ labels: placementLabels(next, p, st.unit), ...placementGuide(p) });
   }
 
   /** Мебель: привязка к стенам и соседям, во время переноса — расстояния с четырёх сторон. */
@@ -780,6 +786,28 @@ export class SelectTool implements Tool {
   private dragNode(e: ToolPointer): void {
     const base = this.base!;
     const id = this.nodeId!;
+    // место разделения прямой стены едет вдоль неё и встаёт на линии соседних стен; далеко в сторону или с Alt — как обычный узел
+    const j = e.alt ? null : jointAt(base, id);
+    if (j && Math.abs(cross(j.u, sub(e.world, j.a))) <= Math.max(tolerance(e, 40), 300)) {
+      const st = useEditor.getState().project.settings;
+      const t = snapAlong(dot(sub(e.world, j.a), j.u), j.length, st.snapObjects ? wallStops(base, j.a, j.b, j.walls.map((w) => w.id)) : [], tolerance(e, 10), st.snapGrid ? 10 : 1);
+      const r = slideJoint(base, id, t.s);
+      this.dragError = r.error ?? null;
+      if (!r.error) previewVariant(r.variant);
+      const at = add(j.a, scale(j.u, t.s));
+      setOverlay({
+        markers: [at],
+        ...(t.stop && !r.error ? { alignGuides: [{ from: t.stop.ref, to: at }], alignTargets: [t.stop.ref] } : {}),
+        labels: [
+          ...lengthLabels(
+            r.error ? variant() : r.variant,
+            j.walls.map((w) => w.id),
+          ),
+          ...(r.error ? [{ at: e.world, text: `✕ ${r.error}` }] : []),
+        ],
+      });
+      return;
+    }
     const own = Object.values(base.walls).filter((w) => w.startNodeId === id || w.endNodeId === id);
     let snap = snapPoint(e.world, base, snapOptions(e, { excludeNodes: new Set([id]), excludeWalls: new Set(own.map((w) => w.id)) }));
     const st = useEditor.getState().project.settings;

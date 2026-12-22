@@ -3,6 +3,7 @@ import { Arc, Group, Line, Text } from 'react-konva';
 import type { WallGeometry } from '../geometry/walls/joints';
 import { doorDrawing } from '../geometry/walls/doors';
 import { openingGeom, wallPoint, type OpeningGeom, type OpeningPart } from '../geometry/walls/openings';
+import { secondDoor } from '../geometry/walls/secondDoor';
 import { insideSide, trimPieces } from '../geometry/walls/openingTrim';
 import { openingOutline, spansAt } from '../geometry/walls/openingProfile';
 import { holeDepthRange } from '../geometry/walls/wallCuts';
@@ -40,9 +41,7 @@ export function OpeningsView({ openings, geom, selectedId, preview, roomSides, c
           return (
             <Group key={o.id} opacity={preview ? 0.8 : 1}>
               <HoleSymbol og={og} cutZ={cutZ} color={color} preview={!!preview} />
-              {(o.id === selectedId || preview) && (
-                <Line points={flat(og.cut)} closed stroke={COLORS.selection} strokeWidth={2} strokeScaleEnabled={false} dash={preview ? [6, 4] : undefined} />
-              )}
+              {(o.id === selectedId || preview) && <Line points={flat(holeQuad(og))} closed stroke={COLORS.selection} strokeWidth={2} strokeScaleEnabled={false} dash={preview ? [6, 4] : undefined} />}
             </Group>
           );
         return (
@@ -62,9 +61,7 @@ export function OpeningsView({ openings, geom, selectedId, preview, roomSides, c
               <Line key={`t${i}`} points={flat(t.poly)} closed fill="#ffffff" stroke={color} strokeWidth={t.kind === 'sill' ? 0.8 : 1} strokeScaleEnabled={false} />
             ))}
             {o.kind === 'door' && o.entrance && <EntranceMark og={og} inside={inside} color={color} />}
-            {(o.id === selectedId || preview) && (
-              <Line points={flat(og.cut)} closed stroke={COLORS.selection} strokeWidth={2} strokeScaleEnabled={false} dash={preview ? [6, 4] : undefined} />
-            )}
+            {(o.id === selectedId || preview) && <Line points={flat(og.cut)} closed stroke={COLORS.selection} strokeWidth={2} strokeScaleEnabled={false} dash={preview ? [6, 4] : undefined} />}
           </Group>
         );
       })}
@@ -113,18 +110,10 @@ function PartSymbol({ og, part: part0, color }: { og: OpeningGeom; part: Opening
     return (
       <>
         {[oMin + inset, mid, oMax - inset].map((t, i) => (
-          <Line
-            key={i}
-            points={flat([wallPoint(og, part.s0, t), wallPoint(og, part.s1, t)])}
-            stroke={color}
-            strokeWidth={i === 1 ? 1.4 : 1}
-            strokeScaleEnabled={false}
-          />
+          <Line key={i} points={flat([wallPoint(og, part.s0, t), wallPoint(og, part.s1, t)])} stroke={color} strokeWidth={i === 1 ? 1.4 : 1} strokeScaleEnabled={false} />
         ))}
         {ms.map((s, i) => {
-          return (
-            <Line key={`m${i}`} points={flat([wallPoint(og, s, oMin + inset), wallPoint(og, s, oMax - inset)])} stroke={color} strokeWidth={1} strokeScaleEnabled={false} />
-          );
+          return <Line key={`m${i}`} points={flat([wallPoint(og, s, oMin + inset), wallPoint(og, s, oMax - inset)])} stroke={color} strokeWidth={1} strokeScaleEnabled={false} />;
         })}
       </>
     );
@@ -135,21 +124,24 @@ function PartSymbol({ og, part: part0, color }: { og: OpeningGeom; part: Opening
     return (
       <Fragment>
         {/* коробка — на своём месте в толще стены */}
-        {og.block &&
-          [
-            [part.s0, part.s0 + 40],
-            [part.s1 - 40, part.s1],
-          ].map(([s0, s1], i) => (
-            <Line
-              key={`f${i}`}
-              points={flat([wallPoint(og, s0, og.block![0]), wallPoint(og, s1, og.block![0]), wallPoint(og, s1, og.block![1]), wallPoint(og, s0, og.block![1])])}
-              closed
-              fill={WALL_GAP}
-              stroke={color}
-              strokeWidth={1}
-              strokeScaleEnabled={false}
-            />
-          ))}
+        {[og.block, secondDoor(og)?.block].flatMap((bl, k) =>
+          !bl
+            ? []
+            : [
+                [part.s0, part.s0 + 40],
+                [part.s1 - 40, part.s1],
+              ].map(([s0, s1], i) => (
+                <Line
+                  key={`f${k}-${i}`}
+                  points={flat([wallPoint(og, s0, bl[0]), wallPoint(og, s1, bl[0]), wallPoint(og, s1, bl[1]), wallPoint(og, s0, bl[1])])}
+                  closed
+                  fill={WALL_GAP}
+                  stroke={color}
+                  strokeWidth={1}
+                  strokeScaleEnabled={false}
+                />
+              )),
+        )}
         {d.strokes.map((st, i) => (
           <Line
             key={i}
@@ -181,9 +173,7 @@ function PartSymbol({ og, part: part0, color }: { og: OpeningGeom; part: Opening
   // арка / скругление — над проёмом (по чертёжным правилам: пунктир по оси стены)
   if (og.opening.shape && og.opening.shape !== 'rect') {
     const mid = (oMin + oMax) / 2;
-    return (
-      <Line points={flat([wallPoint(og, part.s0, mid), wallPoint(og, part.s1, mid)])} stroke={color} strokeWidth={1} dash={[6, 4]} strokeScaleEnabled={false} />
-    );
+    return <Line points={flat([wallPoint(og, part.s0, mid), wallPoint(og, part.s1, mid)])} stroke={color} strokeWidth={1} dash={[6, 4]} strokeScaleEnabled={false} />;
   }
   return null; // проём без заполнения — только вырез и откосы
 }
@@ -213,6 +203,12 @@ function HoleSymbol({ og, cutZ, color, preview }: { og: OpeningGeom; cutZ: numbe
   );
 }
 
+/** Отверстие в толще стены: ниша — только на свою глубину. */
+function holeQuad(og: OpeningGeom) {
+  const [t0, t1] = holeDepthRange(og);
+  return [wallPoint(og, og.s0, t0), wallPoint(og, og.s1, t0), wallPoint(og, og.s1, t1), wallPoint(og, og.s0, t1)];
+}
+
 /** Значок входной двери: залитый треугольник снаружи, остриём в квартиру, и подпись «Вход». */
 function EntranceMark({ og, inside, color }: { og: OpeningGeom; inside: 'min' | 'max'; color: string }) {
   const sg = inside === 'max' ? -1 : 1; // наружу — от комнаты
@@ -221,7 +217,8 @@ function EntranceMark({ og, inside, color }: { og: OpeningGeom; inside: 'min' | 
   const t0 = outer + sg * 120; // остриё — у грани (за наличником)
   const t1 = outer + sg * 380;
   const tri = [wallPoint(og, sm, t0), wallPoint(og, sm - 150, t1), wallPoint(og, sm + 150, t1)];
-  const lab = wallPoint(og, sm, outer + sg * 520);
+  // подпись горизонтальная: у вертикальной стены отходит от треугольника на половину своей ширины, а не высоты
+  const lab = wallPoint(og, sm, t1 + sg * (90 + 130 * Math.abs(og.n.x)));
   return (
     <>
       <Line points={flat(tri)} closed fill={color} stroke={color} strokeWidth={1} strokeScaleEnabled={false} />
