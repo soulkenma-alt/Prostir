@@ -1,4 +1,6 @@
 // Чистые операции над вариантом планировки: принимают Variant, возвращают новый Variant.
+import { openingTotalWidth } from './items';
+import { JOINT_MIN, jointAt } from '../geometry/walls/wallJoint';
 import { findRooms, roomAt, wallRoomSides, type WallSide } from '../geometry/walls/rooms';
 import type { Diagnostic } from '../geometry/walls/diagnostics';
 import { computeWallGeometry, wallOffsets } from '../geometry/walls/joints';
@@ -625,6 +627,14 @@ export function setWallLengthChecked(v: Variant, wallId: Id, length: number, anc
   if (w.lockLength && Math.abs(length - dist(v.nodes[w.startNodeId], v.nodes[w.endNodeId])) > 0.01) {
     return { variant: v, error: 'Нельзя: длина этой стены закреплена (🔒 в панели)' };
   }
+  // часть разделённой стены: сдвигается место разделения, вся стена и углы комнаты стоят (22.12.2026)
+  const js = jointAt(v, w.startNodeId);
+  const je = jointAt(v, w.endNodeId);
+  const j = js && je ? (anchor === 'start' ? je : anchor === 'end' ? js : null) : (js ?? je);
+  if (j) {
+    if (length > j.length - JOINT_MIN) return { variant: v, error: `Нельзя: обе части вместе ${Math.round(j.length)} мм, эта должна быть короче. Всю стену меняет поле «Длина внутренняя — вся стена»` };
+    return slideJoint(v, j.nodeId, j.walls[0].id === w.id ? length : j.length - length);
+  }
   // конец на грани другой стены скользит по ней (стоит другой конец, даже если «точка на месте» — этот)
   const faces = teeFaceLines(v);
   const teeAt = faces.has(w.endNodeId) ? 'start' : faces.has(w.startNodeId) ? 'end' : null;
@@ -633,6 +643,71 @@ export function setWallLengthChecked(v: Variant, wallId: Id, length: number, anc
     if (slid) return slid;
   }
   return placeWall(v, w, dir, length, anchor, locked);
+}
+
+/**
+ * Сдвинуть место разделения стены на расстояние s от её начала (`jointAt().a`): меняются только длины частей;
+ * проёмы и точки остаются на своих местах — кто оказался за местом разделения, переходит на другую часть.
+ */
+export function slideJoint(v: Variant, nodeId: Id, s0: number): EditResult {
+  const j = jointAt(v, nodeId);
+  if (!j) return { variant: v, error: 'Нельзя: здесь не место разделения прямой стены' };
+  const s = Math.min(j.length - JOINT_MIN, Math.max(JOINT_MIN, s0));
+  if (Math.abs(s - j.s) < 1e-6) return { variant: v };
+  if (j.walls.some((w) => w.lockLength)) return { variant: v, error: 'Нельзя: длина одной из частей стены закреплена (🔒 в панели)' };
+  const at = add(j.a, scale(j.u, s));
+  const ids = new Set(j.walls.map((w) => w.id));
+  const along = (p: Point) => dot(sub(p, j.a), j.u);
+  const next = moveNodes(v, { [nodeId]: at });
+  /** Место на стене (от a) → часть и смещение от её начала. */
+  const hostAt = (k: number): { w: Wall; offset: number } => {
+    const w = j.walls[k <= s ? 0 : 1];
+    const from = next.nodes[w.startNodeId];
+    return { w, offset: Math.abs(k - along(from)) };
+  };
+  const openings = { ...next.openings };
+  for (const o of Object.values(v.openings)) {
+    const c = ids.has(o.wallId) ? openingCenter(v, o) : null;
+    if (!c) continue;
+    const k = along(c);
+    const half = openingTotalWidth(o) / 2;
+    if (s > k - half + 0.5 && s < k + half - 0.5) return { variant: v, error: 'Нельзя: здесь проём — место разделения не может быть внутри него' };
+    const h = hostAt(k);
+    const turned = dirSign(v, o.wallId, j.u) !== dirSign(next, h.w.id, j.u);
+    // створки окна заданы по направлению стены — на часть, нарисованную в обратную сторону, само не переносим
+    if (turned && o.glazing) return { variant: v, error: 'Нельзя: окно оказалось бы на другой части стены — сначала передвиньте окно' };
+    openings[o.id] = { ...o, wallId: h.w.id, offset: h.offset, ...(turned ? turnedOpening(o) : {}) };
+  }
+  const points = { ...next.points };
+  for (const p of Object.values(v.points ?? {})) {
+    if (!p.host || !ids.has(p.host.wallId) || p.host.reveal) continue;
+    const w = v.walls[p.host.wallId];
+    const k = along(v.nodes[w.startNodeId]) + dirSign(v, w.id, j.u) * p.host.offset;
+    const h = hostAt(k);
+    const same = dirSign(v, w.id, j.u) === dirSign(next, h.w.id, j.u);
+    points[p.id] = { ...p, host: { ...p.host, wallId: h.w.id, offset: h.offset, side: same ? p.host.side : p.host.side === 'max' ? 'min' : 'max' } };
+  }
+  return { variant: { ...next, openings, points } };
+}
+
+const dirSign = (v: Variant, wallId: Id, u: Point): 1 | -1 => {
+  const w = v.walls[wallId];
+  return dot(sub(v.nodes[w.endNodeId], v.nodes[w.startNodeId]), u) >= 0 ? 1 : -1;
+};
+
+/** Проём перешёл на часть, нарисованную в обратную сторону: петли, стороны и ниша — те же на плане. */
+function turnedOpening(o: Opening): Partial<Opening> {
+  const side = (x: 'min' | 'max') => (x === 'max' ? 'min' : 'max');
+  const end = (x: 'start' | 'end') => (x === 'start' ? 'end' : 'start');
+  return {
+    hinge: end(o.hinge),
+    swing: side(o.swing),
+    ...(o.dimSide ? { dimSide: side(o.dimSide) } : {}),
+    ...(o.cut?.kind === 'recess' ? { cut: { ...o.cut, side: side(o.cut.side) } } : {}),
+    ...(o.second ? { second: { ...o.second, hinge: end(o.second.hinge) } } : {}),
+    ...(o.trim?.revealSide ? { trim: { ...o.trim, revealSide: side(o.trim.revealSide) } } : {}),
+    ...(o.balconyDoor ? { balconyDoor: { ...o.balconyDoor, side: end(o.balconyDoor.side) } } : {}),
+  };
 }
 
 /**

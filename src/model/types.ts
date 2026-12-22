@@ -198,6 +198,8 @@ export interface Opening {
   leafMaterial?: string;
   /** Коробка, наличники, подоконник: не заданное — типовое значение с пометкой «Требует уточнения» (`openingTrim`). */
   trim?: OpeningTrimSpec;
+  /** Вторая дверь в этом же проёме (22.12.2026): у другой грани толстой стены, открывается от первой (`secondDoor`). */
+  second?: { hinge: 'start' | 'end'; leafStyle?: DoorLeafStyle; leafMaterial?: string };
   /** Отверстие (kind 'hole'): форма; нет — прямоугольник. */
   profile?: OpeningProfile;
   /** Отверстие: сквозное (нет значения) или ниша. */
@@ -451,17 +453,52 @@ export interface EngPoint {
   power?: number;
   /** Свой слой пользователя. */
   layer?: Id;
+  /** Блок в общей рамке: гнёзда слева направо; нет — по типу (model/socketBlock.ts). */
+  sockets?: SocketModule[];
+  /** Что включает каждая клавиша — свои подписи, по номеру клавиши; нет — по привязанным светильникам (`keyText`). */
+  keyLabels?: Record<number, string>;
+  /** Рамка столбиком. */
+  socketsVertical?: boolean;
+  /** Свой размер рамки (22.12.2026); нет — обычный (`frameOf` в model/socketBlock.ts). */
+  frame?: SocketFrame;
   /** Радиатор / конвектор: размеры прибора, мм (нет — по каталогу). */
-  size?: { width: number; height: number };
-  /** Радиатор: подключение (боковое, нижнее, диагональное). */
-  connection?: 'side' | 'bottom' | 'diagonal';
+  size?: { width: number; height: number; depth?: number };
+  /** Щит или шкаф утоплен в стену: на сколько, мм (model/recess.ts); нет — висит на стене. */
+  recess?: number;
+  /** Радиатор, полотенцесушитель: подключение (боковое, нижнее, диагональное; электрический). */
+  connection?: 'side' | 'bottom' | 'diagonal' | 'electric';
+  /** С какой стороны выводы, если стоять лицом к стене; нет — справа (geometry/eng/devicePorts.ts). */
+  portSide?: 'left' | 'right';
   /** Вода, канализация: диаметр трубы, мм. */
   diameter?: number;
   /** Прибор, к которому идёт вывод (подпись: «мойка», «ПММ»). */
   appliance?: string;
   /** Светильник: какие выключатели и клавиши им управляют (model/lightSwitch.ts; проходные — два). */
-  control?: { switchId: Id; key: number }[];
+  control?: LightLink[];
+  /** Сколько ламп в светильнике — делятся между клавишами. */
+  lamps?: number;
+  /** Мастер-выключатель: светильники, которые он не гасит. */
+  masterSkip?: Id[];
+  /** Вывод к прибору (geometry/eng/fixturePoints.ts): едет за ним; own — место задано вручную или вывод уже был. */
+  serves?: { itemId: Id; key: string; own?: boolean };
 }
+
+/** Связь светильника с клавишей; lamps — сколько его ламп включает эта клавиша (нет — все). */
+export interface LightLink {
+  switchId: Id;
+  key: number;
+  lamps?: number;
+}
+
+/** Рамка на одно гнездо: ширина и высота, мм; step — между центрами соседних гнёзд (рамка на несколько длиннее на шаг за каждое). */
+export interface SocketFrame {
+  w: number;
+  h: number;
+  step: number;
+}
+
+/** Гнездо в рамке блока розеток. */
+export type SocketModule = 'power' | 'usb' | 'lan' | 'tv' | 'blank' | 'switch1' | 'switch2' | 'switchPass' | 'dimmer' | 'master';
 
 /** Уровень прокладки трассы: под потолком, в полу (стяжке) или своя высота. */
 export type RouteLevel = 'ceiling' | 'floor' | 'custom';
@@ -663,6 +700,10 @@ export interface ProjectSettings {
   furnitureLimits: boolean;
   /** Высоты точек по умолчанию, мм. */
   engHeights: { socket: number; switch: number; kitchenSocket: number };
+  /** Рамка новых розеток и выключателей, если серия нестандартная; нет — обычная. */
+  engFrame?: SocketFrame;
+  /** Высоту приборов показывать и вводить до их низа (нет — низ) или до верха. */
+  heightFrom?: 'bottom' | 'top';
   /** Трассы: уровень под потолком (от потолка вниз) и в полу (от пола вверх), мм; запас длины, %. */
   routeCeilingGap: number;
   routeFloorLevel: number;
