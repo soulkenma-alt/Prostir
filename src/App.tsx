@@ -79,7 +79,6 @@ export function App() {
       <KitchenPickBanner />
       <BrushStrip />
       <ToolStepStrip />
-      <DialogHost />
       <EstimateHost />
       <RoomMeasureHost />
       <HelpModal />
@@ -87,6 +86,8 @@ export function App() {
       <StartScreen />
       <FirstRunOffer />
       <BackupsDialog />
+      {/* вопрос — поверх любого окна, из которого он задан (последним: у всех окон один z-index) */}
+      <DialogHost />
     </div>
   );
 }

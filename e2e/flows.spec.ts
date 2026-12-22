@@ -28,7 +28,7 @@ for (const d of DEVICES) {
     test('каталог мебели: два представления, поиск раскрывает ветки, пресеты', async ({ page }) => {
       await open(page);
       await page.getByRole('button', { name: 'Мебель', exact: true }).click();
-      await expect(page.getByRole('radio', { name: 'По помещениям' })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'По комнатам' })).toBeVisible();
       await page.getByRole('radio', { name: 'По типу' }).click();
       await expect(page.getByRole('radio', { name: 'По типу' })).toHaveAttribute('aria-checked', 'true');
       await page.getByRole('searchbox', { name: 'Поиск мебели' }).fill('остров');
@@ -82,11 +82,12 @@ for (const d of DEVICES) {
       await page.screenshot({ path: `docs/screens-v2/flow-span-${d.viewport.width}.png` });
     });
 
-    test('инженерия: 14 групп, отопление отдельно, легенда', async ({ page }) => {
+    test('инженерия: 15 групп, раскрыта одна, отопление отдельно, легенда', async ({ page }) => {
       await open(page);
       await page.getByRole('button', { name: 'Инженерия', exact: true }).click();
-      await expect(page.locator('.eng-group-head')).toHaveCount(14);
+      await expect(page.locator('.eng-group-head')).toHaveCount(15);
       await page.locator('.eng-group-head', { hasText: 'Отопление' }).click();
+      await expect(page.locator('.eng-group-body')).toHaveCount(1);
       await expect(page.locator('[data-eng=heating] .eng-item')).toHaveText(['Радиатор', 'Конвектор', 'Терморегулятор отопления']);
       await expect(page.locator('.eng-legend')).toContainText('Отопление');
       await page.screenshot({ path: `docs/screens-v2/flow-eng-${d.viewport.width}.png` });
