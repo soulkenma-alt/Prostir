@@ -170,7 +170,7 @@ export function ConfigGroup({
                         )
                       }
                     >
-                      {s.widthLock ? '🔒' : '🔓'}
+                      <Icon name={s.widthLock ? 'lock' : 'unlock'} size={16} />
                     </button>
                   </div>
                 );

@@ -166,7 +166,7 @@ export function CabinetEditor({ f, sizes, placement }: { f: FurnitureItem; sizes
             onClick={() => setSizesOpen((lastSizes = !sizesOpen))}
             title={`Название, ширина, глубина и высота${f.elevation > 0 ? ` · от пола ${formatLengthWithUnit(f.elevation, unit)}` : ''}`}
           >
-            Размеры
+            Изменить размеры
           </button>
         )}
         {/* развернуть схему для точной правки: панель шире и схема выше (не «+» — им на схеме добавляют детали) */}

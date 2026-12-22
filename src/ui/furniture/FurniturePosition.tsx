@@ -60,12 +60,12 @@ export function FurniturePosition({ id }: { id: Id }) {
 }
 
 const GROUP: { how: GroupAlign; label: string; title: string }[] = [
-  { how: 'left', label: '⇤', title: 'По левому краю' },
-  { how: 'hcenter', label: '↔', title: 'По центру (вертикальная ось)' },
-  { how: 'right', label: '⇥', title: 'По правому краю' },
-  { how: 'top', label: '⤒', title: 'По верхнему краю' },
-  { how: 'vcenter', label: '↕', title: 'По центру (горизонтальная ось)' },
-  { how: 'bottom', label: '⤓', title: 'По нижнему краю' },
+  { how: 'left', label: 'Слева', title: 'По левому краю' },
+  { how: 'hcenter', label: 'По центру', title: 'По центру (вертикальная ось)' },
+  { how: 'right', label: 'Справа', title: 'По правому краю' },
+  { how: 'top', label: 'Сверху', title: 'По верхнему краю' },
+  { how: 'vcenter', label: 'Посередине', title: 'По центру (горизонтальная ось)' },
+  { how: 'bottom', label: 'Снизу', title: 'По нижнему краю' },
 ];
 
 /** Несколько предметов: выровнять по первому выбранному; для двух — зазор между ними. */
@@ -76,7 +76,7 @@ export function FurnitureGroupAlign({ ids }: { ids: Id[] }) {
   return (
     <div className="field">
       <span className="field-label">Выровнять по первому выбранному</span>
-      <div className="segmented wrap">
+      <div className="segmented wrap cols3">
         {GROUP.map((g) => (
           <button key={g.how} onClick={() => alignFurnitureGroup(ids, g.how)} title={g.title}>
             {g.label}

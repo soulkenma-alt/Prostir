@@ -250,7 +250,7 @@ function SectionWidthRow({ f, c, sec }: { f: FurnitureItem; c: CabinetSpec; sec:
           editCabinet(f.id, (x) => setSection(x, sec.id, sec.widthLock ? { widthLock: undefined } : { widthLock: true, width: w }), sec.widthLock ? 'Открепить ширину' : 'Закрепить ширину')
         }
       >
-        {sec.widthLock ? '🔒' : '🔓'}
+        <Icon name={sec.widthLock ? 'lock' : 'unlock'} size={16} />
       </button>
       <p className="muted small" style={{ flexBasis: '100%', margin: 0 }}>
         {sec.width === null ? 'авто — делит остаток ширины' : 'ширина задана'}; соседние секции досчитаются.

@@ -26,6 +26,7 @@ import { ProfileApplyGroup, ProfileLine } from './ProfileUI';
 import { ApplianceHost } from './NichePanels';
 import { AppliancePanel } from './AppliancePanel';
 import { KitchenAppliancePanel } from './KitchenAppliancePanel';
+import { FixturePanel } from './FixturePanel';
 import { FridgeFitPanel, FridgeSurroundTools } from './FridgeFitPanel';
 import { DishwasherModulePanel } from './DishwasherModulePanel';
 import { cabinetOf, type CabinetSpec } from '../../model/cabinet';
@@ -133,6 +134,7 @@ export function FurnitureProps({ ids }: { ids: Id[] }) {
             </button>
           </div>
         )}
+        <FixturePanel id={f.id} />
         <PurchaseFields f={f} set={set} placed />
         <SectionGroup key={f.id}>
           <GoodsShopSection target="furniture" id={f.id} />
@@ -145,6 +147,7 @@ export function FurnitureProps({ ids }: { ids: Id[] }) {
       <SizeFields f={f} set={set} />
       {elevation}
       {kitchenMain}
+      <FixturePanel id={f.id} />
       <SectionGroup key={f.id}>
         {kitchenMore}
         <Section title="Размещение" summary={`поворот ${Math.round(f.rotation)}°`}>
@@ -168,9 +171,9 @@ function SizeFields({ f, set }: { f: FurnitureItem; set: (patch: Partial<Furnitu
         FURNITURE_WIDTHS[f.type] && <WidthPicks value={f.width} widths={FURNITURE_WIDTHS[f.type]} onPick={(width) => set({ width }, 'Ширина предмета')} />
       )}
       <div className="grid3">
-        <LengthField label="Ш" value={f.width} unit={unit} min={50} onCommit={(width) => set({ width }, 'Размер предмета')} />
-        <LengthField label="Г" value={f.depth} unit={unit} min={50} onCommit={(depth) => set({ depth }, 'Размер предмета')} />
-        <LengthField label="В" value={f.height} unit={unit} min={10} onCommit={(height) => set({ height }, 'Размер предмета')} />
+        <LengthField label="Ширина" value={f.width} unit={unit} min={50} onCommit={(width) => set({ width }, 'Размер предмета')} />
+        <LengthField label="Глубина" value={f.depth} unit={unit} min={50} onCommit={(depth) => set({ depth }, 'Размер предмета')} />
+        <LengthField label="Высота" value={f.height} unit={unit} min={10} onCommit={(height) => set({ height }, 'Размер предмета')} />
       </div>
     </>
   );
@@ -194,7 +197,7 @@ export function FurnitureDraftPanel() {
   );
   return (
     <div className="props">
-      <p className="draft-note" title="Уже поставленные предметы не меняются. Esc / ПКМ — отменить.">
+      <p className="draft-note" title="Уже поставленные предметы не меняются. Esc / правая кнопка мыши — отменить.">
         Ещё не на плане — настройте и кликните на плане.
       </p>
       {cabinetOf(d) ? (

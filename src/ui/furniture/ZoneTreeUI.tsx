@@ -123,7 +123,7 @@ export function SplitEditor({ f, c, sec, z, H, W, part }: { f: FurnitureItem; c:
                 title={col.lock ? 'Ширина закреплена — нажмите, чтобы снять фиксацию' : 'Закрепить ширину колонки'}
                 onClick={() => run((zs) => setColWidth(zs, col.id, col.lock ? null : Math.round(b.x1 - b.x0), !col.lock), col.lock ? 'Снять фиксацию ширины' : 'Закрепить ширину')}
               >
-                {col.lock ? '🔒' : '🔓'}
+                <Icon name={col.lock ? 'lock' : 'unlock'} size={16} />
               </button>
             </div>
             {[...S.boxes].reverse().map((bz) => {
@@ -151,7 +151,7 @@ export function SplitEditor({ f, c, sec, z, H, W, part }: { f: FurnitureItem; c:
                         run((zs) => (q.lock ? patchInTree(zs, q.id, { lock: undefined }) : setColZoneHeight(zs, q.id, Math.round(h), true)), q.lock ? 'Снять фиксацию высоты' : 'Закрепить высоту')
                       }
                     >
-                      {q.lock ? '🔒' : '🔓'}
+                      <Icon name={q.lock ? 'lock' : 'unlock'} size={16} />
                     </button>
                     <button
                       className="ct-lock"
@@ -324,7 +324,7 @@ export function NestedZonePanel({ f, sec, at }: { f: FurnitureItem; sec: Section
           aria-label={z.lock ? 'Открепить высоту' : 'Закрепить высоту'}
           onClick={() => run((zs) => (z.lock ? patchInTree(zs, z.id, { lock: undefined }) : setColZoneHeight(zs, z.id, Math.round(at.h), true)), z.lock ? 'Открепить высоту' : 'Закрепить высоту')}
         >
-          {z.lock ? '🔒' : '🔓'}
+          <Icon name={z.lock ? 'lock' : 'unlock'} size={16} />
         </button>
       </div>
       <div className="zone-sub muted small">
@@ -345,7 +345,7 @@ export function NestedZonePanel({ f, sec, at }: { f: FurnitureItem; sec: Section
           aria-label={col.lock ? 'Открепить ширину колонки' : 'Закрепить ширину колонки'}
           onClick={() => run((zs) => setColWidth(zs, col.id, col.lock ? null : Math.round(at.colW ?? at.w), !col.lock), col.lock ? 'Снять фиксацию ширины' : 'Закрепить ширину')}
         >
-          {col.lock ? '🔒' : '🔓'}
+          <Icon name={col.lock ? 'lock' : 'unlock'} size={16} />
         </button>
       </div>
       <div className="zone-actions">

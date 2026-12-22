@@ -307,7 +307,7 @@ function Segment({ s, n, unit }: { s: PlanSegment; n: number; unit: ReturnType<t
             title={p.slot.locked ? 'Ширина закреплена — открепить (будет подгоняться)' : 'Закрепить ширину'}
             onClick={() => run({ op: 'lock', id: p.slot.id, locked: !p.slot.locked })}
           >
-            {p.slot.locked ? '🔒' : '🔓'}
+            <Icon name={p.slot.locked ? 'lock' : 'unlock'} size={16} />
           </button>
           <button className="ct-lock" title="Раньше в ряду" disabled={i === 0} onClick={() => run({ op: 'move', id: p.slot.id, dir: -1 })}>
             ←

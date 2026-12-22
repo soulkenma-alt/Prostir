@@ -85,7 +85,7 @@ export function CountertopProps({ id }: { id: Id }) {
         </Section>
         <Section title="Стороны" summary="длины и закрепления">
           <div className="field">
-            <span className="field-label">Стороны: 📌 — на месте (длина может меняться), 🔒 — длина</span>
+            <span className="field-label">Стороны: булавка — на месте (длина может меняться), замок — длина</span>
             <div className="segmented">
               {(['auto', 'start', 'end'] as const).map((f) => (
                 <button aria-pressed={!!(from === f)} key={f} className={from === f ? 'active' : ''} onClick={() => setFrom(f)} title="Какой конец двигается при вводе длины">
@@ -117,7 +117,7 @@ export function CountertopProps({ id }: { id: Id }) {
                   📌
                 </button>
                 <button aria-pressed={!!lk.len} className={`ct-lock ${lk.len ? 'active' : ''}`} onClick={() => toggleCtEdgeLock(id, k, 'len')} title="Закрепить длину стороны">
-                  🔒
+                  <Icon name="lock" size={16} />
                 </button>
               </div>
             );

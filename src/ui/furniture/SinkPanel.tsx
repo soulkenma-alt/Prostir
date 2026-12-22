@@ -57,8 +57,7 @@ function SinkBody({ f, c, unit, v }: { f: FurnitureItem; c: CabinetSpec; unit: R
       {pl.link === 'ok' ? (
         <div className="field">
           <p className="small">
-            По вырезу «мойка» столешницы «{pl.countertop?.name}»: {mm(pl.width)} × {mm(pl.depth)} мм, центр{' '}
-            {mm(pl.x) === 0 ? 'по центру шкафа' : `${mm(pl.x) > 0 ? 'правее' : 'левее'} центра на ${Math.abs(mm(pl.x))} мм`}. Сдвинули вырез — мойка и объёмы под ней пересчитаются.
+            По вырезу «мойка» столешницы «{pl.countertop?.name}»: {mm(pl.width)} × {mm(pl.depth)} мм, {mm(pl.x) === 0 ? 'по центру шкафа' : `от левого края шкафа ${mm(f.width / 2 + pl.x - pl.width / 2)} мм`}. Сдвинули вырез — мойка и объёмы под ней пересчитаются.
           </p>
           {mm(pl.x) !== 0 && sink.link && (
             <button className="small-btn" onClick={() => centerCutoutOnCabinet(sink.link!.countertopId, sink.link!.cutoutId)}>
@@ -73,7 +72,7 @@ function SinkBody({ f, c, unit, v }: { f: FurnitureItem; c: CabinetSpec; unit: R
         <>
           {pl.link === 'missing' && <p className="warn-text small">Связанный вырез мойки больше не найден — мойка по своим размерам.</p>}
           <div className="grid2">
-            <LengthField label="Центр от центра шкафа" value={sink.x} unit={unit} min={-5000} onCommit={(x) => patchSink(f.id, { x }, 'Положение мойки')} />
+            <LengthField label="От левого края шкафа" value={f.width / 2 + sink.x - sink.width / 2} unit={unit} min={-5000} onCommit={(d) => patchSink(f.id, { x: d - f.width / 2 + sink.width / 2 }, 'Положение мойки')} />
             <LengthField label="Ширина мойки" value={sink.width} unit={unit} min={200} onCommit={(width) => patchSink(f.id, { width }, 'Размер мойки')} />
             <LengthField label="Глубина мойки (в плане)" value={sink.depth} unit={unit} min={200} onCommit={(depth) => patchSink(f.id, { depth }, 'Размер мойки')} />
           </div>
@@ -111,11 +110,11 @@ function SinkBody({ f, c, unit, v }: { f: FurnitureItem; c: CabinetSpec; unit: R
                 onCommit={(w) => setBox(vol, { x0: (vol.box.x0 + vol.box.x1) / 2 - w / 2, x1: (vol.box.x0 + vol.box.x1) / 2 + w / 2 })}
               />
               <LengthField
-                label="Центр от центра шкафа"
-                value={(vol.box.x0 + vol.box.x1) / 2}
+                label="От левого края шкафа"
+                value={f.width / 2 + vol.box.x0}
                 unit={unit}
                 min={-5000}
-                onCommit={(cx) => setBox(vol, { x0: cx - (vol.box.x1 - vol.box.x0) / 2, x1: cx + (vol.box.x1 - vol.box.x0) / 2 })}
+                onCommit={(d) => setBox(vol, { x0: d - f.width / 2, x1: d - f.width / 2 + vol.box.x1 - vol.box.x0 })}
               />
               <LengthField label="Глубина от задней стенки" value={vol.box.y1 - vol.box.y0} unit={unit} min={20} onCommit={(d) => setBox(vol, { y1: vol.box.y0 + d })} />
               <LengthField label="Низ от пола" value={vol.box.z0} unit={unit} min={0} onCommit={(z0) => setBox(vol, { z0, z1: Math.max(z0 + 20, vol.box.z1) })} />

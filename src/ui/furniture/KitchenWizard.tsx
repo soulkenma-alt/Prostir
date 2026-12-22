@@ -1669,7 +1669,7 @@ function miniPlanSvg(v: Variant, c: SmartCandidate, n: KitchenNeeds, tier: TierV
       {shown.map(({ f, ghost }) =>
         !ghost && (locked.has(f.id) || c.plan.kept.includes(f.id)) ? (
           <text key={`l${f.id}`} x={f.x} y={f.y - Math.min(f.width, f.depth) / 4} fontSize={m / 30} textAnchor="middle" pointerEvents="none">
-            🔒
+            <Icon name="lock" size={16} />
           </text>
         ) : null,
       )}

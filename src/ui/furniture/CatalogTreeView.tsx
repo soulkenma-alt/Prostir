@@ -213,7 +213,7 @@ export function CatalogTreeView({ query, card, pick, toolBody, kitchenBar }: Pro
         <div className="segmented tree-views" role="radiogroup" aria-label="Представление каталога">
           {(
             [
-              ['rooms', 'По помещениям'],
+              ['rooms', 'По комнатам'],
               ['types', 'По типу'],
             ] as const
           ).map(([id, label]) => (

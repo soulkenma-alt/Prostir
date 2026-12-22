@@ -240,7 +240,7 @@ export function ZonePanel({
                     aria-label={`${z.lock ? 'Открепить' : 'Закрепить'} высоту фасада: ${name}`}
                     aria-pressed={!!z.lock}
                   >
-                    {z.lock ? '🔒' : '🔓'}
+                    <Icon name={z.lock ? 'lock' : 'unlock'} size={16} />
                   </button>
                   <button
                     className="ct-lock"
@@ -450,7 +450,7 @@ function NotchFields({ f, sec, z, unit }: { f: FurnitureItem; sec: SectionSpec; 
             <LengthField label="Ширина выемки" value={n.width} unit={unit} min={40} onCommit={(width) => set({ width })} />
             <LengthField label="Глубина от задней стенки" value={n.depth} unit={unit} min={20} onCommit={(depth) => set({ depth })} />
             <LengthField label="Высота (сверху)" value={n.height} unit={unit} min={20} onCommit={(height) => set({ height })} />
-            <LengthField label="Центр от центра шкафа" value={n.x} unit={unit} min={-5000} onCommit={(x) => set({ x })} />
+            <LengthField label="От левого края шкафа" value={f.width / 2 + n.x - n.width / 2} unit={unit} min={0} onCommit={(d) => set({ x: d - f.width / 2 + n.width / 2 })} />
           </div>
           <button className="small-btn" onClick={() => setDrawerNotch(f.id, sec.id, z.id, 'auto')} title="Выемка вокруг сифона и измельчителя с запасом 30 мм">
             По сифону
