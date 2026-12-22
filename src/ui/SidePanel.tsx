@@ -1,3 +1,7 @@
+import { HeightFromSwitch } from './EngPanels';
+import { SystemLayers } from './LayersPanel';
+import { jointAt, wallStops } from '../geometry/walls/wallJoint';
+import { slideJointAction } from '../commands/actions';
 import { WindowFillSection } from './WindowFill';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { MaterialProps } from './FinishPanels';
@@ -30,7 +34,7 @@ import {
 } from '../commands/actions';
 import { dist } from '../geometry/vec';
 import { corners } from '../geometry/walls/corners';
-import { getActiveVariant, LAYER_IDS, LAYER_NAMES } from '../model/factory';
+import { getActiveVariant } from '../model/factory';
 import { formatLength, formatLengthWithUnit } from '../model/units';
 import { stepNeighbor, wallAngleDeg, type WallAnchor } from '../model/ops';
 import { partnersOf } from '../geometry/walls/pairs';
@@ -257,6 +261,8 @@ function WallProps({ ids }: { ids: Id[] }) {
   const kinds = new Set(walls.map((w) => (w.demolish ? 'demolish' : w.kind)));
   const kindValue = kinds.size === 1 ? [...kinds][0] : '';
 
+  // часть разделённой стены: длина двигает место разделения
+  const jointNodes = single ? [first.startNodeId, first.endNodeId].filter((n) => jointAt(v, n)) : [];
   const lengthField = single && (
     <>
       {!boundary && <RunLengths id={first.id} />}
@@ -266,7 +272,7 @@ function WallProps({ ids }: { ids: Id[] }) {
         unit={unit}
         onCommit={(mm) => changeWallLength(first.id, mm)}
       />
-      <AnchorPicker />
+      {jointNodes.length ? jointNodes.map((n) => <JointPlace key={n} id={n} />) : <AnchorPicker />}
     </>
   );
   return (
@@ -368,8 +374,8 @@ function WallProps({ ids }: { ids: Id[] }) {
           </Section>
         )}
         {single && !boundary && (
-          <Section title="Ограничения" summary={[first.lockLength ? '🔒 длина' : '', first.rel ? (first.rel.kind === 'parallel' ? '∥' : '⊥') : ''].filter(Boolean).join(' · ') || 'нет'}>
-            <Check label="🔒 Закрепить длину" checked={!!first.lockLength} onChange={() => toggleLengthLock(first.id)} />
+          <Section title="Ограничения" summary={[first.lockLength ? 'длина закреплена' : '', first.rel ? (first.rel.kind === 'parallel' ? '∥' : '⊥') : ''].filter(Boolean).join(' · ') || 'нет'}>
+            <Check label="Закрепить длину" checked={!!first.lockLength} onChange={() => toggleLengthLock(first.id)} />
             <RelationInfo id={first.id} />
           </Section>
         )}
@@ -631,8 +637,54 @@ function NodeProps({ id }: { id: Id }) {
   const corner = corners(v, project.settings.lock90).get(id);
   return (
     <div className="props">
+      <JointPlace id={id} lengths />
       <NodeXY id={id} />
       {corner && <CornerAngle id={id} angleDeg={corner.angleDeg} locked={corner.locked} right={corner.right} />}
+    </div>
+  );
+}
+
+/** Место разделения стены: длины частей и выравнивание по линиям соседних стен (22.12.2026). */
+function JointPlace({ id, lengths }: { id: Id; lengths?: boolean }) {
+  const project = useEditor((s) => s.project);
+  const v = getActiveVariant(project);
+  const j = jointAt(v, id);
+  if (!j) return null;
+  const unit = project.settings.unit;
+  const horizontal = Math.abs(j.u.x) >= Math.abs(j.u.y);
+  const word = (d: number) => (horizontal ? (d * j.u.x > 0 ? 'Вправо' : 'Влево') : d * j.u.y > 0 ? 'Вниз' : 'Вверх');
+  const near = wallStops(
+    v,
+    j.a,
+    j.b,
+    j.walls.map((w) => w.id),
+  )
+    .map((x) => ({ ...x, d: x.s - j.s }))
+    .filter((x) => Math.abs(x.d) >= 0.05)
+    .sort((x, y) => Math.abs(x.d) - Math.abs(y.d))
+    .slice(0, 4);
+  return (
+    <div className="field">
+      <span className="field-label">Место разделения стены</span>
+      {lengths && (
+        <div className="dim-fields">
+          <LengthField label={`${horizontal ? 'Слева' : 'Сверху'} · толщина ${formatLength(j.walls[0].thickness, unit)}`} value={j.s} unit={unit} min={10} onCommit={(s) => slideJointAction(id, s)} />
+          <LengthField label={`${horizontal ? 'Справа' : 'Снизу'} · толщина ${formatLength(j.walls[1].thickness, unit)}`} value={j.length - j.s} unit={unit} min={10} onCommit={(s) => slideJointAction(id, j.length - s)} />
+        </div>
+      )}
+      {near.length > 0 && (
+        <>
+          <span className="muted small">Выровнять по соседней стене:</span>
+          <div className="btn-row">
+            {near.map((x) => (
+              <button key={x.s} onClick={() => slideJointAction(id, x.s)}>
+                {word(x.d)} на&nbsp;{formatLength(Math.abs(x.d), unit)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="muted small">Точку можно тянуть мышью вдоль стены: она встаёт на линии соседних стен. Углы комнаты остаются на месте.</p>
     </div>
   );
 }
@@ -731,28 +783,7 @@ export function UnderlaySettings() {
 }
 
 export function LayersList() {
-  const layers = useEditor((s) => s.project.layers);
-  return (
-    <table className="layers">
-      <tbody>
-        {LAYER_IDS.map((id) => (
-          <tr key={id}>
-            <td>{LAYER_NAMES[id]}</td>
-            <td>
-              <button className={`icon ${layers[id].visible ? 'on' : ''}`} title="Показать/скрыть" onClick={() => setLayer(id, { visible: !layers[id].visible })}>
-                {layers[id].visible ? '👁' : '—'}
-              </button>
-            </td>
-            <td>
-              <button className={`icon ${layers[id].locked ? 'on' : ''}`} title="Заблокировать" onClick={() => setLayer(id, { locked: !layers[id].locked })}>
-                {layers[id].locked ? '🔒' : '🔓'}
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  return <SystemLayers />;
 }
 
 /** Настройки: план и размеры. */
@@ -799,6 +830,8 @@ export function PlanSettings() {
         min={100}
         onCommit={(planCutHeight) => setSettings({ planCutHeight })}
       />
+      <span className="field-label">Высоту розеток, радиаторов и других приборов мерить от пола</span>
+      <HeightFromSwitch />
     </div>
   );
 }

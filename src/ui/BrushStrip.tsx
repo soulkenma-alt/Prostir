@@ -36,7 +36,7 @@ export function BrushStrip() {
           )}
         </>
       )}
-      <button className="brush-strip-stop" onClick={stopBrush} title="Выключить (Esc / ПКМ)">
+      <button className="brush-strip-stop" onClick={stopBrush} title="Выключить (Esc / правая кнопка мыши)">
         Стоп
       </button>
     </div>

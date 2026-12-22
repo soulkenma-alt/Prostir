@@ -52,9 +52,10 @@ export function BackupsDialog() {
         message: `Открыть версию «${m.name}» (${when(m.at)})? Текущий план тоже сохранится в резервные версии.`,
         onConfirm: () => {
           void (async () => {
+            // сначала прочитать: версия, с которой начинается вытеснение старых, могла бы удалиться при записи текущей
+            const p = await loadBackup(m.id).catch(() => null);
+            if (!p) return flash('Версия не открылась: запись не найдена или повреждена');
             await backupCurrent('перед открытием версии');
-            const p = await loadBackup(m.id);
-            if (!p) return flash('Версия не найдена');
             loadProject(p);
             close();
             flash(`Открыта версия: ${when(m.at)}`);

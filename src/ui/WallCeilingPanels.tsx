@@ -152,25 +152,26 @@ export function WallSideFinish({ wallId }: { wallId: Id }) {
       {list.map((w, i) => (
         <WallFinishCard key={w.id} w={w} area={pcs.get(w.id)?.area ?? 0} first={i === 0} last={i === list.length - 1} fromX={frame.from} />
       ))}
-      <div className="floor-actions">
+      <span className="field-label">Добавить отделку</span>
+      <div className="floor-actions cols3">
         <button onClick={() => applyToWall(wallId, [side], list.find((w) => w.region.kind === 'full')?.materialId ?? def)} title="Основная отделка всей стороны (прежняя основная заменяется)">
-          + Вся сторона
+          Вся сторона
         </button>
         <button
           onClick={() => addWallFinish(wallId, side, { kind: 'band', from: 850, to: 1450 }, 'std-wallTile', { apron: roomType === 'kitchen' || roomType === 'kitchenLiving' })}
           title="Полоса по высоте: фартук, панели низа"
         >
-          + Полоса
+          Полоса
         </button>
         <button onClick={() => addWallFinish(wallId, side, { kind: 'rect', x0: frame.from + 200, x1: frame.from + 1200, y0: 900, y1: 1900 }, def)} title="Прямоугольный участок (акцент, панно)">
-          + Участок
+          Участок
         </button>
       </div>
       <div className="floor-actions">
         <button onClick={() => applyToWall(wallId, ['min', 'max'], list.find((w) => w.region.kind === 'full')?.materialId ?? def)} title="Основная отделка с обеих сторон стены">
           Обе стороны стены
         </button>
-        <button onClick={() => openElevation(wallId)}>▭ Развёртка</button>
+        <button onClick={() => openElevation(wallId)}>Развёртка</button>
       </div>
     </div>
   );

@@ -1,3 +1,9 @@
+import { keyLines } from '../model/lightSwitch';
+import { devicePorts, portsText } from '../geometry/eng/devicePorts';
+import { pointBody, pointShort } from '../model/pointLook';
+import { nicheOf } from '../model/pointNiche';
+import type { HeightFrom } from '../model/pointSize';
+import { frameOf, moduleKeys, socketsOf } from '../model/socketBlock';
 import { sashMarks } from '../model/windowLayout';
 // Развёртка стены (ТЗ 29.11.2026, п. 61): рабочая область вида «Развёртка». Рисунок — из geometry/elevation (те же данные,
 // что план и 3D); выбор — общий (Selection); в «Проектировании» перетаскивание меняет общую модель одной записью истории:
@@ -8,7 +14,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { brushPick, stopBrush } from '../commands/brushActions';
 import { Circle, Group, Layer, Line, Rect, Shape, Stage, Text } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { buildElevation, roomSequence, type ElevItem, type ElevWall, type ElevationView } from '../geometry/elevation';
+import { beyond, buildElevation, roomSequence, type ElevItem, type ElevWall, type ElevationView } from '../geometry/elevation';
 import { getDerived } from '../geometry/derived';
 import { pointLayer } from '../model/eng';
 import { pointType, SYSTEM_COLORS } from '../model/engCatalog';
@@ -17,6 +23,7 @@ import { groupMembers } from '../model/items';
 import { formatLength } from '../model/units';
 import { layerLocked, visibleVariant } from '../model/userLayers';
 import type { Variant } from '../model/types';
+import { itemSnap, itemSnapZ, snapGuides } from '../geometry/elevationSnap';
 import { COLORS, FONT } from '../render/style';
 import { flash, setSelection, useEditor, type ElevDraw, type ElevationTarget, type Selection } from '../store/editor';
 import { setViewMode } from './workspace';
@@ -337,7 +344,12 @@ export function WallElevationArea() {
       dx = Math.max(w.x0 - it.x0, Math.min(w.x0 + w.length - it.x1, dx));
       dz = Math.max(-it.z0, dz);
     }
-    setDrag({ ...drag, dx: snap(dx), dz: snap(dz), moved });
+    // проём и точка — к краям и центрам остальных на этой стене (ниша — по центру окна), Alt — свободно (22.12.2026)
+    const others = it ? ev.items.filter((x) => x.wall === it.wall && x.key !== it.key && !x.clipped) : [];
+    const near = it && !e.evt.altKey && (it.kind === 'opening' || it.kind === 'point') ? itemSnap(it, others, dx, 10 / vw.scale) : null;
+    // розетка и выключатель — и по высоте: низ к низу соседних
+    const nearZ = it && !e.evt.altKey && it.kind === 'point' && !(e.evt.shiftKey && dz === 0) ? itemSnapZ(it, others, dz, 10 / vw.scale) : null;
+    setDrag({ ...drag, dx: near ?? snap(dx), dz: nearZ ?? snap(dz), moved });
   };
   const onUp = () => {
     pan.current = null;
@@ -382,6 +394,16 @@ export function WallElevationArea() {
     setView({ scale, ox: pos.x - (pos.x - vw.ox) * r, oy: pos.y - (pos.y - vw.oy) * r });
   };
 
+  const dragged = drag?.moved ? ev.items.find((x) => x.key === drag.key && (x.kind === 'opening' || x.kind === 'point')) : undefined;
+  const dragGuides =
+    dragged && drag
+      ? snapGuides(
+          dragged,
+          ev.items.filter((x) => x.wall === dragged.wall && x.key !== dragged.key && !x.clipped),
+          drag.dx,
+          allowZ(dragged, v) ? drag.dz : 0,
+        )
+      : [];
   const sel = items.find((it) => selected(it) && (it.kind !== 'furniture' || !it.host)) ?? null;
 
   return (
@@ -480,6 +502,16 @@ export function WallElevationArea() {
           <Line points={[sx(0) - 20, sy(0), sx(ev.width) + 20, sy(0)]} stroke={COLORS.wallEdge} strokeWidth={2} listening={false} />
           <VDim x={sx(0) - 18} y0={sy(0)} y1={sy(ev.walls[0].height)} text={formatLength(ev.walls[0].height, unit)} />
 
+          {/* направляющие выравнивания при переносе проёма или точки */}
+          {dragGuides.map((g, i) => (
+            <Line
+              key={`sg${i}`}
+              points={g.x !== undefined ? [sx(g.x), sy(g.a) + 12, sx(g.x), sy(g.b) - 12] : [sx(g.a) - 12, sy(g.z!), sx(g.b) + 12, sy(g.z!)]}
+              stroke={COLORS.align}
+              strokeWidth={1.5}
+              listening={false}
+            />
+          ))}
           {/* предметы: дальние от зрителя (у стены) — раньше */}
           {items.map((it) => {
             const o = off(it);
@@ -537,12 +569,51 @@ export function WallElevationArea() {
               const p = v.points[it.id];
               const pt = p ? pointType(p.type) : undefined;
               const color = pt ? SYSTEM_COLORS[pt.system] : COLORS.furniture;
-              const r = Math.max(5, ((it.x1 - it.x0) / 2) * vw.scale);
+              const ms = p ? socketsOf(p) : null;
+              const n = ms?.length ?? 1;
+              const r = Math.max(5, (Math.min(it.x1 - it.x0, it.z1 - it.z0) / 2) * vw.scale);
+              const body = p ? pointBody(p) : null;
+              const [hw, hh] = body ? [w / 2, h / 2] : p?.socketsVertical ? [r, Math.max(r, h / 2)] : [Math.max(r, w / 2), r];
               return (
                 <Group key={it.key} onPointerDown={down}>
-                  <Rect x={x + w / 2 - r} y={y + h / 2 - r} width={2 * r} height={2 * r} fill="#ffffff" stroke={on ? COLORS.selection : color} strokeWidth={on ? 2.5 : 1.5} cornerRadius={2} />
-                  <Circle x={x + w / 2} y={y + h / 2} radius={r * 0.35} fill={color} listening={false} />
-                  {pt?.tag && <Text x={x + w / 2 + r + 2} y={y + h / 2 - 6} text={pt.tag} fontSize={11} fontFamily={FONT} fill={color} listening={false} />}
+                  <Rect x={x + w / 2 - hw} y={y + h / 2 - hh} width={2 * hw} height={2 * hh} fill="#ffffff" stroke={on ? COLORS.selection : color} strokeWidth={on ? 2.5 : 1.5} cornerRadius={2} />
+                  {Array.from({ length: n }, (_, i) => {
+                    const k = (i - (n - 1) / 2) * (p ? frameOf(p).step : 71) * vw.scale;
+                    const c = !ms || ms[i] === 'power' || ms[i] === 'usb' ? color : moduleKeys(ms[i]) ? SYSTEM_COLORS.light : SYSTEM_COLORS.lowvoltage;
+                    return body || ms?.[i] === 'blank' ? null : (
+                      <Circle key={i} x={x + w / 2 + (p?.socketsVertical ? 0 : k)} y={y + h / 2 + (p?.socketsVertical ? k : 0)} radius={r * 0.35} fill={c} listening={false} />
+                    );
+                  })}
+                  {p &&
+                    body &&
+                    devicePorts(p).map((q) => {
+                      // точка прибора по высоте — над низом рисунка
+                      const zero = y + h + (body.z0 * h) / body.h;
+                      const X = (k: number) => x + w / 2 + k * vw.scale;
+                      const Z = (k: number) => zero - k * vw.scale;
+                      const c = SYSTEM_COLORS[q.system];
+                      return (
+                        <Group key={q.name} listening={false}>
+                          <Line points={[X(q.fx), Z(q.fz), X(q.x), Z(q.z)]} stroke={c} strokeWidth={2} />
+                          <Circle x={X(q.x)} y={Z(q.z)} radius={4} fill={c} stroke="#ffffff" strokeWidth={1} />
+                        </Group>
+                      );
+                    })}
+                  {[...(p && pointShort(p) ? [pointShort(p)] : pt?.tag ? [pt.tag] : []), ...(p ? keyLines(v, p) : []), ...(p ? [portsText(p, (k) => formatLength(k, unit))].filter(Boolean) : [])].map(
+                    (text, i, all) => (
+                      <Text
+                        key={`t${i}`}
+                        x={x + w / 2 + hw + 4}
+                        y={y + h / 2 + (on ? 4 + i * 13 : (i - all.length / 2) * 13)}
+                        text={text}
+                        fontSize={11}
+                        fontFamily={FONT}
+                        fill={color}
+                        wrap="none"
+                        listening={false}
+                      />
+                    ),
+                  )}
                 </Group>
               );
             }
@@ -593,7 +664,18 @@ export function WallElevationArea() {
               listening={false}
             />
           )}
-          {sel && !draw && <SelectionDims ev={ev} it={sel} o={off(sel)} sx={sx} sy={sy} unit={unit} />}
+          {sel && !draw && (
+            <SelectionDims
+              niche={sel.kind === 'point' && v.points[sel.id] ? (ev.items.find((x) => x.key === `o:${nicheOf(v, v.points[sel.id])?.openingId}`) ?? null) : null}
+              from={project.settings.heightFrom}
+              ev={ev}
+              it={sel}
+              o={off(sel)}
+              sx={sx}
+              sy={sy}
+              unit={unit}
+            />
+          )}
           {draw?.mode === 'outline' && (
             <Group listening={false}>
               <Line points={[...pts, ...(cursor ? [cursor] : [])].flatMap((p) => [sx(p.x), sy(p.z)])} stroke={COLORS.selection} strokeWidth={1.5} dash={[6, 4]} />
@@ -609,13 +691,13 @@ export function WallElevationArea() {
         {draw?.mode === 'place'
           ? `Кликните по стене — там будет центр ${draw.niche ? 'ниши (с этой стороны стены)' : 'отверстия'}. Esc — отмена. `
           : draw?.mode === 'outline'
-            ? `Контур ${draw.openingId ? 'отверстия' : draw.niche ? 'новой ниши' : 'нового отверстия'}: кликайте по точкам (шаг 10 мм), замкнуть — клик по первой точке или Enter; Backspace / ПКМ — убрать точку, Esc — отмена. `
+            ? `Контур ${draw.openingId ? 'отверстия' : draw.niche ? 'новой ниши' : 'нового отверстия'}: кликайте по точкам (шаг 10 мм), замкнуть — клик по первой точке или Enter; Backspace / правая кнопка мыши — убрать точку, Esc — отмена. `
             : draw?.mode === 'region'
               ? 'Протяните рамку по стене — новая область отделки (во всю длину — полоса, во всю высоту — участок). Esc — отмена. '
               : !design
-                ? 'Клик по отделке — выбрать область; тяните её края, углы или саму область (шаг 10 мм, Shift — по одной оси, Esc / ПКМ — отмена). '
-                : 'Перетащите мебель, точку или проём: вдоль стены и по высоте (Shift — по одной оси, Esc / ПКМ — отмена). '}
-        <span className="hide-sm">Колесо — масштаб, ПКМ — сдвиг.</span>
+                ? 'Клик по отделке — выбрать область; тяните её края, углы или саму область (шаг 10 мм, Shift — по одной оси, Esc / правая кнопка мыши — отмена). '
+                : 'Перетащите мебель, точку или проём: вдоль стены и по высоте (Shift — по одной оси, Esc / правая кнопка мыши — отмена). '}
+        <span className="hide-sm">Колесо — масштаб, правая кнопка мыши — сдвиг.</span>
         <span className="show-sm">Палец по пустому месту — сдвиг, − + — масштаб.</span>
       </div>
     </div>
@@ -715,6 +797,8 @@ function SelectionDims({
   sx,
   sy,
   unit,
+  niche,
+  from,
 }: {
   ev: ElevationView;
   it: ElevItem;
@@ -722,17 +806,33 @@ function SelectionDims({
   sx: (x: number) => number;
   sy: (z: number) => number;
   unit: Parameters<typeof formatLength>[1];
+  /** Прибор стоит в нише — размеры до её краёв. */
+  niche: ElevItem | null;
+  /** До какого края меряют высоту. */
+  from?: HeightFrom;
 }) {
   const w = ev.walls[it.wall];
+  // как на плане и в свойствах: вдоль стены до краёв предмета, высота — до его низа или верха (настройка), не до середины
   const x0 = it.x0 + o.dx;
   const x1 = it.x1 + o.dx;
   const z0 = it.z0 + o.dz;
   const z1 = it.z1 + o.dz;
   const out: ReactNode[] = [];
   const ym = sy((z0 + z1) / 2);
-  if (x0 - w.x0 > 1) out.push(<HDim key="l" x0={sx(w.x0)} x1={sx(x0)} y={ym} text={formatLength(x0 - w.x0, unit)} accent />);
-  if (w.x0 + w.length - x1 > 1) out.push(<HDim key="r" x0={sx(x1)} x1={sx(w.x0 + w.length)} y={ym} text={formatLength(w.x0 + w.length - x1, unit)} accent />);
-  if (z0 > 1) out.push(<VDim key="b" x={sx((x0 + x1) / 2)} y0={sy(0)} y1={sy(z0)} text={formatLength(z0, unit)} accent />);
+  // прибор ещё в своей нише (не вынесли при переносе)
+  const box = niche && x0 >= niche.x0 - 1 && x1 <= niche.x1 + 1 && z0 >= niche.z0 - 1 && z1 <= niche.z1 + 1 ? niche : null;
+  // показана часть стены — расстояние всё равно до угла комнаты
+  const more = beyond(ev, w);
+  const text = (d: number, extra: number) => (extra > 1 ? `${formatLength(d + extra, unit)} от угла` : formatLength(d, unit));
+  if (box) {
+    if (x0 - box.x0 > 1) out.push(<HDim key="l" x0={sx(box.x0)} x1={sx(x0)} y={ym} text={formatLength(x0 - box.x0, unit)} accent />);
+    if (box.x1 - x1 > 1) out.push(<HDim key="r" x0={sx(x1)} x1={sx(box.x1)} y={ym} text={formatLength(box.x1 - x1, unit)} accent />);
+  }
+  if (!box && x0 - w.x0 > 1) out.push(<HDim key="l" x0={sx(w.x0)} x1={sx(x0)} y={ym} text={text(x0 - w.x0, more.left)} accent />);
+  if (!box && w.x0 + w.length - x1 > 1) out.push(<HDim key="r" x0={sx(x1)} x1={sx(w.x0 + w.length)} y={ym} text={text(w.x0 + w.length - x1, more.right)} accent />);
+  const top = from === 'top';
+  if (z0 > 1 || top) out.push(<VDim key="b" x={top ? sx(x0) - 10 : sx((x0 + x1) / 2)} y0={sy(0)} y1={sy(top ? z1 : z0)} text={formatLength(top ? z1 : z0, unit)} accent />);
+  if (it.kind === 'point') out.push(<HDim key="w" x0={sx(x0)} x1={sx(x1)} y={sy(it.z1 + o.dz) - 12} text={formatLength(x1 - x0, unit)} accent />);
   if (it.kind !== 'point') {
     out.push(<HDim key="w" x0={sx(x0)} x1={sx(x1)} y={sy(z1) - 12} text={formatLength(x1 - x0, unit)} accent />);
     out.push(<VDim key="h" x={sx(x1) + 12} y0={sy(z0)} y1={sy(z1)} text={formatLength(z1 - z0, unit)} accent />);

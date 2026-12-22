@@ -1,6 +1,6 @@
 // Первый экран (разбор «Отделки», этап 4): «Продолжить проект» (если есть план), «Открыть пример», «Нарисовать комнату», «Открыть проект».
 // Показывается при запуске один раз; «Больше не показывать» — только для пустого плана (uiPrefs.startScreen).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { isSampleProject } from '../model/sampleProject';
 import { getActiveVariant } from '../model/factory';
 import { useEditor } from '../store/editor';
@@ -15,7 +15,11 @@ export function StartScreen() {
   const lesson = useEditor((s) => s.lesson);
   const empty = Object.keys(getActiveVariant(project).walls).length === 0;
   const [show, setShow] = useState(() => !shownThisRun && (empty || loadPrefs().startScreen !== false));
-  if (!show || lesson) return null;
+  const visible = show && !lesson;
+  useEffect(() => {
+    useEditor.setState({ startOpen: visible });
+  }, [visible]);
+  if (!visible) return null;
   const close = (fn?: () => void) => {
     shownThisRun = true;
     setShow(false);

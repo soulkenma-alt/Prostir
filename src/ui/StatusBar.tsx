@@ -73,7 +73,7 @@ export function StatusBar() {
         </button>
       )}
       {placing && viewMode === '2d' && (
-        <span className="placing-chip" title="Новый предмет — его настройки в панели справа. ПКМ / Esc — отменить">
+        <span className="placing-chip" title="Новый предмет — его настройки в панели справа. правая кнопка мыши / Esc — отменить">
           Ставим: <b>{placing.name}</b>
           {placing.d && (
             <span className="muted hide-sm">
@@ -107,7 +107,7 @@ export function StatusBar() {
         {nBlock > 0 && (
           <>
             <button className="primary" onClick={unlockBlockers} title="Снять закрепления, подсвеченные красным на плане (углы, длины, параллельность), — потом повторите правку">
-              🔓 Открепить ({nBlock})
+              Открепить ({nBlock})
             </button>
             <button onClick={dismissBlockers} title="Убрать подсветку" aria-label="Убрать подсветку">
               <Icon name="close" size={16} />

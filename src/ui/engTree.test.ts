@@ -1,4 +1,4 @@
-// ТЗ v2 §11: инженерия — 14 групп, все точки каталога распределены, отопление — свой слой, старые проекты открываются.
+// ТЗ v2 §11: инженерия — 14 групп + «Счётчики и щиты», все точки каталога распределены, отопление — свой слой, старые проекты открываются.
 import { describe, expect, it } from 'vitest';
 import { POINT_CATALOG, pointType, systemLayer } from '../model/engCatalog';
 import { createProject, defaultLayers, DEFAULT_SETTINGS, getActiveVariant, LAYER_IDS, LAYER_NAMES } from '../model/factory';
@@ -8,12 +8,13 @@ import type { EngPoint } from '../model/types';
 import { ENG_GROUPS, ROUTE_SYSTEMS } from './EngTree';
 
 describe('меню «Инженерия» по ТЗ v2', () => {
-  it('14 групп в порядке ТЗ', () => {
+  it('14 групп в порядке ТЗ и «Счётчики и щиты» после щитка', () => {
     expect(ENG_GROUPS.map((g) => g.title)).toEqual([
       'Розетки',
       'Выключатели',
       'Освещение',
       'Выводы и щиток',
+      'Счётчики и щиты',
       'Слаботочные',
       'Климат и вентиляция',
       'Отопление',
@@ -64,11 +65,12 @@ describe('меню «Инженерия» по ТЗ v2', () => {
     const v = getActiveVariant(p);
     const pt: EngPoint = { id: 'r1', type: 'radiator', x: 1000, y: 1000, rotation: 0, host: null, height: 150, size: { width: 1000, height: 600 } };
     const sc = buildScene({ ...v, points: { r1: pt } }, DEFAULT_SETTINGS, { layers: defaultLayers() });
-    const pr = sc.prisms.find((x) => x.pick?.kind === 'points' && x.pick.id === 'r1')!;
-    expect(pr.z0).toBe(150);
-    expect(pr.z1).toBe(750);
-    const xs = pr.polygon.map((q) => q.x);
-    expect(Math.round(Math.max(...xs) - Math.min(...xs))).toBe(1000);
+    // секции радиатора вместе — его габарит (у крайних по 4 мм зазора)
+    const pr = sc.prisms.filter((x) => x.pick?.kind === 'points' && x.pick.id === 'r1');
+    expect(Math.min(...pr.map((q) => q.z0))).toBe(150);
+    expect(Math.max(...pr.map((q) => q.z1))).toBe(750);
+    const xs = pr.flatMap((q) => q.polygon.map((k) => k.x));
+    expect(Math.round(Math.max(...xs) - Math.min(...xs))).toBe(992);
     // слой скрыт — в 3D нет
     const hidden = buildScene({ ...v, points: { r1: pt } }, DEFAULT_SETTINGS, { layers: { ...defaultLayers(), radiators: { visible: false } } });
     expect(hidden.prisms.some((x) => x.pick?.kind === 'points')).toBe(false);

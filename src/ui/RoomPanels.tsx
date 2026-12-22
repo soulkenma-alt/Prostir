@@ -1,4 +1,4 @@
-import { glazeRoom } from './WindowFill';
+import { glazeRoom, hasOuterWalls } from './WindowFill';
 // Свойства комнаты и список комнат (с порядком, номерами и «входит в состав»).
 import { useState } from 'react';
 import { renameRoom, selectedRoom } from '../commands/actions';
@@ -46,9 +46,6 @@ export function RoomProps() {
           ))}
         </select>
       </label>
-      <button onClick={() => glazeRoom(room)} title="Выбрать наружные стены комнаты и поставить на них окна">
-        {room.type === 'balcony' ? 'Остеклить балкон' : 'Окна на наружные стены'}
-      </button>
       <div className="kv-grid">
         <div className="kv">
           <span>Площадь (чистовая)</span>
@@ -70,6 +67,11 @@ export function RoomProps() {
           <span>Короба вычтены</span>
           <span>{formatArea(room.boxesArea)}</span>
         </div>
+      )}
+      {hasOuterWalls(room) && (
+        <button onClick={() => glazeRoom(room)} title="Выберутся стены комнаты, которые выходят на улицу, а рядом откроются настройки: сколько окон, ширина, высота. Окна появятся после «Поставить»">
+          {room.type === 'balcony' ? 'Остеклить балкон…' : 'Добавить окна…'}
+        </button>
       )}
       <button
         title="Неровная комната: впишите измеренные стороны и диагонали — программа построит точную форму"

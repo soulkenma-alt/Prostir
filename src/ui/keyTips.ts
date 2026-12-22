@@ -5,7 +5,7 @@ import type { Selection, ToolId } from '../store/editor';
 
 export type KeyTip = [string, string];
 
-const DRAG_CANCEL: KeyTip = ['ПКМ', 'во время перетаскивания — отменить'];
+const DRAG_CANCEL: KeyTip = ['Правая кнопка', 'во время перетаскивания — отменить'];
 
 export function keyTips(tool: ToolId, sel: Selection, st: ProjectSettings): KeyTip[] {
   switch (tool) {
@@ -29,6 +29,7 @@ export function keyTips(tool: ToolId, sel: Selection, st: ProjectSettings): KeyT
         case 'furniture':
           return [
             ['Alt', 'тащить свободно: без привязок, поворота спинкой и выталкивания (проверки остаются)'],
+            ['← ↑ → ↓', 'сдвиг 10 мм (Shift — 100, Ctrl — 1)'],
             ['Shift+клик', 'выбрать несколько'],
             ['R', 'повернуть'],
             ['Ctrl+D', 'копия'],
@@ -39,7 +40,7 @@ export function keyTips(tool: ToolId, sel: Selection, st: ProjectSettings): KeyT
           return [['Shift+клик', 'выбрать несколько'], ['Ctrl+D', 'копия'], DRAG_CANCEL];
         case 'none':
           return [
-            ['ПКМ + тянуть', 'двигать план'],
+            ['Правая кнопка + тянуть', 'двигать план'],
             ['Колесо', 'масштаб'],
             ['Shift+клик', 'выбрать несколько'],
           ];

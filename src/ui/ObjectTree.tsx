@@ -1,11 +1,13 @@
 // Дерево объектов (каталог «Выбор»): всё на плане по группам — комнаты, стены, проёмы, короба, мебель, столешницы,
 // точки, трассы, тёплый пол. Клик — выбрать и показать на плане; у группы — видимость и блокировка её слоя; поиск.
+import { Icon } from './icons';
+import { SYSTEM_NAMES, systemLayer } from '../model/engCatalog';
+import { pointName } from '../model/socketBlock';
 import { openingName } from '../model/items';
 import { useState } from 'react';
 import { getDerived } from '../geometry/derived';
 import { heatLayout } from '../geometry/eng/heating';
 import { pointLayer, pointPos, routePoints } from '../model/eng';
-import { pointType, SYSTEM_NAMES, systemLayer } from '../model/engCatalog';
 import { getActiveVariant } from '../model/factory';
 import { formatArea, formatLength } from '../model/units';
 import type { Id, LayerId, Point, Variant } from '../model/types';
@@ -108,7 +110,7 @@ function groups(v: Variant, unit: Parameters<typeof formatLength>[1]): Group[] {
     rows: Object.values(v.points)
       .map((p) => ({
         key: p.id,
-        text: p.label || pointType(p.type)?.name || 'Точка',
+        text: p.label || pointName(p),
         note: p.groupId ? v.groups[p.groupId]?.name : undefined,
         sel: { kind: 'points', ids: [p.id] } as Selection,
         at: pointPos(v, p),
@@ -196,10 +198,10 @@ export function ObjectTree() {
                 onClick={() => setLayer(g.layer, { visible: !l.visible })}
                 title={`Слой «${g.layer === 'walls' ? 'Стены, двери, окна' : g.title}»: ${l.visible ? 'скрыть' : 'показать'}`}
               >
-                {l.visible ? '👁' : '—'}
+                <Icon name={l.visible ? 'show' : 'hide'} size={16} />
               </button>
               <button className={`lock ${l.locked ? 'on' : ''}`} onClick={() => setLayer(g.layer, { locked: !l.locked })} title={l.locked ? 'Разблокировать слой' : 'Заблокировать слой от правки'}>
-                {l.locked ? '🔒' : '🔓'}
+                <Icon name={l.locked ? 'lock' : 'unlock'} size={16} />
               </button>
             </div>
             {open &&

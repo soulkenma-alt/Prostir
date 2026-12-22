@@ -8,6 +8,36 @@ import { setLayer, useEditor } from '../store/editor';
 import { useRef } from 'react';
 import { useDismiss } from './popup';
 
+/** Слои программы: виден на плане и в 3D, можно ли менять. */
+export function SystemLayers() {
+  const layers = useEditor((s) => s.project.layers);
+  return (
+    <div className="sys-layers">
+      <div className="sys-layer sys-layer-head muted small">
+        <span>Слой</span>
+        <span>Видно</span>
+        <span>Можно менять</span>
+      </div>
+      {LAYER_IDS.map((id) => {
+        const l = layers[id];
+        return (
+          <div key={id} className="sys-layer">
+            <span>{LAYER_NAMES[id]}</span>
+            <input type="checkbox" aria-label={`${LAYER_NAMES[id]}: видно`} title={l.visible ? 'Скрыть слой на плане и в 3D' : 'Показать слой'} checked={l.visible} onChange={(e) => setLayer(id, { visible: e.target.checked })} />
+            <input
+              type="checkbox"
+              aria-label={`${LAYER_NAMES[id]}: можно менять`}
+              title={l.locked ? 'Разрешить правку объектов слоя' : 'Запретить правку (объекты видны, но не меняются)'}
+              checked={!l.locked}
+              onChange={(e) => setLayer(id, { locked: !e.target.checked })}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function LayersFlyout() {
   const open = useEditor((s) => s.layersOpen);
   const ref = useRef<HTMLDivElement>(null);
@@ -25,21 +55,7 @@ export function LayersFlyout() {
           <Icon name="close" size={16} />
         </button>
       </div>
-      <div className="block-title">Основные</div>
-      {LAYER_IDS.map((id) => {
-        const l = project.layers[id];
-        return (
-          <div key={id} className="layer-row layer-row-states">
-            <span className="layer-name">{LAYER_NAMES[id]}</span>
-            <label className="layer-state" title={l.visible ? 'Скрыть слой на плане и в 3D' : 'Показать слой'}>
-              <input type="checkbox" checked={l.visible} onChange={(e) => setLayer(id, { visible: e.target.checked })} /> Виден
-            </label>
-            <label className="layer-state" title={l.locked ? 'Разрешить правку объектов слоя' : 'Запретить правку (объекты видны, но не меняются)'}>
-              <input type="checkbox" checked={!l.locked} onChange={(e) => setLayer(id, { locked: !e.target.checked })} /> Правка разрешена
-            </label>
-          </div>
-        );
-      })}
+      <SystemLayers />
       <div className="block-title">Мои слои</div>
       <p className="muted small">
         Для экспериментов с расстановкой: мебель, столешницы, точки и трассы можно разложить по слоям, скрывать их и блокировать. Новые предметы попадают в активный слой (●).
@@ -56,10 +72,10 @@ export function LayersFlyout() {
             {active === l.id ? '●' : '○'}
           </button>
           <button className={`eye ${l.visible ? 'on' : ''}`} onClick={() => patchUserLayer(l.id, { visible: !l.visible })} title={l.visible ? 'Скрыть' : 'Показать'}>
-            {l.visible ? '👁' : '—'}
+            <Icon name={l.visible ? 'show' : 'hide'} size={16} />
           </button>
           <button className={`lock ${l.locked ? 'on' : ''}`} onClick={() => patchUserLayer(l.id, { locked: !l.locked })} title={l.locked ? 'Разблокировать' : 'Заблокировать от правки'}>
-            {l.locked ? '🔒' : '🔓'}
+            <Icon name={l.locked ? 'lock' : 'unlock'} size={16} />
           </button>
           <button className="layer-name link-btn" onClick={() => renameUserLayer(l.id)} title="Переименовать">
             {l.name} <span className="muted small">({layerCount(v, l.id)})</span>

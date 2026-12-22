@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 /** Наименьшая ширина чертежа, при которой с ним ещё удобно работать, px. */
 export const MIN_CANVAS = 420;
-export const PALETTE_W = 64;
+export const PALETTE_W = 68;
 /** Панель свойств: обычная, на узком экране (планшет), широкая (схема шкафа). */
 export const PANEL_W = 320;
 export const PANEL_W_NARROW = 280;

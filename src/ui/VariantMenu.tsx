@@ -28,7 +28,7 @@ export function VariantMenu() {
           <>
             <Icon name="project-variants" size={18} />
             <span className="variant-name">
-              {isBase && <span title={baselineEdit ? 'Исходная планировка — корректировка' : 'Исходная планировка (защищена)'}>{baselineEdit ? '✎ ' : '🔒 '}</span>}
+              {isBase && <span title={baselineEdit ? 'Исходная планировка — корректировка' : 'Исходная планировка (защищена)'}>{baselineEdit ? '✎ ' : <Icon name="lock" size={16} />}</span>}
               {cur.name}
             </span>
             <span className="variant-caret" aria-hidden="true">
@@ -46,7 +46,7 @@ export function VariantMenu() {
         ))}
         <hr />
         <button className="menu-two" onClick={addVariantChoose} title="Выбрать, что взять из текущего варианта: мебель и столешницы, инженерия, тёплый пол, отделка. Текущий вариант не изменится">
-          ＋ Новый вариант…
+          Новый вариант…
           <span className="menu-note">выбрать, что оставить из текущего</span>
         </button>
         <button
@@ -54,13 +54,13 @@ export function VariantMenu() {
           onClick={() => addVariant(false)}
           title="Копия планировки текущего варианта (стены, перегородки, проёмы, комнаты) — дальше её перегородки и проёмы меняются независимо. Мебель, столешницы, инженерия, тёплый пол и отделка не копируются"
         >
-          + Новый пустой вариант
+          Новый пустой вариант
           <span className="menu-note">без мебели, инженерии, тёплого пола и отделки; план тот же</span>
         </button>
         <button onClick={() => addVariant(true)} title="Всё, что есть в текущем варианте: мебель, столешницы, инженерия, тёплый пол, отделка">
-          ⧉ Копия текущего
+          Копия текущего
         </button>
-        <button onClick={renameVariant}>✎ Переименовать</button>
+        <button onClick={renameVariant}>Переименовать</button>
         <hr />
         {isBase ? (
           <>
@@ -70,13 +70,13 @@ export function VariantMenu() {
               onClick={toggleBaselineEdit}
               title="Разрешить правку перегородок, границ и проёмов исходной планировки (исправить обмер). Другие варианты не меняются"
             >
-              {baselineEdit ? '🔒 Закончить корректировку' : '✎ Скорректировать исходную'}
+              {baselineEdit ? 'Закончить корректировку' : 'Скорректировать исходную'}
             </button>
             <button onClick={unfixBaseline}>Снять отметку «исходная»</button>
           </>
         ) : (
           <button className="menu-two" onClick={fixBaseline} title="Этот вариант — фактический обмерный план; с ним сравниваются остальные">
-            🔒 Зафиксировать как исходную
+            Зафиксировать как исходную
             <span className="menu-note">{project.baselineVariantId ? 'отметка перейдёт с другого варианта' : 'перегородки, границы и проёмы — под защитой'}</span>
           </button>
         )}
@@ -87,15 +87,15 @@ export function VariantMenu() {
             onClick={() => useEditor.setState({ rebuildView: !rebuildView })}
             title="Что снести и что построить по сравнению с исходной планировкой: стены, перегородки, проёмы"
           >
-            {rebuildView ? '✓ ' : ''}⇄ Демонтаж / монтаж на плане
+            {rebuildView ? '✓ ' : ''}Демонтаж / монтаж на плане
             <span className="menu-note">относительно исходной планировки</span>
           </button>
         )}
         <button onClick={deleteVariant} disabled={project.variants.length < 2}>
-          ✕ Удалить текущий
+          Удалить текущий
         </button>
         <button onClick={() => setCompare(true)} disabled={project.variants.length < 2}>
-          ⇆ Сравнить варианты
+          Сравнить варианты
         </button>
       </DropMenu>
       {compare && <CompareDialog close={() => setCompare(false)} />}

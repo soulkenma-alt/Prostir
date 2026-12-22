@@ -26,7 +26,7 @@ export function BrushBar() {
           aria-pressed={brush?.kind === 'pipette'}
           className={brush?.kind === 'pipette' ? 'active' : ''}
           onClick={() => (brush?.kind === 'pipette' ? stopBrush() : startPipette())}
-          title="Взять цвет у объекта и класть его кликами подряд (Esc / ПКМ — закончить)"
+          title="Взять цвет у объекта и класть его кликами подряд (Esc / правая кнопка мыши — закончить)"
         >
           💧 Пипетка
         </button>
@@ -55,7 +55,7 @@ export function BrushBar() {
               <Swatch {...tplLook(brush.template)} /> Валик: <b>{brush.template.name}</b>
             </>
           )}
-          <span className="muted"> · Esc / ПКМ — закончить</span>
+          <span className="muted"> · Esc / правая кнопка мыши — закончить</span>
           <button className="small-btn" onClick={stopBrush}>
             Стоп
           </button>

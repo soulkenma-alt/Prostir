@@ -1,4 +1,5 @@
 // Всплывающие окна: проверки (⚠), настройки (⚙).
+import { EngLegend } from './EngLegend';
 import { SegmentedControl } from './kit';
 import { useRef, useState } from 'react';
 import { useDismiss } from './popup';
@@ -230,6 +231,7 @@ export function CanvasCorner() {
         </button>
       )}
       {viewMode === '2d' && <DimModeMenu />}
+      {viewMode === '2d' && <EngLegend />}
       <button
         aria-pressed={!!layersOpen}
         className={`corner-btn layers-toggle ${layersOpen ? 'active' : ''}`}

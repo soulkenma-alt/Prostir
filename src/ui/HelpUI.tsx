@@ -251,7 +251,8 @@ export function LessonCard() {
 export function FirstRunOffer() {
   const [show, setShow] = useState(() => !loadPrefs().tourOffered);
   const lesson = useEditor((s) => s.lesson);
-  if (!show || lesson) return null;
+  const startOpen = useEditor((s) => s.startOpen);
+  if (!show || lesson || startOpen) return null;
   const answer = (fn?: () => void) => {
     savePrefs({ tourOffered: true });
     setShow(false);

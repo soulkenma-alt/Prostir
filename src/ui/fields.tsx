@@ -166,9 +166,10 @@ export function NumberField({
   );
 }
 
-export function TextField({ label, value, onCommit }: { label: string; value: string; onCommit: (v: string) => void }) {
+export function TextField({ label, value, onCommit, optional, placeholder, suggest }: { label: string; value: string; onCommit: (v: string) => void; /** Можно оставить пустым (придёт ''). */ optional?: boolean; placeholder?: string; /** Подсказки к вводу. */ suggest?: string[] }) {
   const [text, setText] = useState(value);
   const focused = useRef(false);
+  const listId = useId();
   useEffect(() => {
     if (!focused.current) setText(value);
   }, [value]);
@@ -177,11 +178,13 @@ export function TextField({ label, value, onCommit }: { label: string; value: st
       <span className="field-label">{label}</span>
       <input
         value={text}
+        placeholder={placeholder}
+        list={suggest ? listId : undefined}
         onChange={(e) => setText(e.target.value)}
         onFocus={() => (focused.current = true)}
         onBlur={() => {
           focused.current = false;
-          if (text.trim() && text !== value) onCommit(text.trim());
+          if ((optional || text.trim()) && text.trim() !== value) onCommit(text.trim());
           else setText(value);
         }}
         onKeyDown={(e) => {
@@ -193,6 +196,13 @@ export function TextField({ label, value, onCommit }: { label: string; value: st
           }
         }}
       />
+      {suggest && (
+        <datalist id={listId}>
+          {suggest.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+      )}
     </label>
   );
 }

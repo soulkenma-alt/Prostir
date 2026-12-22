@@ -1,4 +1,6 @@
 // Правая панель: закреплённая шапка (что это, «Новый» / «Редактирование», свернуть) и закреплённые действия внизу.
+import { SYSTEM_NAMES } from '../model/engCatalog';
+import { pointName } from '../model/socketBlock';
 import { boxRoleName } from '../geometry/walls/boxes';
 import { openingName } from '../model/items';
 import { CATEGORY_INFO, getMaterial } from '../model/finishCatalog';
@@ -9,7 +11,6 @@ import { cabinetOf } from '../model/cabinet';
 import { rotateRoomBy } from '../commands/roomActions';
 import { DOOR_STYLES, DOOR_TYPES, doorLeafStyle, doorMechanism } from '../geometry/walls/doors';
 import { catalogEntry } from '../model/catalog';
-import { pointType, SYSTEM_NAMES } from '../model/engCatalog';
 import { pointSystem } from '../model/eng';
 import { getActiveVariant } from '../model/factory';
 import { roomType } from '../model/roomTypes';
@@ -91,7 +92,7 @@ function headOf(s: EditorState): Head {
     case 'points': {
       const p = v.points[sel.ids[0]];
       if (sel.ids.length > 1) return edit(`Точек: ${sel.ids.length}`, 'Инженерия');
-      return edit(p ? (pointType(p.type)?.name ?? p.type) : 'Точка', p ? SYSTEM_NAMES[pointSystem(p)] : undefined);
+      return edit(p ? pointName(p) : 'Точка', p ? SYSTEM_NAMES[pointSystem(p)] : undefined);
     }
     case 'route': {
       const r = v.routes[sel.id];

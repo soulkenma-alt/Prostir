@@ -1,5 +1,5 @@
 // «Заполнить окнами» (21.12.2026): раздел у выбранных стен — отдельные окна с простенками или сплошное остекление (балкон);
-// входы — пункт «Окна на стены» в «Двери, окна» и кнопка «Остеклить» у комнаты (выбирает её наружные стены).
+// входы — пункт «Несколько окон сразу» в «Двери, окна» и кнопка «Остеклить» у комнаты (выбирает её наружные стены).
 import { useState } from 'react';
 import { SEPARATE_FILL, SOLID_FILL, fillCount, fillWallsWithWindows, outerWalls, type FillMode, type FillPattern, type WindowFillSpec } from '../geometry/walls/windowFill';
 import { getDerived } from '../geometry/derived';
@@ -25,6 +25,9 @@ function balconyWalls(ids: Id[]): boolean {
   return ids.length > 0 && ids.every((id) => rooms.some((r) => r.sides.some((s) => s.wallId === id)));
 }
 
+/** Есть ли у комнаты стены на улицу (нет — кнопки «Добавить окна» нет). */
+export const hasOuterWalls = (room: { sides: { wallId: Id }[] }): boolean => outerWalls(getActiveVariant(useEditor.getState().project), room).length > 0;
+
 /** Выбрать наружные стены комнаты и открыть раздел (кнопка у комнаты). */
 export function glazeRoom(room: { sides: { wallId: Id }[]; type: string }): void {
   const v = getActiveVariant(useEditor.getState().project);
@@ -33,10 +36,10 @@ export function glazeRoom(room: { sides: { wallId: Id }[]; type: string }): void
   lastMode = room.type === 'balcony' ? 'solid' : 'separate';
   setSelection({ kind: 'walls', ids });
   useEditor.setState((s) => ({ fillOpen: s.fillOpen + 1 }));
-  flash(`Выбраны наружные стены: ${ids.length}. Лишнюю снимите щелчком с Shift`);
+  flash(`Выбраны стены, которые выходят на улицу: ${ids.length}. Окна настройте справа; лишнюю стену снимите щелчком с Shift`);
 }
 
-/** Пункт «Окна на стены»: выбраны стены — открыть раздел; нет — подсказать. */
+/** Пункт «Несколько окон сразу»: выбраны стены — открыть раздел; нет — подсказать. */
 export function startWindowFill(): void {
   const s = useEditor.getState();
   useEditor.setState({ fillOpen: s.fillOpen + 1 });

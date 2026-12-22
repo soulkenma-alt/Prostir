@@ -5,7 +5,10 @@ import { flash, redo, setSelection, undo, useEditor } from '../store/editor';
 import { currentTool, switchTool } from '../tools';
 import { isExactInputChar } from '../tools/exactInput';
 import { saveProject } from './fileActions';
+import { nudgeFurniture, type NudgeDir } from '../commands/nudgeActions';
 import { copySelection, pasteClip } from '../commands/clipboard';
+
+const NUDGE: Record<string, NudgeDir | undefined> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -67,6 +70,12 @@ export function useHotkeys(): void {
       if (mod && e.code === 'KeyY') {
         e.preventDefault();
         redo();
+        return;
+      }
+      // стрелки — сдвиг выбранной мебели: 10 мм, Shift — 100, Ctrl — 1 (22.12.2026)
+      const arrow = NUDGE[e.key];
+      if (arrow && !e.altKey && s.lengthInput === null && nudgeFurniture(arrow, mod ? 1 : e.shiftKey ? 100 : 10)) {
+        e.preventDefault();
         return;
       }
       if (mod || e.altKey) return;

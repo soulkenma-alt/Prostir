@@ -177,7 +177,7 @@ function openRoom(room: NamedRoom, section: 'floor' | 'walls' | 'ceiling', floor
 }
 
 const useVariant = () => getActiveVariant(useEditor((s) => s.project));
-const m2 = (mm2: number) => `${(mm2 / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} м²`;
+const m2 = (mm2: number) => `${(mm2 / 1e6).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} м²`;
 
 // ───────────── Выбор ─────────────
 
@@ -188,7 +188,7 @@ function SelectCatalog({ pinned, close }: { pinned: boolean; close: () => void }
       <ToolRow id="select" icon={MousePointer2} label="Выбор объекта" hint="Клик — выбрать объект; Shift — добавить. Форма и положение — в «Проектировании»" hotkey="V" onDone={done} />
       <ToolRow id="surface" icon={SquareMousePointer} label="Выбор поверхности" hint="Сторона стены, пол комнаты; Shift — потолок" onDone={done} />
       <ToolRow id="marquee" icon={SquareDashed} label="Множественный выбор" hint="Рамкой: мебель или стены; Shift — добавить" onDone={done} />
-      <ToolRow id="pan" icon={Hand} label="Рука" hint="Двигать план; также пробел или ПКМ" hotkey="H" onDone={done} />
+      <ToolRow id="pan" icon={Hand} label="Рука" hint="Двигать план; также пробел или правая кнопка мыши" hotkey="H" onDone={done} />
       <ToolRow id="measure" icon={Ruler} label="Рулетка" hint="Два клика — расстояние между точками" hotkey="M" onDone={done} />
       <ObjectTree />
     </div>
@@ -281,7 +281,7 @@ function ColorCatalog() {
         {target ? `Нанести на ${target}` : 'Нанести на выбранное — выберите объект'}
       </button>
       <div className="pair-buttons">
-        <button className={painting ? 'active' : ''} aria-pressed={painting} onClick={() => (painting ? stopBrush() : startWithLook({ color: cur }, cur, source ?? undefined))} title="Класть цвет щелчками по объектам подряд (Esc / ПКМ — закончить)">
+        <button className={painting ? 'active' : ''} aria-pressed={painting} onClick={() => (painting ? stopBrush() : startWithLook({ color: cur }, cur, source ?? undefined))} title="Класть цвет щелчками по объектам подряд (Esc / правая кнопка мыши — закончить)">
           <LIcon icon={Paintbrush} size={16} /> {painting ? 'Остановить кисть' : 'Включить кисть'}
         </button>
         <button
@@ -366,7 +366,7 @@ function TemplatesCatalog() {
   };
   return (
     <div className="fin-menu">
-      <p className="muted small">Щёлкните шаблон — увидите состав; «Начать нанесение» — и щёлкайте по объектам (Esc / ПКМ — закончить).</p>
+      <p className="muted small">Щёлкните шаблон — увидите состав; «Начать нанесение» — и щёлкайте по объектам (Esc / правая кнопка мыши — закончить).</p>
       <Title>Отделка поверхности</Title>
       {looks.length ? looks.map(row) : <p className="muted small">Нет. Возьмите цвет в «Цвете» или пипеткой и нажмите «В шаблон» в строке нанесения.</p>}
       <Title>Отделка шкафа</Title>
@@ -497,7 +497,7 @@ function Textures({ q, flt, fav: onlyFav }: { q: string; flt: string; fav: boole
   const list = MATERIAL_GROUPS.filter((g) => (!groups || groups.includes(g)) && shown(g).length > 0);
   return (
     <div>
-      <p className="muted small">Декоры мебели, столешниц и дверей. Щелчок по образцу — наносить кликами по объектам (Esc / ПКМ — закончить).</p>
+      <p className="muted small">Декоры мебели, столешниц и дверей. Щелчок по образцу — наносить кликами по объектам (Esc / правая кнопка мыши — закончить).</p>
       {!list.length && <p className="muted small">{onlyFav ? 'В избранном пусто — отмечайте ★ у образцов.' : 'Ничего не нашлось.'}</p>}
       {list.map((g) => (
         <div key={g}>
@@ -802,7 +802,7 @@ function LayoutCatalog() {
         </>
       )}
       <Title>Стены</Title>
-      {!walls.length && <p className="muted small">Плитка и панели на стенах раскладываются от левого нижнего угла области; своя схема на стене — позже.</p>}
+      {!walls.length && <p className="muted small">Плитки и панелей на стенах пока нет. Задайте их в разделе «Стены».</p>}
       {walls.map((w) => (
         <button key={w.id} className="mat-item" onClick={() => openWall(w.wallId, w.side)}>
           <span className="mat-swatch" style={swatchStyle(getMaterial(project, w.materialId), w.color)} />

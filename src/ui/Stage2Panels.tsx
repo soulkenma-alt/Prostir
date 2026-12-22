@@ -1,3 +1,5 @@
+import { fitRadiatorAction } from '../commands/radiatorActions';
+import { openingSpan, wallPartAt } from '../geometry/walls/roomSpan';
 import { GoodsShopSection } from './PriceLinkFields';
 // Панели этапа 2: проёмы, короба, проверки. Мебель — в ui/furniture/.
 import { addRevealSocket, REVEAL_SOCKET_ABOVE_SILL } from '../commands/revealActions';
@@ -19,11 +21,12 @@ import { WidthPicks } from './WidthPicks';
 import { openingTotalWidth } from '../model/items';
 import type { Id, Opening, Wall } from '../model/types';
 import { centerOn, commitVariant, flash, setSelection, useEditor } from '../store/editor';
-import { deleteBoxes, setOpeningEdgeDistance, updateBoxes } from '../model/items';
+import { deleteBoxes, setOpeningEdgeDistance, updateBoxes, updateOpening } from '../model/items';
 import { openingDimSide, openingEdges, openingGeom } from '../geometry/walls/openings';
 import { boxArea, boxOnFloor, boxPolygon, boxRoleName } from '../geometry/walls/boxes';
 import { boxAsPoly, boxSetEdgeLength } from '../geometry/walls/boxShape';
 import { DOOR_STYLES, DOOR_TYPES, doorLeafStyle, doorMechanism } from '../geometry/walls/doors';
+import { canHaveSecond, SECOND_MIN_WALL } from '../geometry/walls/secondDoor';
 import { DoorDirectionScheme } from './OpeningScheme';
 import { WindowGlazingEditor } from './WindowGlazing';
 import { hasBalconyDoor } from '../model/windowLayout';
@@ -176,6 +179,7 @@ function OpeningEditor({
               onChange({ entrance, ...sizeOf(doorSize(entrance ? undefined : mech, entrance)) }, 'Входная дверь');
             }}
           />
+          {canHaveSecond(o) && <SecondDoor o={o} wallT={place?.wall.thickness} onChange={onChange} />}
           {sizes}
           {scheme}
         </>
@@ -225,6 +229,40 @@ function OpeningEditor({
           </Section>
         )}
       </SectionGroup>
+    </>
+  );
+}
+
+/** Вторая дверь в том же проёме (22.12.2026): у другой грани толстой стены, открывается от первой. */
+function SecondDoor({ o, wallT, onChange }: { o: OpeningValue; wallT?: number; onChange: (patch: Partial<Opening>, label: string) => void }) {
+  const thin = wallT !== undefined && wallT < SECOND_MIN_WALL;
+  const set = (patch: Partial<NonNullable<Opening['second']>>) => onChange({ second: { hinge: o.hinge, ...o.second, ...patch } }, 'Вторая дверь');
+  if (thin && !o.second) return <p className="muted small">Вторая дверь в этот проём не встанет: стена {Math.round(wallT)} мм, нужно от {SECOND_MIN_WALL} мм.</p>;
+  return (
+    <>
+      <Check label="Вторая дверь в этом проёме" checked={!!o.second} onChange={(on) => (on ? set({}) : onChange({ second: undefined }, 'Вторая дверь'))} />
+      {o.second && (
+        <>
+          {thin && <p className="warn-text">Стена {Math.round(wallT)} мм — вторая дверь не помещается, нужно от {SECOND_MIN_WALL} мм.</p>}
+          <div className="field">
+            <span className="field-label">Петли второй двери</span>
+            <SegmentedControl
+              label="Петли второй двери"
+              value={o.second.hinge === o.hinge ? 'same' : 'other'}
+              options={[
+                { value: 'same', label: 'как у первой' },
+                { value: 'other', label: 'с другого края' },
+              ]}
+              onChange={(k) => set({ hinge: k === 'same' ? o.hinge : o.hinge === 'start' ? 'end' : 'start' })}
+            />
+          </div>
+          <div className="field">
+            <span className="field-label">Вид второй двери</span>
+            <SegmentedControl label="Вид второй двери" value={o.second.leafStyle ?? 'solid'} options={DOOR_STYLES.map((t) => ({ value: t.id, label: t.label }))} onChange={(leafStyle) => set({ leafStyle })} />
+          </div>
+          <p className="muted small">Стоит у другой стороны стены и открывается от первой. Размер — как у первой.</p>
+        </>
+      )}
     </>
   );
 }
@@ -488,6 +526,7 @@ export function WarningsList() {
                 onClick={(e) => {
                   e.stopPropagation();
                   if (w.fix!.kind === 'countertop') countertopForItems(w.fix!.ids);
+                  else if (w.fix!.kind === 'radiator') fitRadiatorAction(w.fix!.ids[0]);
                   else if (w.fix!.kind === 'deleteCountertop') deleteCountertop(w.fix!.ids[0]);
                   else if (w.fix!.kind === 'hoodToHob') moveHoodToHob(w.fix!.ids[0], w.fix!.ids[1]);
                   else alignRowHeightAction(w.fix!.ids);
@@ -769,11 +808,19 @@ function OpeningPosition({ id }: { id: Id }) {
   const d = getDerived(v, project.settings.roomSort);
   const og = o ? openingGeom(d.geom, o) : null;
   if (!o || !og) return null;
-  const e = openingEdges(og, openingDimSide(o, d.roomSides.get(o.wallId)));
+  const side = openingDimSide(o, d.roomSides.get(o.wallId));
+  const e = openingEdges(og, side, openingSpan(d, og, side));
   const unit = project.settings.unit;
   const set = (which: 'start' | 'end', mm: number) => {
     if (project.layers.walls.locked) return;
-    commitVariant('Положение проёма', setOpeningEdgeDistance(getActiveVariant(useEditor.getState().project), id, which, mm, e.f0, e.f1));
+    const now = getActiveVariant(useEditor.getState().project);
+    const next = setOpeningEdgeDistance(now, id, which, mm, e.f0, e.f1);
+    const q = next.openings[id];
+    const half = openingTotalWidth(q) / 2;
+    // за своей частью стены — на соседней части, если проём там помещается целиком
+    const part = wallPartAt(now, q.wallId, q.offset - half, q.offset + half);
+    if (!part) return flash('Здесь проём попадает на стык частей стены — выберите другое место или сдвиньте место разделения');
+    commitVariant('Положение проёма', updateOpening(next, id, { wallId: part.wallId, offset: q.offset - part.shift }));
   };
   const fields = [
     <LengthField key="s" label={e.startLabel} value={e.fromStart} unit={unit} min={0} onCommit={(mm) => set('start', mm)} />,

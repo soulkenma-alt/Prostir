@@ -3,7 +3,20 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getDerived, type NamedRoom } from '../geometry/derived';
-import { allDiagonals, anchorsChained, cornerAngles, cornerName, measureKey, measureName, MEASURE_TOL, solveMeasures, suggestDiagonals, type Measure } from '../geometry/walls/measureSolve';
+import {
+  allDiagonals,
+  ANGLE_TOL,
+  anchorsChained,
+  cornerAngles,
+  cornerName,
+  measureKey,
+  measureName,
+  MEASURE_TOL,
+  solveMeasures,
+  suggestDiagonals,
+  type AngleMeasure,
+  type Measure,
+} from '../geometry/walls/measureSolve';
 import { signedArea } from '../geometry/polygon';
 import { roomAt } from '../geometry/walls/rooms';
 import { dist } from '../geometry/vec';
@@ -23,6 +36,13 @@ interface Draft {
   anchors: number[];
 }
 const drafts = new Map<string, Draft>();
+
+/** Углы хранятся вместе с размерами: ключ «a<номер угла>». */
+const angleKey = (i: number) => `a${i}`;
+const parseDeg = (s: string | undefined): number | null => {
+  const x = Number((s ?? '').replace(',', '.').replace('°', '').trim() || NaN);
+  return x >= 10 && x <= 350 ? x : null;
+};
 
 const pairOf = (key: string): [number, number] => key.split('-').map(Number) as [number, number];
 const nameOf = (key: string) => measureName({ i: pairOf(key)[0], j: pairOf(key)[1] });
@@ -73,17 +93,26 @@ function RoomMeasureDialog({ room, onClose }: { room: NamedRoom; onClose: () => 
   const input = useDeferredValue(draft);
   const solved = useMemo(() => {
     const ks = [...sideKeys, ...all].filter((k) => Number(parseLength(input.text[k] ?? '', unit)) > 0);
-    if (!ks.length) return null;
+    const angles: AngleMeasure[] = corners.flatMap((_, i) => {
+      const a = parseDeg(input.text[angleKey(i)]);
+      return a === null ? [] : [{ i, deg: a }];
+    });
+    if (!ks.length && !angles.length) return null;
     const ms: Measure[] = ks.map((k) => ({ i: pairOf(k)[0], j: pairOf(k)[1], mm: parseLength(input.text[k], unit)! }));
-    const res = solveMeasures(corners, ms, input.anchors);
+    const res = solveMeasures(corners, ms, input.anchors, angles);
     const worst = Math.max(0, ...res.residuals.map(Math.abs));
-    const accepted = res.gap <= MEASURE_TOL || (averaged === input && worst <= MEASURE_TOL);
+    const got = cornerAngles(res.points);
+    // угол не вышел: его уже держат размеры или две стены «на месте»
+    const off = angles.filter((a) => Math.abs(got[a.i] - a.deg) > ANGLE_TOL).map((a) => ({ ...a, got: got[a.i], held: input.anchors.includes(a.i) && input.anchors.includes((a.i + n - 1) % n) }));
+    const accepted = (res.gap <= MEASURE_TOL || (averaged === input && worst <= MEASURE_TOL)) && !off.length;
     const edit = accepted ? reshapeRoom(v, room, res.points) : null;
-    return { ks, ms, res, edit, worst, accepted };
+    return { ks, ms, res, edit, worst, accepted, off };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input, averaged, corners, unit, v, room]);
 
+  const badAngles = corners.flatMap((_, i) => (draft.text[angleKey(i)]?.trim() && parseDeg(draft.text[angleKey(i)]) === null ? [i] : []));
   const poly = solved?.res.points ?? corners;
+  const planAngles = cornerAngles(corners);
   const others = useMemo(() => {
     if (!solved?.edit || solved.edit.error) return [];
     const after = getDerived(solved.edit.variant).rooms;
@@ -94,7 +123,7 @@ function RoomMeasureDialog({ room, onClose }: { room: NamedRoom; onClose: () => 
         return b && Math.abs(b.area - r.area) > 5000 ? [`${r.name}: ${formatArea(r.area)} → ${formatArea(b.area)}`] : [];
       });
   }, [solved, v, room]);
-  const ready = input === draft && !!solved && !bad.length && !!solved.edit && !solved.edit.error;
+  const ready = input === draft && !!solved && !bad.length && !badAngles.length && !!solved.edit && !solved.edit.error;
 
   const apply = () => {
     if (!ready || !solved?.edit) return;
@@ -146,7 +175,7 @@ function RoomMeasureDialog({ room, onClose }: { room: NamedRoom; onClose: () => 
         <div className="measure-body">
           <div className="measure-left">
             <MeasureScheme from={corners} to={poly} anchors={draft.anchors} diagonals={diagKeys.map(pairOf)} focus={focus ? pairOf(focus) : null} />
-            <p className="muted small">Меряйте от угла до угла по чистовым стенам, все размеры на одной высоте. Серым в полях — размеры с плана. Уголок на схеме — ровно 90°.</p>
+            <p className="muted small">Меряйте от угла до угла по чистовым стенам, все размеры на одной высоте. Серым в полях — как сейчас на плане. Уголок на схеме — ровно 90°.</p>
           </div>
           <div className="measure-right">
             <div className="measure-group">
@@ -202,12 +231,56 @@ function RoomMeasureDialog({ room, onClose }: { room: NamedRoom; onClose: () => 
                 )}
               </div>
             )}
+            <div className="measure-group">
+              <div className="block-title">Углы</div>
+              <div className="measure-angles">
+                {cornerAngles(poly).map((a, i) => {
+                  const was = planAngles[i];
+                  const key = angleKey(i);
+                  const typed = parseDeg(draft.text[key]);
+                  const wrong = badAngles.includes(i) || !!solved?.off.some((x) => x.i === i);
+                  return (
+                    <label key={i} className={`measure-angle ${wrong ? 'bad' : ''}`}>
+                      <b>{cornerName(i)}</b>
+                      <span className="input-with-unit">
+                        <input
+                          inputMode="decimal"
+                          aria-label={`Угол ${cornerName(i)}, градусы`}
+                          value={draft.text[key] ?? ''}
+                          placeholder={deg(a).slice(0, -1)}
+                          onChange={(e) => save({ ...draft, text: { ...draft.text, [key]: e.target.value } })}
+                        />
+                        <em>°</em>
+                      </span>
+                      <small className="muted">
+                        {typed !== null && Math.abs(a - typed) >= 0.05 ? `${wrong ? 'выходит' : 'станет'} ${deg(a)}` : Math.abs(a - was) >= 0.05 ? `было ${deg(was)}` : ''}
+                      </small>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="muted small">Можно вписать измеренный угол — вместо диагонали. Пустые углы считаются сами по остальным размерам.</p>
+            </div>
           </div>
         </div>
         <div className="measure-status" role="status">
           {bad.length > 0 && <p className="warn-text">Не число: {bad.map(nameOf).join(', ')}.</p>}
-          {!solved && !bad.length && <p className="muted">Впишите измеренные стороны и диагонали — форма пересчитается сразу.</p>}
-          {solved && !solved.accepted && (
+          {badAngles.length > 0 && <p className="warn-text">Угол — число от 10 до 350°: {badAngles.map(cornerName).join(', ')}.</p>}
+          {!solved && !bad.length && !badAngles.length && <p className="muted">Впишите измеренные стороны, диагонали или углы — форма пересчитается сразу.</p>}
+          {solved?.off.map((x) => (
+            <div key={x.i} className="measure-suspect">
+              <span>
+                <b>Угол {cornerName(x.i)}</b>: введено {deg(x.deg)}, а выходит {deg(x.got)} — {x.held ? 'обе его стены отмечены «на месте».' : 'его уже задают остальные размеры и углы.'}
+              </span>
+              {x.held && (
+                <button className="primary" onClick={() => save({ ...draft, anchors: draft.anchors.filter((k) => k !== x.i) })}>
+                  Отпустить стену {measureName({ i: x.i, j: (x.i + 1) % n })}
+                </button>
+              )}
+              <button onClick={() => save({ ...draft, text: { ...draft.text, [angleKey(x.i)]: '' } })}>Не учитывать угол</button>
+            </div>
+          ))}
+          {solved && !solved.accepted && !(solved.off.length && solved.res.gap <= MEASURE_TOL) && (
             <>
               <p className="warn-text">Размеры не сходятся на {Math.round(solved.res.gap)} мм.</p>
               {solved.res.anchorClash && (
@@ -338,8 +411,7 @@ function MeasureScheme({ from, to, anchors, diagonals, focus }: { from: Point[];
   const isRight = (a: number) => Math.abs(a - 90) < 0.05 || Math.abs(a - 270) < 0.05;
   const segs = [...to.map((p, i) => [at(p), at(to[(i + 1) % m])]), ...diagonals.map(([i, j]) => [at(to[i]), at(to[j])])];
   const placed: Point[] = [];
-  const labels = marks.map(({ q, u }, i) => {
-    if (isRight(angles[i])) return null;
+  const labels = marks.map(({ q, u }) => {
     let best = q;
     let cost = Infinity;
     for (const r of [26, 32, 40, 50, 62])
@@ -377,13 +449,10 @@ function MeasureScheme({ from, to, anchors, diagonals, focus }: { from: Point[];
             <text className="corner" x={letters[i].x} y={letters[i].y} textAnchor="middle" dominantBaseline="middle">
               {cornerName(i)}
             </text>
-            {c ? (
-              <text className="angle" x={c.x} y={c.y} textAnchor="middle" dominantBaseline="middle">
-                {deg(angles[i])}
-              </text>
-            ) : (
-              <path className="right" d={`M${q.x + e.x},${q.y + e.y} l${f.x},${f.y} L${q.x + f.x},${q.y + f.y}`} />
-            )}
+            {isRight(angles[i]) && <path className="right" d={`M${q.x + e.x},${q.y + e.y} l${f.x},${f.y} L${q.x + f.x},${q.y + f.y}`} />}
+            <text className="angle" x={c.x} y={c.y} textAnchor="middle" dominantBaseline="middle">
+              {deg(angles[i])}
+            </text>
           </g>
         );
       })}

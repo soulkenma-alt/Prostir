@@ -28,6 +28,8 @@ import {
   Hand,
   Heater,
   Layers,
+  Lock,
+  LockOpen,
   Lightbulb,
   ListTree,
   Maximize,
@@ -173,6 +175,8 @@ const LUCIDE = {
   expand: Expand,
   show: Eye,
   hide: EyeOff,
+  lock: Lock,
+  unlock: LockOpen,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof LUCIDE | keyof typeof TECH;

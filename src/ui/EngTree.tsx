@@ -1,8 +1,8 @@
-// Меню «Инженерия» (ТЗ v2 §11): 14 групп, раскрываются независимо (помнит браузер). Точки — по категориям каталога,
+// Меню «Инженерия» (ТЗ v2 §11): группы, раскрыта одна — открыли следующую, прежняя закрылась (помнит браузер). Точки — по категориям каталога,
 // трассы — инструмент с системой, тёплый пол — зона и терморегулятор, группы и цепи — щиток. Значок группы — навигационный
 // (SVG интерфейса); технический символ на плане — свой (EngView). Внизу — легенда систем: цвет, название, видимость слоя.
-import { useEffect, useState, type ReactNode } from 'react';
-import { POINT_CATALOG, SYSTEM_COLORS, SYSTEM_NAMES, systemLayer, type PointType } from '../model/engCatalog';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { POINT_CATALOG, SYSTEM_COLORS, SYSTEM_NAMES, type PointType } from '../model/engCatalog';
 import { LAYER_NAMES } from '../model/factory';
 import type { EngSystem, LayerId } from '../model/types';
 import { setLayer, useEditor } from '../store/editor';
@@ -11,6 +11,10 @@ import { switchTool } from '../tools';
 import { GroupsCatalog } from './EngPanels';
 import { HeatCatalog } from './HeatPanels';
 import { Icon, type IconName } from './icons';
+import { keepHead } from './scrollKeep';
+
+// значок рисует Konva — отдельным модулем, чтобы само меню от неё не зависело (тесты без холста)
+const PointIcon = lazy(() => import('./EngLegend').then((m) => ({ default: m.PointIcon })));
 
 export interface EngGroup {
   id: string;
@@ -18,15 +22,18 @@ export interface EngGroup {
   icon: IconName;
   /** Категории точек каталога, которые входят в группу. */
   categories?: string[];
+  /** Ещё точки из других групп (счётчики и щиты — все вместе). */
+  types?: string[];
   kind: 'points' | 'routes' | 'heat' | 'groups';
 }
 
-/** 14 групп ТЗ v2 §11 — в этом порядке. */
+/** Группы ТЗ v2 §11 — в этом порядке; «Счётчики и щиты» добавлены 22.12.2026. */
 export const ENG_GROUPS: EngGroup[] = [
   { id: 'sockets', title: 'Розетки', icon: 'socket', categories: ['Розетки'], kind: 'points' },
   { id: 'switches', title: 'Выключатели', icon: 'switch', categories: ['Выключатели'], kind: 'points' },
   { id: 'light', title: 'Освещение', icon: 'light', categories: ['Освещение'], kind: 'points' },
   { id: 'outputs', title: 'Выводы и щиток', icon: 'board', categories: ['Выводы и щиток'], kind: 'points' },
+  { id: 'meters', title: 'Счётчики и щиты', icon: 'gauge', types: ['meterPower', 'meterBox', 'panel', 'lvPanel', 'meterCold', 'meterHot', 'waterBox', 'gasMeter', 'gasBox'], kind: 'points' },
   { id: 'lowvoltage', title: 'Слаботочные', icon: 'network', categories: ['Слаботочные'], kind: 'points' },
   { id: 'climate', title: 'Климат и вентиляция', icon: 'fan', categories: ['Климат и вентиляция'], kind: 'points' },
   { id: 'heating', title: 'Отопление', icon: 'radiator', categories: ['Отопление'], kind: 'points' },
@@ -55,7 +62,7 @@ const LEGEND: EngSystem[] = ['power', 'light', 'lowvoltage', 'climate', 'heat', 
 /** Обозначение в легенде — не только цвет: буквенный код системы (как подписи у точек). */
 const CODE: Record<EngSystem, string> = { power: 'Э', light: 'О', lowvoltage: 'СС', climate: 'КВ', heat: 'ОТ', cold: 'В1', hot: 'Т3', drain: 'К1', gas: 'Г' };
 
-let open = new Set<string>(loadPrefs().engOpen ?? ['sockets']);
+let open = new Set<string>((loadPrefs().engOpen ?? ['sockets']).slice(-1));
 
 export function EngTree() {
   const engTab = useEditor((s) => s.engTab);
@@ -64,10 +71,14 @@ export function EngTree() {
   const routeSys = useEditor((s) => s.routeTemplate.system);
   const layers = useEditor((s) => s.project.layers);
   const [shown, setShown] = useState(open);
+  // раздел, по которому щёлкнули, и где он был: список не уезжает из-под курсора
+  const held = useRef<{ el: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    if (held.current) keepHead(held.current.el, held.current.top);
+    held.current = null;
+  }, [shown]);
   const toggle = (id: string, force?: boolean) => {
-    const next = new Set(shown);
-    if (force ?? !next.has(id)) next.add(id);
-    else next.delete(id);
+    const next = new Set((force ?? !shown.has(id)) ? [id] : []);
     open = next;
     setShown(next);
     savePrefs({ engOpen: [...next] });
@@ -76,6 +87,8 @@ export function EngTree() {
   useEffect(() => {
     if (engTab === 'groups') toggle('circuits', true);
     if (engTab === 'heat') toggle('heatFloor', true);
+    // просьба выполнена — при следующем открытии меню раскрыта та группа, на которой остановились
+    if (engTab !== 'points') useEditor.setState({ engTab: 'points' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engTab]);
 
@@ -89,14 +102,24 @@ export function EngTree() {
         switchTool('point');
       }}
     >
-      <span className="sys-dot" style={{ background: SYSTEM_COLORS[p.system] }} aria-hidden="true" />
+      <Suspense fallback={<span className="point-icon" />}>
+        <PointIcon type={p} />
+      </Suspense>
       {p.name}
     </button>
   );
-  const points = (cats: string[]) => <div className="lib-items">{POINT_CATALOG.filter((p) => cats.includes(p.category)).map(pointBtn)}</div>;
+  const points = (g: EngGroup) => (
+    <div className="lib-items">
+      {g.types
+        ? POINT_CATALOG.filter((p) => g.types!.includes(p.type))
+            .sort((a, b) => g.types!.indexOf(a.type) - g.types!.indexOf(b.type))
+            .map(pointBtn)
+        : POINT_CATALOG.filter((p) => g.categories!.includes(p.category) && !p.hidden).map(pointBtn)}
+    </div>
+  );
 
   const body = (g: EngGroup): ReactNode => {
-    if (g.kind === 'points') return points(g.categories!);
+    if (g.kind === 'points') return points(g);
     if (g.kind === 'routes')
       return (
         <div className="lib-items">
@@ -124,7 +147,7 @@ export function EngTree() {
       return (
         <>
           <HeatCatalog />
-          {points(g.categories!)}
+          {points(g)}
         </>
       );
     return <GroupsCatalog />;
@@ -140,8 +163,9 @@ export function EngTree() {
               className="eng-group-head"
               aria-expanded={o}
               data-tour={g.id === 'circuits' ? 'groups' : undefined}
-              onClick={() => {
-                if (!o && (g.kind === 'groups' || g.kind === 'heat')) useEditor.setState({ engTab: g.kind });
+              onClick={(e) => {
+                const el = e.currentTarget.parentElement!;
+                held.current = { el, top: el.getBoundingClientRect().top };
                 toggle(g.id);
               }}
             >
@@ -173,7 +197,6 @@ function EngLegend({ layers }: { layers: Record<LayerId, { visible: boolean }> }
               {CODE[s]}
             </span>
             <span>{SYSTEM_NAMES[s]}</span>
-            <small className="muted">· {LAYER_NAMES[systemLayer(s)]}</small>
           </li>
         ))}
       </ul>
