@@ -165,6 +165,22 @@ function topSnap(v: Variant, raw: FurnitureItem, exclude: Set<Id>): { item: Furn
   return { item, label: 'На столешнице' };
 }
 
+/** Сдвинуть технику по своему хозяину к точке p, не свешивая с крышки (стрелки, 22.12.2026). */
+export function shiftOnTop(v: Variant, f: FurnitureItem, p: Point): FurnitureItem {
+  const at = f.mountAt;
+  const h = f.mountOn ? v.furniture[f.mountOn] : undefined;
+  if (!at) return { ...f, x: p.x, y: p.y };
+  if (h) {
+    const loc = toLocal(h, p);
+    const fit = (pos: number, host: number, own: number) => Math.max(-Math.max(0, host - own) / 2, Math.min(Math.max(0, host - own) / 2, pos));
+    const q = { x: fit(loc.x, h.width, f.width), y: fit(loc.y, h.depth, f.depth) };
+    return { ...f, ...toWorld(h, q), mountAt: { ...q, rot: at.rot } };
+  }
+  const ct = f.mountOn ? v.countertops?.[f.mountOn] : undefined;
+  if (!ct || !pointInPolygon(p, ct.points)) return f;
+  return { ...f, x: p.x, y: p.y, mountAt: { x: p.x - ct.points[0].x, y: p.y - ct.points[0].y, rot: at.rot } };
+}
+
 /** Положение техники на хозяине по `mountAt`; хозяина нет — null. */
 function topPose(v: Variant, f: FurnitureItem): Pick<FurnitureItem, 'x' | 'y' | 'rotation' | 'elevation'> | null {
   const at = f.mountAt;
@@ -196,7 +212,9 @@ const planOverlap = (a: FurnitureItem, b: FurnitureItem) => {
   const pa = furniturePieces(a);
   const pb = furniturePieces(b);
   // центр одного внутри другого или вершина внутри — для прямоугольников мебели этого хватает
-  return pa.some((p) => pb.some((q) => p.some((pt) => pointInPolygon(pt, q)) || q.some((pt) => pointInPolygon(pt, p)) || pointInPolygon({ x: a.x, y: a.y }, q) || pointInPolygon({ x: b.x, y: b.y }, p)));
+  return pa.some((p) =>
+    pb.some((q) => p.some((pt) => pointInPolygon(pt, q)) || q.some((pt) => pointInPolygon(pt, p)) || pointInPolygon({ x: a.x, y: a.y }, q) || pointInPolygon({ x: b.x, y: b.y }, p)),
+  );
 };
 /** Что может стоять под телевизором: не пассивное, не техника сверху, не встроенное, верх до TOP_MAX. */
 const standLike = (o: FurnitureItem) => !isPassive(o) && !isTv(o) && mountTarget(o) !== 'top' && !o.host && !o.mountOn && o.elevation + o.height <= TOP_MAX;

@@ -6,6 +6,9 @@ import { cabinetOf } from '../../model/cabinet';
 import { cabinetParts } from './cabinetParts';
 import { openableSpans, openingZones, type OpeningZone } from './cabinetZones';
 import { hostedTogether } from '../../model/niches';
+import { frameClashes } from '../eng/frameClash';
+import { pointName } from '../../model/socketBlock';
+import { radiatorIssue } from '../eng/radiatorPlace';
 import { pointType } from '../../model/engCatalog';
 import { pointPos } from '../../model/eng';
 import { lightLinkIssues } from '../../model/lightSwitch';
@@ -54,7 +57,7 @@ export interface PlanWarning {
 
 /** Исправление из списка ⚠: столешница по модулям ряда; ряд — под одну высоту по активному профилю. */
 export interface WarningFix {
-  kind: 'countertop' | 'alignHeight' | 'hoodToHob' | 'fillGap' | 'growCabinet' | 'leaveGap' | 'deleteCountertop';
+  kind: 'countertop' | 'alignHeight' | 'hoodToHob' | 'fillGap' | 'growCabinet' | 'leaveGap' | 'deleteCountertop' | 'radiator';
   ids: Id[];
   label: string;
   /** Зазор (§31): сторона шкафа и ширина. */
@@ -625,9 +628,20 @@ export function checkPlan(v: Variant, g: WallGeometry, rule: PassageRule): PlanW
       });
     }
   }
+  for (const { a, b, at } of frameClashes(v))
+    out.push({
+      key: `frames-${a.id}-${b.id}`,
+      kind: 'eng',
+      message: `Рамки накладываются: ${pointName(a)} и ${pointName(b)} — раздвиньте по высоте или вдоль стены`,
+      furnitureIds: [],
+      level: 'note',
+      line: [at, at],
+    });
   for (const p of Object.values(v.points ?? {})) {
     if (!p.host || p.height > 1900) continue;
     const pp = pointPos(v, p);
+    const rad = radiatorIssue(v, p);
+    if (rad) out.push({ key: `rad-${p.id}`, kind: 'eng', message: rad.message, furnitureIds: [], level: rad.level, line: [pp, pp], fix: { kind: 'radiator', ids: [p.id], label: 'поставить на место' } });
     const behind = items.find(
       (f) => f.elevation <= p.height && f.elevation + f.height >= p.height + 100 && f.height > 1200 && pointInPolygon(pp, footprint({ ...f, width: f.width + 60, depth: f.depth + 60 })),
     );
