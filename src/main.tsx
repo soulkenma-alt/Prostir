@@ -1,7 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { lang } from './i18n/runtime';
 import './styles.css';
+
+document.documentElement.lang = lang;
+document.title = 'Планировка квартиры';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

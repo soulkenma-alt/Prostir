@@ -8,6 +8,8 @@ import { KitchenPickBanner } from './ui/furniture/KitchenBuildPanel';
 import { BrushStrip } from './ui/BrushStrip';
 import { installDialogFocus } from './ui/dialogFocus';
 import { StartScreen } from './ui/StartScreen';
+import { FixtureOffer } from './ui/FixtureOffer';
+import { PipeOffer } from './ui/PipesPanel';
 import { ToolStepStrip } from './ui/ToolStepStrip';
 import { FloatingActions } from './ui/FloatingActions';
 import { SidePanel } from './ui/SidePanel';
@@ -36,7 +38,7 @@ export function App() {
   const workspace = useEditor((s) => s.workspace);
   const fullscreen = useEditor((s) => s.fullscreen);
   useHotkeys();
-  useAutosave();
+  const ready = useAutosave();
   useEffect(initTools, []);
   useEffect(installDialogFocus, []);
   useEffect(() => {
@@ -66,6 +68,8 @@ export function App() {
           )}
           <CanvasCorner />
           <LayersFlyout />
+          <FixtureOffer />
+          <PipeOffer />
         </div>
         <SidePanel />
       </div>
@@ -83,7 +87,7 @@ export function App() {
       <RoomMeasureHost />
       <HelpModal />
       <LessonCard />
-      <StartScreen />
+      <StartScreen ready={ready} />
       <FirstRunOffer />
       <BackupsDialog />
       {/* вопрос — поверх любого окна, из которого он задан (последним: у всех окон один z-index) */}

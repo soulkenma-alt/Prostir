@@ -82,14 +82,17 @@ for (const d of DEVICES) {
       await page.screenshot({ path: `docs/screens-v2/flow-span-${d.viewport.width}.png` });
     });
 
-    test('инженерия: 15 групп, раскрыта одна, отопление отдельно, легенда', async ({ page }) => {
+    test('инженерия: 15 групп, раскрыта одна, отопление отдельно, поиск, слои', async ({ page }) => {
       await open(page);
       await page.getByRole('button', { name: 'Инженерия', exact: true }).click();
       await expect(page.locator('.eng-group-head')).toHaveCount(15);
       await page.locator('.eng-group-head', { hasText: 'Отопление' }).click();
       await expect(page.locator('.eng-group-body')).toHaveCount(1);
-      await expect(page.locator('[data-eng=heating] .eng-item')).toHaveText(['Радиатор', 'Конвектор', 'Терморегулятор отопления']);
+      await expect(page.locator('[data-eng=heating] .eng-item')).toHaveText(['Радиатор', 'Конвектор', 'Подача отопления', 'Обратка отопления', 'Котёл отопления', 'Стояк отопления (подача)', 'Стояк отопления (обратка)', 'Коллектор отопления', 'Терморегулятор отопления']);
       await expect(page.locator('.eng-legend')).toContainText('Отопление');
+      await page.getByRole('searchbox', { name: 'Поиск в инженерии' }).fill('хвс');
+      await expect(page.locator('.eng-found .eng-item', { hasText: 'Стояк холодной воды' })).toBeVisible();
+      await page.getByRole('searchbox', { name: 'Поиск в инженерии' }).fill('');
       await page.screenshot({ path: `docs/screens-v2/flow-eng-${d.viewport.width}.png` });
     });
 

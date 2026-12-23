@@ -6912,6 +6912,7 @@ input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='
 /* «Порядок:» — подпись перед переключателем, а не внутри его рамки */
 .sort-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -6921,7 +6922,7 @@ input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='
   white-space: nowrap;
 }
 .sort-row .segmented {
-  flex: 1;
+  flex: 1 1 190px;
 }
 /* Строки внутри одного блока: между строками кнопок / переключателей столько же, сколько между кнопками в строке (8 px).
    Подпись поля — по-прежнему вплотную к своему полю (3 px); пояснение — сразу под тем, к чему относится. */
@@ -7016,6 +7017,9 @@ input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='
 .legend-menu .legend-row > span:nth-child(2) {
   flex: 1;
   min-width: 0;
+}
+.legend-menu p.legend-row {
+  padding: 3px 9px;
 }
 .legend-menu .legend-row b {
   margin-left: 12px;
@@ -7307,4 +7311,126 @@ small {
 .light-link-row .link-btn {
   flex: 1 1 0;
   min-width: 90px;
+}
+
+/* Предложение розеток и выводов (23.12.2026) */
+.fix-offer {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 7;
+  width: min(380px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.fix-offer-text { margin: 0; }
+.fix-offer-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.fix-offer-btns button { white-space: nowrap; }
+.fix-offer-list { max-height: min(300px, 40vh); overflow: auto; border-block: 1px solid var(--border); padding: 6px 0; }
+.fix-offer-list fieldset { border: none; margin: 0 0 8px; padding: 0; min-width: 0; }
+.fix-offer-list legend { padding: 0; font-weight: 600; }
+.fix-offer-list label { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+.fix-offer-list input { flex: none; margin: 0; }
+/* кнопки у выбранного предмета остаются видны */
+.canvas-area:has(.floating-actions) .fix-offer { bottom: 68px; }
+@media (max-width: 760px) { .fix-offer-list label { min-height: 40px; } }
+
+/* Вид прибора и «Трубы» (23.12.2026) */
+.form-presets { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.form-presets button { overflow-wrap: normal; }
+.pipes-panel { display: flex; flex-direction: column; gap: 8px; }
+.pipes-row { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.pipes-row p { margin: 0; }
+.pipes-head { display: flex; gap: 8px; align-items: center; }
+.pipes-name { flex: 1; min-width: 0; font-weight: 600; }
+.pipes-state { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pipes-state.todo, .eng-left { color: #8a4b00; }
+.eng-left { font-size: 12px; font-weight: 400; white-space: nowrap; }
+.eng-draw { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.eng-draw button { display: flex; align-items: center; gap: 6px; min-height: 36px; height: auto; padding: 6px; font-size: 13px; text-align: left; line-height: 1.25; white-space: normal; }
+.eng-draw button.active { background: var(--accent-soft); border-color: #b8cffc; color: var(--accent); }
+.eng-tree .lib-items { padding-left: 0; }
+.eng-search { width: 100%; margin-bottom: 6px; }
+.eng-part { font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 6px 2px; }
+.eng-search + .eng-part { padding-top: 2px; }
+.eng-tree .eng-group-body { padding: 4px 0 10px 6px; }
+.eng-group-body > .field-label { display: block; margin-top: 8px; }
+.eng-group-body > p { margin: 4px 0 6px; }
+.pipes-setup { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
+.drain-table td .field { margin: 0; }
+.drain-table td .field-label:empty { display: none; }
+.groups-scroll { overflow-x: auto; max-width: 100%; }
+
+/* Перевод (23.12.2026): украинские и английские слова длиннее — кнопки не рвут слово, сообщение внизу переносится */
+@media (max-width: 760px) {
+  .dialog .segmented.est-parts-switch:not(.wrap) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .est-parts-switch button { border-bottom: 1px solid var(--border); }
+}
+@media (max-width: 1180px) {
+  .statusbar .hint:has(.flash) { white-space: normal; font-size: 12px; line-height: 1.15; max-height: 2.3em; }
+}
+
+/* Язык: список кружочками с флажками (23.12.2026) */
+.lang-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.lang-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.lang-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.settings-page .lang-list {
+  flex-direction: column;
+}
+.lang-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.lang-option.active {
+  font-weight: 600;
+}
+.lang-option input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lang-flag {
+  flex: none;
+  border: 1px solid #aab2bd;
+  border-radius: 2px;
+}
+.settings-nav button:has(> .ui-icon) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+}
+@media (max-width: 480px) {
+  .start-screen .lang-list {
+    flex-direction: column;
+  }
+  .start-screen .lang-switch {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
