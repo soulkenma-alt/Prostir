@@ -6,19 +6,25 @@ import { getActiveVariant } from '../model/factory';
 import { useEditor } from '../store/editor';
 import { switchTool } from '../tools';
 import { loadPrefs, savePrefs } from '../store/uiPrefs';
+import { LangSwitch } from './LangSwitch';
 import { openProject, openSampleProject } from './fileActions';
 
 let shownThisRun = false;
 
-export function StartScreen() {
+/** ready — сохранённый план уже прочитан: до этого не видно, пустой ли он, и «не показывать при запуске» не срабатывало. */
+export function StartScreen({ ready }: { ready: boolean }) {
   const project = useEditor((s) => s.project);
   const lesson = useEditor((s) => s.lesson);
   const empty = Object.keys(getActiveVariant(project).walls).length === 0;
-  const [show, setShow] = useState(() => !shownThisRun && (empty || loadPrefs().startScreen !== false));
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (ready) setShow(!shownThisRun && (empty || loadPrefs().startScreen !== false));
+    // только при запуске: дальше план меняется, а окно — нет
+  }, [ready]);
   const visible = show && !lesson;
   useEffect(() => {
-    useEditor.setState({ startOpen: visible });
-  }, [visible]);
+    useEditor.setState({ startOpen: visible || !ready });
+  }, [visible, ready]);
   if (!visible) return null;
   const close = (fn?: () => void) => {
     shownThisRun = true;
@@ -30,6 +36,7 @@ export function StartScreen() {
       <div className="dialog start-screen" role="dialog" aria-modal="true" aria-label="С чего начать">
         <h2>Планировка квартиры</h2>
         <p className="muted">Всё хранится на этом компьютере, без регистрации.</p>
+        <LangSwitch title />
         <div className="start-actions">
           {!empty && (
             <button className="primary start-btn" onClick={() => close()}>

@@ -1,6 +1,7 @@
 // «Обозначения» (22.12.2026): что за значки инженерии стоят на плане — тот же рисунок, название и сколько штук; щелчок — выбрать все такие.
 import { Group, Layer, Stage } from 'react-konva';
-import { SYSTEM_COLORS, SYSTEM_NAMES, systemLayer, type PointType } from '../model/engCatalog';
+import { isReturnPoint, RETURN_RING, SYSTEM_COLORS, SYSTEM_NAMES, systemLayer, type PointType } from '../model/engCatalog';
+import { devicePorts } from '../geometry/eng/devicePorts';
 import { pointLayer } from '../model/eng';
 import { getActiveVariant } from '../model/factory';
 import { bodyFrom, pointBody } from '../model/pointLook';
@@ -41,7 +42,7 @@ export function PointIcon({ type }: { type: PointType }) {
                 </Group>
               ))
             ) : (
-              <PointSymbolShape symbol={type.symbol} r={r} color={color} tag={type.symbol === 'water' || type.symbol === 'riser' ? type.tag : undefined} fs={7} />
+              <PointSymbolShape symbol={type.symbol} r={r} color={color} back={isReturnPoint(type.type)} tag={type.symbol === 'water' || type.symbol === 'riser' ? type.tag : undefined} fs={7} />
             )}
           </Layer>
         )}
@@ -60,6 +61,7 @@ export function EngLegend() {
   const rows = new Map<string, EngPoint[]>();
   for (const p of points) rows.set(pointName(p), [...(rows.get(pointName(p)) ?? []), p]);
   const systems = [...new Set(routes.map((r) => r.system))] as EngSystem[];
+  const back = routes.some((r) => r.line === 'return') || points.some((p) => isReturnPoint(p.type) || devicePorts(p).some((q) => q.key === 'return'));
   return (
     <DropMenu
       btnClass="corner-btn"
@@ -87,7 +89,17 @@ export function EngLegend() {
           <span>Трасса: {SYSTEM_NAMES[s].toLowerCase()}</span>
         </p>
       ))}
-      <p className="muted small menu-note">h — высота от пола до {useEditor.getState().project.settings.heightFrom === 'top' ? 'верха' : 'низа'} прибора. Трасса сплошной линией — под потолком, пунктиром — в полу.</p>
+      {back && (
+        <p className="legend-row">
+          <span className="point-icon">
+            <i style={{ background: `repeating-linear-gradient(90deg, ${SYSTEM_COLORS.heat} 0 6px, ${RETURN_RING} 6px 12px)` }} />
+          </span>
+          <span>Обратка: вода уходит от прибора — с синими кольцами</span>
+        </p>
+      )}
+      <p className="muted small menu-note">
+        h — высота от пола до {useEditor.getState().project.settings.heightFrom === 'top' ? 'верха' : 'низа'} прибора. Трасса сплошной линией — под потолком, пунктиром — в полу.
+      </p>
     </DropMenu>
   );
 }

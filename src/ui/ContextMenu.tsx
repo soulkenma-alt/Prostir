@@ -5,8 +5,7 @@ import { useDismiss } from './popup';
 import { toggleCornerLock, alignSelectionToWall, duplicateSelection, rotateSelection } from '../commands/actions';
 import { deleteSelection, detachSelected, flipSelection, renameRoom, splitWall, updateSelectedWalls } from '../commands/actions';
 import { saveAsMyModule } from '../commands/myModuleActions';
-import { mirrorCabinet, mirrorKind } from '../commands/cabinetActions';
-import { cabinetOf } from '../model/cabinet';
+import { canMirror, mirrorItems } from '../commands/cabinetActions';
 import { getDerived } from '../geometry/derived';
 import { deleteRoomAction } from '../commands/roomActions';
 import { hitBox, hitFurniture, hitNode, hitOpening, hitWall } from '../geometry/hit';
@@ -191,8 +190,9 @@ export function ContextMenu() {
               ⟳ Повернуть на 90° <kbd>R</kbd>
             </button>
             {(() => {
-              const tf = getActiveVariant(useEditor.getState().project).furniture[target.id];
-              return tf && mirrorKind(cabinetOf(tf)) ? <button onClick={run(() => mirrorCabinet(target.id))}>⇄ Отразить (скос / угол — на другую сторону)</button> : null;
+              const s = useEditor.getState();
+              const ids = s.selection.kind === 'furniture' && s.selection.ids.includes(target.id) ? s.selection.ids : [target.id];
+              return canMirror(getActiveVariant(s.project), ids) ? <button onClick={run(() => mirrorItems(ids))}>⇄ Отразить зеркально</button> : null;
             })()}
             <button onClick={run(alignSelectionToWall)}>К стене</button>
             <button onClick={run(() => saveAsMyModule(target.id))}>☆ В «Мои модули»</button>

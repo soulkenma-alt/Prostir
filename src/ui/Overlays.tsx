@@ -1,5 +1,6 @@
 // Всплывающие окна: проверки (⚠), настройки (⚙).
 import { EngLegend } from './EngLegend';
+import { LangSwitch } from './LangSwitch';
 import { SegmentedControl } from './kit';
 import { useRef, useState } from 'react';
 import { useDismiss } from './popup';
@@ -41,6 +42,7 @@ const SECTIONS = [
   { id: 'display', label: 'Отображение' },
   { id: 'layers', label: 'Видимость слоёв' },
   { id: 'underlay', label: 'Подложка' },
+  { id: 'lang', label: 'Язык' },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 let lastSection: SectionId = 'plan';
@@ -73,6 +75,7 @@ export function SettingsModal() {
           <nav className="settings-nav">
             {SECTIONS.map((x) => (
               <button aria-pressed={!!(sec === x.id)} key={x.id} className={sec === x.id ? 'active' : ''} onClick={() => setSec(x.id)}>
+                {x.id === 'lang' && <Icon name="globe" size={16} />}
                 {x.label}
               </button>
             ))}
@@ -89,9 +92,19 @@ export function SettingsModal() {
               </>
             )}
             {sec === 'underlay' && <UnderlaySettings />}
+            {sec === 'lang' && <LangSettings />}
           </section>
         </div>
       </div>
+    </div>
+  );
+}
+
+function LangSettings() {
+  return (
+    <div className="props">
+      <LangSwitch />
+      <p className="muted small">План сохранится, и программа откроется на выбранном языке. Названия, которые вы ввели сами, не меняются.</p>
     </div>
   );
 }

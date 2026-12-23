@@ -8,6 +8,8 @@ interface LengthFieldProps {
   unit: LengthUnit;
   min?: number;
   max?: number;
+  /** Имя для чтения с экрана, если подписи нет (поле в таблице). */
+  ariaLabel?: string;
   onCommit: (mm: number) => void;
 }
 
@@ -30,7 +32,7 @@ export const parseNumber = (t: string): number | null => {
 };
 
 /** Поле длины в текущих единицах; значение применяется по Enter или при уходе с поля. */
-export function LengthField({ label, value, unit, min = 1, max, onCommit }: LengthFieldProps) {
+export function LengthField({ label, value, unit, min = 1, max, onCommit, ariaLabel }: LengthFieldProps) {
   const [text, setText] = useState(formatLength(value, unit));
   const [err, setErr] = useState<string | null>(null);
   const focused = useRef(false);
@@ -68,6 +70,7 @@ export function LengthField({ label, value, unit, min = 1, max, onCommit }: Leng
       <span className="input-with-unit">
         <input
           inputMode="decimal"
+          aria-label={ariaLabel}
           value={text}
           aria-invalid={!!err}
           onChange={(e) => {

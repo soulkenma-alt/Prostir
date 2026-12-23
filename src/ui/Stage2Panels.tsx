@@ -1,3 +1,5 @@
+import { moveFromCooker } from '../commands/fixtureActions';
+import { movePointOffOpening } from '../commands/pointAlignActions';
 import { fitRadiatorAction } from '../commands/radiatorActions';
 import { openingSpan, wallPartAt } from '../geometry/walls/roomSpan';
 import { GoodsShopSection } from './PriceLinkFields';
@@ -237,13 +239,22 @@ function OpeningEditor({
 function SecondDoor({ o, wallT, onChange }: { o: OpeningValue; wallT?: number; onChange: (patch: Partial<Opening>, label: string) => void }) {
   const thin = wallT !== undefined && wallT < SECOND_MIN_WALL;
   const set = (patch: Partial<NonNullable<Opening['second']>>) => onChange({ second: { hinge: o.hinge, ...o.second, ...patch } }, 'Вторая дверь');
-  if (thin && !o.second) return <p className="muted small">Вторая дверь в этот проём не встанет: стена {Math.round(wallT)} мм, нужно от {SECOND_MIN_WALL} мм.</p>;
+  if (thin && !o.second)
+    return (
+      <p className="muted small">
+        Вторая дверь в этот проём не встанет: стена {Math.round(wallT)} мм, нужно от {SECOND_MIN_WALL} мм.
+      </p>
+    );
   return (
     <>
       <Check label="Вторая дверь в этом проёме" checked={!!o.second} onChange={(on) => (on ? set({}) : onChange({ second: undefined }, 'Вторая дверь'))} />
       {o.second && (
         <>
-          {thin && <p className="warn-text">Стена {Math.round(wallT)} мм — вторая дверь не помещается, нужно от {SECOND_MIN_WALL} мм.</p>}
+          {thin && (
+            <p className="warn-text">
+              Стена {Math.round(wallT)} мм — вторая дверь не помещается, нужно от {SECOND_MIN_WALL} мм.
+            </p>
+          )}
           <div className="field">
             <span className="field-label">Петли второй двери</span>
             <SegmentedControl
@@ -258,7 +269,12 @@ function SecondDoor({ o, wallT, onChange }: { o: OpeningValue; wallT?: number; o
           </div>
           <div className="field">
             <span className="field-label">Вид второй двери</span>
-            <SegmentedControl label="Вид второй двери" value={o.second.leafStyle ?? 'solid'} options={DOOR_STYLES.map((t) => ({ value: t.id, label: t.label }))} onChange={(leafStyle) => set({ leafStyle })} />
+            <SegmentedControl
+              label="Вид второй двери"
+              value={o.second.leafStyle ?? 'solid'}
+              options={DOOR_STYLES.map((t) => ({ value: t.id, label: t.label }))}
+              onChange={(leafStyle) => set({ leafStyle })}
+            />
           </div>
           <p className="muted small">Стоит у другой стороны стены и открывается от первой. Размер — как у первой.</p>
         </>
@@ -527,6 +543,8 @@ export function WarningsList() {
                   e.stopPropagation();
                   if (w.fix!.kind === 'countertop') countertopForItems(w.fix!.ids);
                   else if (w.fix!.kind === 'radiator') fitRadiatorAction(w.fix!.ids[0]);
+                  else if (w.fix!.kind === 'offOpening') movePointOffOpening(w.fix!.ids[0]);
+                  else if (w.fix!.kind === 'cooker') moveFromCooker(w.fix!.ids[0], w.fix!.ids[1]);
                   else if (w.fix!.kind === 'deleteCountertop') deleteCountertop(w.fix!.ids[0]);
                   else if (w.fix!.kind === 'hoodToHob') moveHoodToHob(w.fix!.ids[0], w.fix!.ids[1]);
                   else alignRowHeightAction(w.fix!.ids);

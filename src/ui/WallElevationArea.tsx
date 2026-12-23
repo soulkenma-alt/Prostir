@@ -1,4 +1,6 @@
+import { CAPTION_FS, CAPTION_LINE, elevationCaptions, type Box } from '../render/elevationCaptions';
 import { keyLines } from '../model/lightSwitch';
+import { deviceFront } from '../geometry/eng/deviceForms';
 import { devicePorts, portsText } from '../geometry/eng/devicePorts';
 import { pointBody, pointShort } from '../model/pointLook';
 import { nicheOf } from '../model/pointNiche';
@@ -17,7 +19,7 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import { beyond, buildElevation, roomSequence, type ElevItem, type ElevWall, type ElevationView } from '../geometry/elevation';
 import { getDerived } from '../geometry/derived';
 import { pointLayer } from '../model/eng';
-import { pointType, SYSTEM_COLORS } from '../model/engCatalog';
+import { pointType, RETURN_RING, SYSTEM_COLORS } from '../model/engCatalog';
 import { getActiveVariant } from '../model/factory';
 import { groupMembers } from '../model/items';
 import { formatLength } from '../model/units';
@@ -406,6 +408,46 @@ export function WallElevationArea() {
       : [];
   const sel = items.find((it) => selected(it) && (it.kind !== 'furniture' || !it.host)) ?? null;
 
+  /** Половина значка точки на экране, px. */
+  const iconHalf = (it: ElevItem) => {
+    const p = v.points[it.id];
+    const [w, h] = [(it.x1 - it.x0) * vw.scale, (it.z1 - it.z0) * vw.scale];
+    const r = Math.max(5, Math.min(w, h) / 2);
+    const [hw, hh] = p && pointBody(p) ? [w / 2, h / 2] : p?.socketsVertical ? [r, Math.max(r, h / 2)] : [Math.max(r, w / 2), r];
+    return { r, hw, hh };
+  };
+  // подписи приборов: мимо значков, мебели, проёмов и размеров выбранного
+  const onScreen = (it: ElevItem): Box => {
+    const o = off(it);
+    const [cx, cy] = [sx((it.x0 + it.x1) / 2 + o.dx), sy((it.z0 + it.z1) / 2 + o.dz)];
+    const { hw, hh } = it.kind === 'point' ? iconHalf(it) : { hw: ((it.x1 - it.x0) * vw.scale) / 2, hh: ((it.z1 - it.z0) * vw.scale) / 2 };
+    return { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+  };
+  const captions = elevationCaptions(
+    items
+      .filter((it) => it.kind === 'point')
+      .map((it) => {
+        const p = v.points[it.id];
+        const name = p ? pointShort(p) || pointType(p.type)?.tag : '';
+        const lines = p ? [...(name ? [name] : []), ...keyLines(v, p), ...[portsText(p, (k) => formatLength(k, unit))].filter(Boolean)] : [];
+        return { key: it.key, box: onScreen(it), lines, selected: selected(it) };
+      }),
+    items.flatMap((it) => {
+      if (it.kind === 'point') {
+        if (!selected(it)) return [];
+        const b = onScreen(it);
+        const [cx, cy] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+        return [
+          { x0: sx(0), x1: sx(ev.width), y0: cy - 15, y1: cy + 1 },
+          { x0: cx - 18, x1: cx + 2, y0: b.y1, y1: sy(0) },
+          { x0: cx - 25, x1: cx + 25, y0: b.y0 - 28, y1: b.y0 },
+        ];
+      }
+      return it.kind === 'furniture' || it.kind === 'opening' ? [onScreen(it)] : [];
+    }),
+    { x0: Math.min(0, sx(0)), x1: Math.max(size.w, sx(ev.width)), y0: 0, y1: size.h },
+  );
+
   return (
     <div className="elev-area" ref={box} onContextMenu={(e) => e.preventDefault()}>
       <ElevationBar v={shown} ev={ev} target={target} onFit={fit} onZoom={zoomBy} design={design && !layers.walls.locked} finish={!design && finishEditable} />
@@ -571,9 +613,8 @@ export function WallElevationArea() {
               const color = pt ? SYSTEM_COLORS[pt.system] : COLORS.furniture;
               const ms = p ? socketsOf(p) : null;
               const n = ms?.length ?? 1;
-              const r = Math.max(5, (Math.min(it.x1 - it.x0, it.z1 - it.z0) / 2) * vw.scale);
               const body = p ? pointBody(p) : null;
-              const [hw, hh] = body ? [w / 2, h / 2] : p?.socketsVertical ? [r, Math.max(r, h / 2)] : [Math.max(r, w / 2), r];
+              const { r, hw, hh } = iconHalf(it);
               return (
                 <Group key={it.key} onPointerDown={down}>
                   <Rect x={x + w / 2 - hw} y={y + h / 2 - hh} width={2 * hw} height={2 * hh} fill="#ffffff" stroke={on ? COLORS.selection : color} strokeWidth={on ? 2.5 : 1.5} cornerRadius={2} />
@@ -586,6 +627,20 @@ export function WallElevationArea() {
                   })}
                   {p &&
                     body &&
+                    deviceFront(p, body.w, body.h).map((q, i) => (
+                      <Rect
+                        key={`f${i}`}
+                        x={x + w / 2 + q.x0 * vw.scale}
+                        y={y + h - q.z1 * vw.scale}
+                        width={(q.x1 - q.x0) * vw.scale}
+                        height={(q.z1 - q.z0) * vw.scale}
+                        stroke={color}
+                        strokeWidth={0.7}
+                        listening={false}
+                      />
+                    ))}
+                  {p &&
+                    body &&
                     devicePorts(p).map((q) => {
                       // точка прибора по высоте — над низом рисунка
                       const zero = y + h + (body.z0 * h) / body.h;
@@ -593,27 +648,28 @@ export function WallElevationArea() {
                       const Z = (k: number) => zero - k * vw.scale;
                       const c = SYSTEM_COLORS[q.system];
                       return (
-                        <Group key={q.name} listening={false}>
-                          <Line points={[X(q.fx), Z(q.fz), X(q.x), Z(q.z)]} stroke={c} strokeWidth={2} />
-                          <Circle x={X(q.x)} y={Z(q.z)} radius={4} fill={c} stroke="#ffffff" strokeWidth={1} />
+                        <Group key={q.key} listening={false}>
+                          <Line points={[X(q.fx), Z(q.fz), X(q.mx ?? q.x), Z(q.fz), X(q.mx ?? q.x), Z(q.z), X(q.x), Z(q.z)]} stroke={c} strokeWidth={2} />
+                          {q.key === 'return' && (
+                            <Line points={[X(q.fx), Z(q.fz), X(q.mx ?? q.x), Z(q.fz), X(q.mx ?? q.x), Z(q.z), X(q.x), Z(q.z)]} stroke={RETURN_RING} strokeWidth={2} dash={[5, 5]} />
+                          )}
+                          <Circle x={X(q.x)} y={Z(q.z)} radius={4} fill={c} stroke={q.key === 'return' ? RETURN_RING : '#ffffff'} strokeWidth={q.key === 'return' ? 2 : 1} />
                         </Group>
                       );
                     })}
-                  {[...(p && pointShort(p) ? [pointShort(p)] : pt?.tag ? [pt.tag] : []), ...(p ? keyLines(v, p) : []), ...(p ? [portsText(p, (k) => formatLength(k, unit))].filter(Boolean) : [])].map(
-                    (text, i, all) => (
-                      <Text
-                        key={`t${i}`}
-                        x={x + w / 2 + hw + 4}
-                        y={y + h / 2 + (on ? 4 + i * 13 : (i - all.length / 2) * 13)}
-                        text={text}
-                        fontSize={11}
-                        fontFamily={FONT}
-                        fill={color}
-                        wrap="none"
-                        listening={false}
-                      />
-                    ),
-                  )}
+                  {captions.get(it.key)?.lines.map((text, i) => (
+                    <Text
+                      key={`t${i}`}
+                      x={captions.get(it.key)!.x}
+                      y={captions.get(it.key)!.y + i * CAPTION_LINE}
+                      text={text}
+                      fontSize={CAPTION_FS}
+                      fontFamily={FONT}
+                      fill={color}
+                      wrap="none"
+                      listening={false}
+                    />
+                  ))}
                 </Group>
               );
             }

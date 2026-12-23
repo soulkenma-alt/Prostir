@@ -133,7 +133,7 @@ export const LESSONS: Lesson[] = [
     steps: [
       { text: 'Слева откройте «Инженерия».', target: '[data-cat="eng"]', done: (s) => s.catalog === 'eng' },
       { text: 'В группе «Розетки» выберите розетку и щёлкните у стены — точка встанет на грань, высота — по месту.', done: (s, b) => now(s).points > b.points },
-      { text: 'Откройте группу «Группы и цепи» и нажмите «+ Группа».', target: '[data-tour="groups"]', done: (s) => s.engTab === 'groups' && getActiveVariant(s.project).groupOrder.length > 0 },
+      { text: 'Откройте группу «Щиток и группы» и нажмите «+ Группа».', target: '[data-tour="groups"]', done: (s) => getActiveVariant(s.project).groupOrder.length > 0 },
       { text: 'Выберите розетку и назначьте ей группу справа; потом в группе — «Проложить трассу»: кабель от щитка посчитается сам.', done: (s, b) => now(s).routes > b.routes },
     ],
   },

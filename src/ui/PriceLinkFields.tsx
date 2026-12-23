@@ -103,11 +103,11 @@ export function PriceLinkFields({
 /** Раздел «Цена и ссылка» предмета мебели / столешницы / точки / трассы — читает и пишет само поле предмета. */
 export function GoodsShopSection({ target, id }: { target: GoodsTarget; id: Id }) {
   const v = useEditor((s) => getActiveVariant(s.project));
-  const coll: Record<Id, { price?: number; url?: string; paid?: boolean }> = target === 'furniture' ? v.furniture : target === 'countertop' ? v.countertops : target === 'point' ? v.points : target === 'opening' ? v.openings : v.routes;
+  const coll: Record<Id, { price?: number; url?: string; paid?: boolean }> = target === 'furniture' ? v.furniture : target === 'countertop' ? v.countertops : target === 'point' ? v.points : target === 'opening' ? v.openings : target === 'heat' ? (v.heating ?? {}) : v.routes;
   const o = coll[id];
   if (!o) return null;
   const same = sameIds(target, id, v);
-  const unit = target === 'route' ? 'за м' : target === 'countertop' ? 'за столешницу' : 'за шт.';
+  const unit = target === 'route' ? 'за м' : target === 'heat' ? (v.heating?.[id]?.kind === 'mat' ? 'за м²' : 'за м') : target === 'countertop' ? 'за столешницу' : 'за шт.';
   const summary = [o.price !== undefined ? `${o.price.toLocaleString('ru-RU')} ₴` : o.url ? 'есть ссылка' : 'не задана', o.paid ? 'куплено' : ''].filter(Boolean).join(' · ');
   return (
     <Section title="Цена и ссылка (смета)" summary={summary} defaultOpen={false}>

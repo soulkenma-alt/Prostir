@@ -1,4 +1,6 @@
+import { cordsOn, showCords, withCord } from '../commands/cordActions';
 import { getDerived } from '../geometry/derived';
+import { isOn, openable, pressed } from './view3dOpen';
 import { roomAt } from '../geometry/walls/rooms';
 import { mechanismGeom } from '../geometry/kitchen/mechanism';
 import { getActiveVariant } from '../model/factory';
@@ -58,7 +60,7 @@ export function View3DArea() {
   // механизмы с приблизительным ходом или без подтверждённого паспорта — пометка при открытых дверцах
   const mechNote = (() => {
     if (!v3.open) return null;
-    const all = Object.values(getActiveVariant(project).furniture).filter((f) => f.cabinet?.mechanism && (!furnitureSel || selection.ids.includes(f.id)));
+    const all = Object.values(getActiveVariant(project).furniture).filter((f) => f.cabinet?.mechanism && (!v3.openFor || v3.openFor.includes(f.id)));
     const bad = all.filter((f) => {
       const g = mechanismGeom(f, f.cabinet!);
       return g && (g.travelApprox || g.status !== 'confirmed' || g.conflicts.length);
@@ -75,7 +77,15 @@ export function View3DArea() {
     return `Угловой механизм (${bad.map((f) => f.name).join(', ')}): ${what}.`;
   })();
   // две отдельные кнопки (14.12.2026): двери и окна квартиры — сами по себе, дверцы мебели — у выбранной, без выбора — у всей
-  const whose = furnitureSel ? 'выбранной мебели' : 'всей мебели';
+  // выбрано то, у чего открывать нечего (диван, комната), — кнопки действуют на всю мебель
+  const targets = furnitureSel || selection.kind === 'points' ? openable(getActiveVariant(project), selection.ids) : [];
+  const whose = targets.length ? 'выбранного' : 'всей мебели, шкафов счётчиков и люков';
+  const doors = { on: v3.open, for: v3.openFor ?? null };
+  const fronts = { on: v3.hideFronts, for: v3.hideFor ?? null };
+  const [doorsOn, frontsOn] = [isOn(doors, targets), isOn(fronts, targets)];
+  const plan = getActiveVariant(project);
+  const corded = withCord(plan);
+  const cords = cordsOn(plan, corded);
   const openButtons = (
     <>
       <div className="segmented">
@@ -89,8 +99,16 @@ export function View3DArea() {
         </button>
       </div>
       <div className="segmented">
-        <button aria-pressed={!!v3.open} className={v3.open ? 'active' : ''} onClick={() => set({ open: !v3.open })} title={`Открыть дверцы и выдвинуть ящики у ${whose}`}>
-          {v3.open ? 'Закрыть дверцы мебели' : 'Открыть дверцы мебели'}
+        <button
+          aria-pressed={doorsOn}
+          className={doorsOn ? 'active' : ''}
+          onClick={() => {
+            const s = pressed(doors, targets);
+            set({ open: s.on, openFor: s.for });
+          }}
+          title={`Открыть дверцы и выдвинуть ящики у ${whose}`}
+        >
+          {doorsOn ? 'Закрыть дверцы мебели' : 'Открыть дверцы мебели'}
         </button>
         {v3.open && (
           <label className="angle-pick" title="Угол открывания дверец мебели">
@@ -99,9 +117,12 @@ export function View3DArea() {
           </label>
         )}
         <button
-          aria-pressed={!!v3.hideFronts}
-          className={v3.hideFronts ? 'active' : ''}
-          onClick={() => set({ hideFronts: !v3.hideFronts })}
+          aria-pressed={frontsOn}
+          className={frontsOn ? 'active' : ''}
+          onClick={() => {
+            const s = pressed(fronts, targets);
+            set({ hideFronts: s.on, hideFor: s.for });
+          }}
           title={`Временно скрыть фасады у ${whose} — видно наполнение`}
         >
           Без фасадов
@@ -111,7 +132,17 @@ export function View3DArea() {
   );
   return (
     <div className="view3d-area">
-      <View3D camera={camera} walls={v3.walls} open={v3} engNames={v3.engLabels !== false} focus={v3.focus} room={shown?.contour ?? null} reset={v3.reset} wallId={camera === 'wall' ? v3.wall : null} />
+      <View3D
+        camera={camera}
+        walls={v3.walls}
+        open={v3}
+        engNames={v3.engLabels !== false}
+        focus={v3.focus}
+        room={shown?.contour ?? null}
+        reset={v3.reset}
+        from={v3.from}
+        wallId={camera === 'wall' ? v3.wall : null}
+      />
       <div className="view3d-bar">
         <div className="segmented">
           <button
@@ -202,6 +233,15 @@ export function View3DArea() {
               title="Таблички у выводов воды, сливов, радиаторов, щита и техники; видны вблизи"
             >
               {v3.engLabels !== false ? '✓ ' : ''}Подписи инженерии
+            </button>
+            <button
+              aria-pressed={cords}
+              className={cords ? 'active' : ''}
+              disabled={!corded.length}
+              onClick={() => showCords(undefined, !cords)}
+              title={corded.length ? 'Шнуры от приборов до их розеток — сразу у всех; у одного прибора — в его свойствах' : 'Приборов с подведённой розеткой на плане нет'}
+            >
+              {cords ? '✓ ' : ''}Шнуры питания
             </button>
           </DropMenu>
         </div>

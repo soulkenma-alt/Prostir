@@ -1,17 +1,21 @@
-// Меню «Инженерия» (ТЗ v2 §11): группы, раскрыта одна — открыли следующую, прежняя закрылась (помнит браузер). Точки — по категориям каталога,
-// трассы — инструмент с системой, тёплый пол — зона и терморегулятор, группы и цепи — щиток. Значок группы — навигационный
-// (SVG интерфейса); технический символ на плане — свой (EngView). Внизу — легенда систем: цвет, название, видимость слоя.
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+// Меню «Инженерия» (ТЗ v2 §11; по темам и с поиском — 23.12.2026): раскрыта одна группа, открыли следующую — прежняя закрылась (помнит
+// браузер). «Трубы и кабели» — что подвести, как проложить и рисование вручную; внизу — что показывать на плане.
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { POINT_CATALOG, SYSTEM_COLORS, SYSTEM_NAMES, type PointType } from '../model/engCatalog';
-import { LAYER_NAMES } from '../model/factory';
+import { pipeStatus } from '../geometry/eng/pipes';
+import { getActiveVariant, LAYER_NAMES } from '../model/factory';
 import type { EngSystem, LayerId } from '../model/types';
 import { setLayer, useEditor } from '../store/editor';
 import { loadPrefs, savePrefs } from '../store/uiPrefs';
+import { autoRouteSystem } from '../commands/engActions';
 import { switchTool } from '../tools';
 import { GroupsCatalog } from './EngPanels';
 import { HeatCatalog } from './HeatPanels';
 import { Icon, type IconName } from './icons';
+import { FixturesForAll } from './furniture/FixturePanel';
+import { PipesPanel } from './PipesPanel';
 import { keepHead } from './scrollKeep';
+import { sourceText } from '../i18n/runtime';
 
 // значок рисует Konva — отдельным модулем, чтобы само меню от неё не зависело (тесты без холста)
 const PointIcon = lazy(() => import('./EngLegend').then((m) => ({ default: m.PointIcon })));
@@ -19,48 +23,97 @@ const PointIcon = lazy(() => import('./EngLegend').then((m) => ({ default: m.Poi
 export interface EngGroup {
   id: string;
   title: string;
+  /** Тема: над первой группой темы — заголовок. */
+  part: string;
   icon: IconName;
   /** Категории точек каталога, которые входят в группу. */
   categories?: string[];
-  /** Ещё точки из других групп (счётчики и щиты — все вместе). */
+  /** Счётчики и щиты: перечислены поимённо и в других группах не повторяются. */
   types?: string[];
   kind: 'points' | 'routes' | 'heat' | 'groups';
 }
 
-/** Группы ТЗ v2 §11 — в этом порядке; «Счётчики и щиты» добавлены 22.12.2026. */
+/** Группы ТЗ v2 §11 — по темам (23.12.2026); каждая точка — только в одной. */
 export const ENG_GROUPS: EngGroup[] = [
-  { id: 'sockets', title: 'Розетки', icon: 'socket', categories: ['Розетки'], kind: 'points' },
-  { id: 'switches', title: 'Выключатели', icon: 'switch', categories: ['Выключатели'], kind: 'points' },
-  { id: 'light', title: 'Освещение', icon: 'light', categories: ['Освещение'], kind: 'points' },
-  { id: 'outputs', title: 'Выводы и щиток', icon: 'board', categories: ['Выводы и щиток'], kind: 'points' },
-  { id: 'meters', title: 'Счётчики и щиты', icon: 'gauge', types: ['meterPower', 'meterBox', 'panel', 'lvPanel', 'meterCold', 'meterHot', 'waterBox', 'gasMeter', 'gasBox'], kind: 'points' },
-  { id: 'lowvoltage', title: 'Слаботочные', icon: 'network', categories: ['Слаботочные'], kind: 'points' },
-  { id: 'climate', title: 'Климат и вентиляция', icon: 'fan', categories: ['Климат и вентиляция'], kind: 'points' },
-  { id: 'heating', title: 'Отопление', icon: 'radiator', categories: ['Отопление'], kind: 'points' },
-  { id: 'water', title: 'Водоснабжение', icon: 'water', categories: ['Водоснабжение'], kind: 'points' },
-  { id: 'drain', title: 'Канализация', icon: 'sewer', categories: ['Канализация'], kind: 'points' },
-  { id: 'nodes', title: 'Узлы и стояки', icon: 'gauge', categories: ['Узлы и стояки'], kind: 'points' },
-  { id: 'gas', title: 'Газ', icon: 'gas', categories: ['Газ'], kind: 'points' },
-  { id: 'routes', title: 'Трассы', icon: 'route', kind: 'routes' },
-  { id: 'heatFloor', title: 'Тёплый пол', icon: 'heatedFloor', categories: ['Тёплый пол'], kind: 'heat' },
-  { id: 'circuits', title: 'Группы и цепи', icon: 'groups', kind: 'groups' },
+  { id: 'routes', title: 'Трубы и кабели', part: 'Провести', icon: 'route', kind: 'routes' },
+  { id: 'sockets', title: 'Розетки', part: 'Электрика', icon: 'socket', categories: ['Розетки'], kind: 'points' },
+  { id: 'switches', title: 'Выключатели', part: 'Электрика', icon: 'switch', categories: ['Выключатели'], kind: 'points' },
+  { id: 'light', title: 'Освещение', part: 'Электрика', icon: 'light', categories: ['Освещение'], kind: 'points' },
+  { id: 'outputs', title: 'Кабель к технике', part: 'Электрика', icon: 'plug', categories: ['Выводы и щиток'], kind: 'points' },
+  { id: 'lowvoltage', title: 'Интернет, ТВ, домофон', part: 'Электрика', icon: 'rj45', categories: ['Слаботочные'], kind: 'points' },
+  { id: 'circuits', title: 'Щиток и группы', part: 'Электрика', icon: 'groups', kind: 'groups' },
+  { id: 'water', title: 'Вода', part: 'Вода и канализация', icon: 'water', categories: ['Водоснабжение'], kind: 'points' },
+  { id: 'drain', title: 'Канализация', part: 'Вода и канализация', icon: 'sewer', categories: ['Канализация'], kind: 'points' },
+  { id: 'nodes', title: 'Стояки, бойлер, краны', part: 'Вода и канализация', icon: 'waves', categories: ['Узлы и стояки'], kind: 'points' },
+  { id: 'heating', title: 'Отопление', part: 'Тепло и воздух', icon: 'radiator', categories: ['Отопление'], kind: 'points' },
+  { id: 'heatFloor', title: 'Тёплый пол', part: 'Тепло и воздух', icon: 'heatedFloor', categories: ['Тёплый пол'], kind: 'heat' },
+  { id: 'climate', title: 'Вентиляция, кондиционер', part: 'Тепло и воздух', icon: 'fan', categories: ['Климат и вентиляция'], kind: 'points' },
+  { id: 'gas', title: 'Газ', part: 'Газ и счётчики', icon: 'gas', categories: ['Газ'], kind: 'points' },
+  {
+    id: 'meters',
+    title: 'Счётчики и щиты',
+    part: 'Газ и счётчики',
+    icon: 'gauge',
+    types: ['panel', 'meterPower', 'meterBox', 'lvPanel', 'meterCold', 'meterHot', 'waterBox', 'gasMeter', 'gasBox', 'hatch'],
+    kind: 'points',
+  },
 ];
 
-/** Трассы по системам (ТЗ: электрика, освещение, ХВС, ГВС, канализация; + слаботочка, газ, авто). */
-export const ROUTE_SYSTEMS: { id: EngSystem | 'auto'; title: string }[] = [
-  { id: 'power', title: 'Электрика (розетки)' },
-  { id: 'light', title: 'Освещение' },
-  { id: 'cold', title: 'ХВС' },
-  { id: 'hot', title: 'ГВС' },
-  { id: 'drain', title: 'Канализация' },
-  { id: 'lowvoltage', title: 'Слаботочка' },
-  { id: 'gas', title: 'Газ' },
-  { id: 'auto', title: 'По точкам (система — по первой точке)' },
+const METERS = ENG_GROUPS.find((g) => g.types)!.types!;
+/** Точки группы — в порядке каталога (счётчики и щиты — в своём). */
+export const groupPoints = (g: EngGroup): PointType[] =>
+  g.types ? g.types.map((x) => POINT_CATALOG.find((p) => p.type === x)!) : POINT_CATALOG.filter((p) => g.categories?.includes(p.category) && !p.hidden && !METERS.includes(p.type));
+
+/** Чем рисовать вручную: трубы и кабели — коротко, по две в ряд. */
+export const ROUTE_SYSTEMS: { id: EngSystem; title: string; cable?: boolean }[] = [
+  ...(['cold', 'hot', 'drain', 'heat', 'gas', 'vent'] as const).map((id) => ({ id, title: SYSTEM_NAMES[id] })),
+  { id: 'freon', title: 'Кондиционер' },
+  { id: 'power', title: 'Розетки, техника', cable: true },
+  { id: 'light', title: 'Освещение', cable: true },
+  { id: 'lowvoltage', title: 'Интернет, ТВ', cable: true },
+  { id: 'climate', title: 'Кондиционер, вентилятор', cable: true },
 ];
 
-const LEGEND: EngSystem[] = ['power', 'light', 'lowvoltage', 'climate', 'heat', 'cold', 'hot', 'drain', 'gas'];
-/** Обозначение в легенде — не только цвет: буквенный код системы (как подписи у точек). */
-const CODE: Record<EngSystem, string> = { power: 'Э', light: 'О', lowvoltage: 'СС', climate: 'КВ', heat: 'ОТ', cold: 'В1', hot: 'Т3', drain: 'К1', gas: 'Г' };
+/** Как ещё называют: сокращения из проектов и обиходные слова. */
+const ALSO: Record<string, string> = {
+  cold: 'хвс',
+  hot: 'гвс',
+  riserCold: 'хвс',
+  riserHot: 'гвс',
+  meterCold: 'хвс водомер',
+  meterHot: 'гвс водомер',
+  mixer: 'кран хвс гвс',
+  valve: 'вентиль',
+  boiler: 'водонагреватель',
+  manifold: 'гребёнка',
+  heatManifold: 'гребёнка',
+  radiator: 'батарея',
+  panel: 'щиток автоматы',
+  lvPanel: 'слаботочка роутер',
+  lan: 'wifi роутер',
+  ventDuct: 'вытяжка вентиляция',
+  ventHood: 'вентиляция',
+  fan: 'вытяжка',
+  ac: 'сплит',
+  acOutdoor: 'сплит',
+  drain110: 'унитаз',
+  switchPass: 'переключатель',
+  dimmer: 'светорегулятор',
+  lightStrip: 'лента',
+  gasOutlet: 'кран',
+  towelRail: 'сушилка',
+  thermostat: 'термостат',
+  junction: 'распайка',
+};
+const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
+/** Поиск по всем группам сразу: каждое слово — в названии, группе или среди других имён. */
+export function findPoints(q: string): PointType[] {
+  const words = norm(q)
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 4 ? w.slice(0, -1) : w)); // «вытяжка» — и «вытяжку»
+  return ENG_GROUPS.flatMap((g) => groupPoints(g).filter((p) => words.every((w) => norm([p.name, g.title, ALSO[p.type]].map((x) => `${x ?? ''} ${sourceText(x)}`).join(' ')).includes(w))));
+}
 
 let open = new Set<string>((loadPrefs().engOpen ?? ['sockets']).slice(-1));
 
@@ -71,6 +124,11 @@ export function EngTree() {
   const routeSys = useEditor((s) => s.routeTemplate.system);
   const layers = useEditor((s) => s.project.layers);
   const [shown, setShown] = useState(open);
+  const [q, setQ] = useState('');
+  const found = q.trim() ? findPoints(q) : null;
+  const v = getActiveVariant(useEditor((s) => s.project));
+  const left = useMemo(() => pipeStatus(v).reduce((n, r) => n + r.left, 0), [v]);
+  const phone = () => window.innerWidth <= 760;
   // раздел, по которому щёлкнули, и где он был: список не уезжает из-под курсора
   const held = useRef<{ el: HTMLElement; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -87,6 +145,8 @@ export function EngTree() {
   useEffect(() => {
     if (engTab === 'groups') toggle('circuits', true);
     if (engTab === 'heat') toggle('heatFloor', true);
+    if (engTab === 'routes') toggle('routes', true);
+    if (engTab !== 'points') setQ('');
     // просьба выполнена — при следующем открытии меню раскрыта та группа, на которой остановились
     if (engTab !== 'points') useEditor.setState({ engTab: 'points' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,7 +158,7 @@ export function EngTree() {
       className={`eng-item ${tool === 'point' && tmpl === p.type ? 'active' : ''}`}
       aria-pressed={tool === 'point' && tmpl === p.type}
       onClick={() => {
-        useEditor.setState({ pointTemplate: p.type, ...(window.innerWidth <= 760 ? { catalog: null } : {}) });
+        useEditor.setState({ pointTemplate: p.type, ...(phone() ? { catalog: null } : {}) });
         switchTool('point');
       }}
     >
@@ -108,40 +168,47 @@ export function EngTree() {
       {p.name}
     </button>
   );
-  const points = (g: EngGroup) => (
-    <div className="lib-items">
-      {g.types
-        ? POINT_CATALOG.filter((p) => g.types!.includes(p.type))
-            .sort((a, b) => g.types!.indexOf(a.type) - g.types!.indexOf(b.type))
-            .map(pointBtn)
-        : POINT_CATALOG.filter((p) => g.categories!.includes(p.category) && !p.hidden).map(pointBtn)}
-    </div>
-  );
+  const points = (g: EngGroup) => <div className="lib-items">{groupPoints(g).map(pointBtn)}</div>;
 
   const body = (g: EngGroup): ReactNode => {
     if (g.kind === 'points') return points(g);
     if (g.kind === 'routes')
       return (
-        <div className="lib-items">
-          <p className="muted small">Кликами на плане или автоматически от щитка / стояка (кнопка в свойствах трассы).</p>
-          {ROUTE_SYSTEMS.map((r) => {
-            const on = tool === 'route' && routeSys === r.id;
-            return (
-              <button
-                key={r.id}
-                className={`eng-item ${on ? 'active' : ''}`}
-                aria-pressed={on}
-                onClick={() => {
-                  useEditor.setState((s) => ({ routeTemplate: { ...s.routeTemplate, system: r.id } }));
-                  switchTool('route');
-                }}
-              >
-                {r.id !== 'auto' && <span className="sys-dot" style={{ background: SYSTEM_COLORS[r.id] }} aria-hidden="true" />}
-                {r.title}
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <FixturesForAll />
+          <PipesPanel />
+          <div className="field-label">Проложить кабели</div>
+          <div className="btn-row">
+            <button onClick={() => useEditor.setState({ engTab: 'groups' })}>Электрика по группам…</button>
+            <button onClick={() => autoRouteSystem('lowvoltage')}>Интернет и ТВ от щита</button>
+          </div>
+          <div className="field-label">Нарисовать самому</div>
+          <p className="muted small">Выберите, что вести, и щёлкайте по плану от точки к точке. Enter — закончить.</p>
+          {[false, true].map((cable) => (
+            <Fragment key={String(cable)}>
+              <div className="field-label">{cable ? 'Кабель' : 'Труба'}</div>
+              <div className="eng-draw">
+                {ROUTE_SYSTEMS.filter((r) => !!r.cable === cable).map((r) => {
+                  const on = tool === 'route' && routeSys === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      className={on ? 'active' : ''}
+                      aria-pressed={on}
+                      onClick={() => {
+                        useEditor.setState((s) => ({ routeTemplate: { ...s.routeTemplate, system: r.id, closed: false }, ...(phone() ? { catalog: null } : {}) }));
+                        switchTool('route');
+                      }}
+                    >
+                      <span className="sys-dot" style={{ background: SYSTEM_COLORS[r.id] }} aria-hidden="true" />
+                      {r.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </Fragment>
+          ))}
+        </>
       );
     if (g.kind === 'heat')
       return (
@@ -155,54 +222,55 @@ export function EngTree() {
 
   return (
     <div className="eng-tree">
-      {ENG_GROUPS.map((g) => {
-        const o = shown.has(g.id);
-        return (
-          <div key={g.id} className="eng-group" data-eng={g.id}>
-            <button
-              className="eng-group-head"
-              aria-expanded={o}
-              data-tour={g.id === 'circuits' ? 'groups' : undefined}
-              onClick={(e) => {
-                const el = e.currentTarget.parentElement!;
-                held.current = { el, top: el.getBoundingClientRect().top };
-                toggle(g.id);
-              }}
-            >
-              <Icon name={g.icon} size={18} />
-              <span className="tree-label">{g.title}</span>
-              <span className="tree-caret" aria-hidden="true">
-                {o ? '▾' : '▸'}
-              </span>
-            </button>
-            {o && <div className="eng-group-body">{body(g)}</div>}
-          </div>
-        );
-      })}
-      <EngLegend layers={layers} />
+      <input type="search" className="eng-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти: розетка, бойлер, стояк…" aria-label="Поиск в инженерии" />
+      {found && (found.length ? <div className="lib-items eng-found">{found.map(pointBtn)}</div> : <p className="muted small">Ничего не нашлось. Попробуйте одно слово: «слив», «свет», «счётчик».</p>)}
+      {!found &&
+        ENG_GROUPS.map((g, i) => {
+          const o = shown.has(g.id);
+          return (
+            <Fragment key={g.id}>
+              {g.part !== ENG_GROUPS[i - 1]?.part && <div className="eng-part">{g.part}</div>}
+              <div className="eng-group" data-eng={g.id}>
+                <button
+                  className="eng-group-head"
+                  aria-expanded={o}
+                  data-tour={g.id === 'circuits' ? 'groups' : undefined}
+                  onClick={(e) => {
+                    const el = e.currentTarget.parentElement!;
+                    held.current = { el, top: el.getBoundingClientRect().top };
+                    toggle(g.id);
+                  }}
+                >
+                  <Icon name={g.icon} size={18} />
+                  <span className="tree-label">{g.title}</span>
+                  {g.kind === 'routes' && left > 0 && (
+                    <span className="eng-left" title={`Выводов без трубы: ${left}`}>
+                      без труб: {left}
+                    </span>
+                  )}
+                  <span className="tree-caret" aria-hidden="true">
+                    {o ? '▾' : '▸'}
+                  </span>
+                </button>
+                {o && <div className="eng-group-body">{body(g)}</div>}
+              </div>
+            </Fragment>
+          );
+        })}
+      <EngLayers layers={layers} />
     </div>
   );
 }
 
-/** Легенда систем: цвет и вид линии (не только цвет), название; видимость слоёв — независимо. */
-function EngLegend({ layers }: { layers: Record<LayerId, { visible: boolean }> }) {
-  const engLayers: LayerId[] = ['electric', 'plumbing', 'radiators', 'heating'];
+const ENG_LAYERS: LayerId[] = ['electric', 'plumbing', 'radiators', 'heating', 'vent'];
+
+/** Что из инженерии видно на плане; значки и цвета объясняет кнопка «Обозначения» над чертежом. */
+function EngLayers({ layers }: { layers: Record<LayerId, { visible: boolean }> }) {
   return (
     <div className="eng-legend">
-      <div className="field-label">Легенда</div>
-      <ul className="eng-legend-list">
-        {LEGEND.map((s) => (
-          <li key={s}>
-            <span className="eng-code" style={{ borderColor: SYSTEM_COLORS[s], color: SYSTEM_COLORS[s] }}>
-              {CODE[s]}
-            </span>
-            <span>{SYSTEM_NAMES[s]}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="field-label">Видимость</div>
+      <div className="field-label">Показывать на плане</div>
       <div className="eng-layer-toggles">
-        {engLayers.map((l) => (
+        {ENG_LAYERS.map((l) => (
           <label key={l} className="check">
             <input type="checkbox" checked={layers[l]?.visible !== false} onChange={(e) => setLayer(l, { visible: e.target.checked })} />
             {LAYER_NAMES[l]}

@@ -6,8 +6,7 @@ import { openingName } from '../model/items';
 import { CATEGORY_INFO, getMaterial } from '../model/finishCatalog';
 import { alignSelectionToWall, deleteSelection, duplicateSelection, rotateSelection, selectedRoom } from '../commands/actions';
 import { saveAsMyModule } from '../commands/myModuleActions';
-import { mirrorCabinet, mirrorKind } from '../commands/cabinetActions';
-import { cabinetOf } from '../model/cabinet';
+import { canMirror, mirrorItems } from '../commands/cabinetActions';
 import { rotateRoomBy } from '../commands/roomActions';
 import { DOOR_STYLES, DOOR_TYPES, doorLeafStyle, doorMechanism } from '../geometry/walls/doors';
 import { catalogEntry } from '../model/catalog';
@@ -86,7 +85,10 @@ function headOf(s: EditorState): Head {
       return edit(f?.name ?? 'Мебель', f ? `${catalogEntry(f.type)?.category ?? 'Мебель'} · ${dims(f)}` : undefined);
     }
     case 'box':
-      return edit(sel.ids.length > 1 ? `Выбрано: ${sel.ids.length}` : boxRoleName(v.boxes[sel.ids[0]] ?? {}), sel.ids.length > 1 ? 'Короба, колонны, балки' : v.boxes[sel.ids[0]]?.role ? 'Конструкция' : 'Шахта, стояк');
+      return edit(
+        sel.ids.length > 1 ? `Выбрано: ${sel.ids.length}` : boxRoleName(v.boxes[sel.ids[0]] ?? {}),
+        sel.ids.length > 1 ? 'Короба, колонны, балки' : v.boxes[sel.ids[0]]?.role ? 'Конструкция' : 'Шахта, стояк',
+      );
     case 'countertop':
       return edit('Столешница', 'Кухня');
     case 'points': {
@@ -96,8 +98,11 @@ function headOf(s: EditorState): Head {
     }
     case 'route': {
       const r = v.routes[sel.id];
-      if (!r) return edit('Трасса');
-      return edit(r.zone ? 'Зона тёплого пола' : 'Трасса', `${SYSTEM_NAMES[r.system]}${r.closed && !r.zone ? ', замкнутая' : ''}`);
+      if (!r) return edit('Труба или кабель');
+      return edit(
+        r.zone ? 'Зона тёплого пола' : r.system === 'vent' ? 'Воздуховод' : ['power', 'light', 'climate', 'lowvoltage'].includes(r.system) ? 'Кабель' : 'Труба',
+        `${SYSTEM_NAMES[r.system]}${r.closed && !r.zone ? ', замкнутая' : ''}`,
+      );
     }
     case 'material': {
       const m = getMaterial(s.project, sel.id);
@@ -105,7 +110,7 @@ function headOf(s: EditorState): Head {
     }
     case 'heat': {
       const z = v.heating?.[sel.id];
-      return edit(z?.name || 'Тёплый пол', z ? (z.kind === 'cable' ? 'Электрический, кабель' : 'Электрический, маты') : undefined);
+      return edit(z?.name || 'Тёплый пол', z ? { cable: 'Электрический, кабель', mat: 'Электрический, маты', water: 'Водяной' }[z.kind] : undefined);
     }
   }
 }
@@ -166,8 +171,7 @@ export function PanelFooter() {
   const rectBox = sel.kind === 'box' && sel.ids.some((id) => v.boxes[id]?.shape === 'rect');
   const rotate = sel.kind === 'furniture' || rectBox ? rotateSelection : room ? (deg: number) => rotateRoomBy(room, deg) : null;
   const single = sel.kind === 'furniture' && sel.ids.length === 1 ? sel.ids[0] : null;
-  const sf = single ? v.furniture[single] : undefined;
-  const mirror = sf ? mirrorKind(cabinetOf(sf)) : null;
+  const mirror = sel.kind === 'furniture' && canMirror(v, sel.ids);
 
   return (
     <div className="panel-foot">
@@ -181,12 +185,8 @@ export function PanelFooter() {
           </button>
         </>
       )}
-      {mirror && single && (
-        <button
-          className="ui-control"
-          onClick={() => mirrorCabinet(single)}
-          title={mirror === 'shape' ? 'Скос (узкий торец) — на другую сторону; спинка остаётся у стены' : 'Глухая часть / угол — на другую сторону'}
-        >
+      {mirror && sel.kind === 'furniture' && (
+        <button className="ui-control" onClick={() => mirrorItems(sel.ids)} title={single ? 'Зеркально: левое — справа; спинка остаётся у стены' : 'Вся расстановка зеркально'}>
           ⇄ <span>Отразить</span>
         </button>
       )}

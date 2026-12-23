@@ -1,8 +1,8 @@
 // Мягкие переносы в длинных словах (12.12.2026): в узких плитках каталога слово «Полотенцесушитель» не помещается,
 // а автоматические переносы в проекте выключены (hyphens: manual). Знак переноса виден, только если слово действительно рвётся.
-const V = 'аеёиоуыэюяaeiouy';
+const V = 'аеёиоуыэюяіїєaeiouy';
 const isV = (ch: string) => V.includes(ch.toLowerCase());
-const isL = (ch: string) => /[a-zа-яё]/i.test(ch);
+const isL = (ch: string) => /[a-zа-яёіїєґ]/i.test(ch);
 const SIGN = 'ьъй';
 
 /** Места переноса в слове ≥ min букв: между слогами (гл-согл-гл, гл-согл|согл-гл, после ь/ъ/й перед согласной), не ближе 3 букв к краям. */
@@ -28,5 +28,5 @@ export function hyphenateWord(w: string, min = 11): string {
 }
 
 export function softHyphens(text: string, min = 11): string {
-  return text.replace(/[A-Za-zА-Яа-яЁё]+/g, (w) => hyphenateWord(w, min));
+  return text.replace(/[A-Za-zА-Яа-яЁёІіЇїЄєҐґ]+/g, (w) => hyphenateWord(w, min));
 }

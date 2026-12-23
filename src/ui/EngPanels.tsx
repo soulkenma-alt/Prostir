@@ -1,8 +1,15 @@
 // Панели инженерии: библиотека точек, свойства точки и трассы, параметры трассы, щиток (группы и автоматы).
 import { fitRadiatorAction } from '../commands/radiatorActions';
 import { radiatorIssue } from '../geometry/eng/radiatorPlace';
-import { connectionOf, devicePorts, hasPorts } from '../geometry/eng/devicePorts';
+import { formPatch, setDeviceForm, setExit, setPort } from '../commands/pipeActions';
+import { formsOf } from '../geometry/eng/deviceForms';
+import { blocksOpening } from '../geometry/eng/pipes';
+import { repathRoute } from '../commands/pipeActions';
+import { DevicePipes } from './PipesPanel';
+import { DeviceForms } from './DeviceForms';
+import { connectionOf, connectionsFor, devicePorts, exitOf, hasPorts, toFloor } from '../geometry/eng/devicePorts';
 import { isBox, pointBody } from '../model/pointLook';
+import { BoxDoorFields } from './BoxDoorFields';
 import { GoodsShopSection } from './PriceLinkFields';
 import { useMemo, useState } from 'react';
 import { keySuggestions, roomOfPoint } from '../geometry/eng/switchSuggest';
@@ -13,7 +20,6 @@ import {
   assignGroup,
   autoPointHeight,
   autoRouteGroup,
-  autoRouteSystem,
   deleteGroupAction,
   moveGroup,
   removeRouteVertex,
@@ -40,7 +46,7 @@ import {
   updateRouteAction,
 } from '../commands/engActions';
 import { groupRows, groupStats, groupTableText, panelModules, pointTieDims, routeLength, tieSides } from '../geometry/eng/eng';
-import { BREAKERS, CABLES, GROUP_COLORS, POINT_CATALOG, POINT_CATEGORIES, SYSTEM_COLORS, SYSTEM_NAMES, pointType } from '../model/engCatalog';
+import { BREAKERS, CABLES, GROUP_COLORS, POINT_CATALOG, RETURN_RING, SYSTEM_COLORS, SYSTEM_NAMES, pointType } from '../model/engCatalog';
 import { pointPos, pointSystem, routePoints } from '../model/eng';
 import { getActiveVariant } from '../model/factory';
 import type { EngPoint, EngSystem, Id, ProjectSettings, RouteLevel, RouteShape } from '../model/types';
@@ -67,7 +73,6 @@ import {
 } from '../model/lightSwitch';
 import { alignFree, centerInRoom, sameHeight, setWallDistance, spreadPoints } from '../commands/pointAlignActions';
 import { wallDistances, type FreeSide } from '../geometry/eng/pointAlign';
-import { switchTool } from '../tools';
 import { nicheBehind, nicheNear } from '../model/pointNiche';
 import { edgeName, pointBox, shownHeight, type HeightFrom } from '../model/pointSize';
 import { cleanFrame, frameOf, pointFrame, socketsEditable, socketsOf } from '../model/socketBlock';
@@ -80,54 +85,13 @@ import { heatLabel, heatLayout } from '../geometry/eng/heating';
 import { updateHeatZone } from '../commands/heatActions';
 
 /** Открыть каталог «Инженерия» на нужной вкладке. */
-export function openEngCatalog(engTab: 'points' | 'groups'): void {
+export function openEngCatalog(engTab: 'points' | 'groups' | 'routes'): void {
   useEditor.setState({ engTab });
   toggleCatalog('eng', true);
 }
 
 const ELECTRIC: EngSystem[] = ['power', 'light', 'climate'];
 const m = (mm: number) => (Math.round(mm / 100) / 10).toString().replace('.', ',');
-
-/** Библиотека инженерных точек (каталог слева → Инженерия → Точки). */
-export function EngPointsCatalog() {
-  const tmpl = useEditor((s) => s.pointTemplate);
-  const tool = useEditor((s) => s.tool);
-  const [cat, setCat] = useState(POINT_CATEGORIES[0]);
-  return (
-    <div>
-      <p className="muted small">Выберите точку и кликайте на плане — у стены она встанет на грань. Esc — закончить.</p>
-      <div className="library">
-        {POINT_CATEGORIES.map((c) => (
-          <div key={c} className="lib-cat">
-            <button className="lib-cat-title" onClick={() => setCat(cat === c ? '' : c)}>
-              {cat === c ? '▾' : '▸'} {c}
-            </button>
-            {cat === c && (
-              <div className="lib-items">
-                {POINT_CATALOG.filter((p) => p.category === c && !p.hidden).map((p) => (
-                  <button
-                    key={p.type}
-                    className={`eng-item ${tool === 'point' && tmpl === p.type ? 'active' : ''}`}
-                    onClick={() => {
-                      useEditor.setState({
-                        pointTemplate: p.type,
-                        ...(window.innerWidth <= 760 ? { catalog: null } : {}),
-                      });
-                      switchTool('point');
-                    }}
-                  >
-                    <span className="sys-dot" style={{ background: SYSTEM_COLORS[p.system] }} />
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** Параметры инструмента «Точки». */
 export function PointToolPanel() {
@@ -137,7 +101,7 @@ export function PointToolPanel() {
   const t = tmpl ? pointType(tmpl) : undefined;
   return (
     <div className="props">
-      <p className="muted small">{t ? `Ставим: ${t.name}` : 'Выберите точку в библиотеке.'}</p>
+      <p className="muted small">{t ? `Ставим: ${t.name}` : 'Выберите слева, что поставить.'}</p>
       {(tmpl === 'socketBlock' || tmpl === 'switchBlock') && (
         <SocketBlockEditor key={tmpl} value={{ type: tmpl, ...block[tmpl] }} onChange={(patch) => useEditor.setState({ socketTemplate: { ...block, [tmpl]: { ...block[tmpl], ...patch } } })} />
       )}
@@ -147,8 +111,9 @@ export function PointToolPanel() {
           onChange={(f) => useEditor.setState({ socketTemplate: { ...block, [tmpl]: { ...block[tmpl], frame: cleanFrame(tmpl, f) } } })}
         />
       )}
+      {tmpl && <DeviceForms p={{ type: tmpl, ...block[tmpl] }} onPick={(id) => useEditor.setState({ socketTemplate: { ...block, [tmpl]: formPatch(tmpl, id) } })} />}
       <button className="wide" onClick={() => openEngCatalog('points')}>
-        Библиотека точек…
+        Выбрать другое…
       </button>
     </div>
   );
@@ -162,32 +127,24 @@ export function RouteToolPanel() {
   const set = (p: Partial<typeof t>) => useEditor.setState({ routeTemplate: { ...t, ...p } });
   return (
     <div className="props">
-      <div className="segmented">
-        <button aria-pressed={!!!t.closed} className={!t.closed ? 'active' : ''} onClick={() => set({ closed: false })}>
-          трасса
-        </button>
-        <button aria-pressed={!!t.closed} className={t.closed ? 'active' : ''} onClick={() => set({ closed: true })}>
-          зона тёплого пола
-        </button>
-      </div>
-      {!t.closed && (
-        <>
+      <>
+        <label className="field">
+          <span className="field-label">Что ведём</span>
+          <select value={t.system} onChange={(e) => set({ system: e.target.value as EngSystem | 'auto' })}>
+            <option value="auto">Как у первой точки</option>
+            {(Object.keys(SYSTEM_NAMES) as EngSystem[]).map((s) => (
+              <option key={s} value={s}>
+                {SYSTEM_NAMES[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ShapePicker shape={t.shape} onChange={(shape) => set({ shape })} />
+        <LevelPicker level={t.level} height={t.levelHeight} onChange={(level, levelHeight) => set({ level, levelHeight })} />
+        <p className="muted small">Щёлкайте по плану от точки к точке. Закончить — Enter или двойной щелчок, отменить — правая кнопка мыши.</p>
+        {(t.system === 'auto' || ELECTRIC.includes(t.system)) && (
           <label className="field">
-            <span className="field-label">Система</span>
-            <select value={t.system} onChange={(e) => set({ system: e.target.value as EngSystem | 'auto' })}>
-              <option value="auto">по первой точке</option>
-              {(Object.keys(SYSTEM_NAMES) as EngSystem[]).map((s) => (
-                <option key={s} value={s}>
-                  {SYSTEM_NAMES[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ShapePicker shape={t.shape} onChange={(shape) => set({ shape })} />
-          <LevelPicker level={t.level} height={t.levelHeight} onChange={(level, levelHeight) => set({ level, levelHeight })} />
-          <p className="muted small">Ставьте вершины кликами под любым углом. Щелчок у первой точки — замкнуть, Enter или двойной клик — закончить, правая кнопка мыши — отменить.</p>
-          <label className="field">
-            <span className="field-label">Группа</span>
+            <span className="field-label">Группа щитка</span>
             <select value={t.groupId ?? ''} onChange={(e) => set({ groupId: e.target.value || null })}>
               <option value="">по точкам</option>
               {v.groupOrder.map((id) => (
@@ -197,9 +154,11 @@ export function RouteToolPanel() {
               ))}
             </select>
           </label>
-        </>
-      )}
-      <AutoRouteButtons />
+        )}
+      </>
+      <button className="wide" onClick={() => openEngCatalog('routes')}>
+        Проложить автоматически…
+      </button>
     </div>
   );
 }
@@ -207,13 +166,13 @@ export function RouteToolPanel() {
 function ShapePicker({ shape, onChange }: { shape: RouteShape | undefined; onChange: (s: RouteShape) => void }) {
   return (
     <div className="field">
-      <span className="field-label">Вид трассы</span>
+      <span className="field-label">Линия на плане</span>
       <div className="segmented">
         <button aria-pressed={!!(shape !== 'curve')} className={shape !== 'curve' ? 'active' : ''} onClick={() => onChange('line')} title="Прямые участки от вершины к вершине">
-          ╱ линия
+          ╱ Линия
         </button>
         <button aria-pressed={!!(shape === 'curve')} className={shape === 'curve' ? 'active' : ''} onClick={() => onChange('curve')} title="Плавная кривая через вершины">
-          ∿ кривая
+          ∿ Кривая
         </button>
       </div>
     </div>
@@ -224,37 +183,15 @@ function LevelPicker({ level, height, onChange }: { level: RouteLevel; height?: 
   const unit = useEditor((s) => s.project.settings.unit);
   return (
     <div className="field">
-      <span className="field-label">Прокладка</span>
-      <div className="segmented">
-        {(
-          [
-            ['ceiling', 'под потолком'],
-            ['floor', 'в полу'],
-            ['custom', 'своя высота'],
-          ] as const
-        ).map(([l, label]) => (
-          <button aria-pressed={!!(level === l)} key={l} className={level === l ? 'active' : ''} onClick={() => onChange(l, height ?? 1000)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {level === 'custom' && <LengthField label="Высота трассы от пола" value={height ?? 1000} unit={unit} min={0} onCommit={(h) => onChange('custom', h)} />}
-    </div>
-  );
-}
-
-function AutoRouteButtons() {
-  return (
-    <div className="field">
-      <span className="field-label">Проложить автоматически (потом можно поправить)</span>
-      <div className="segmented wrap">
-        <button onClick={() => autoRouteSystem('cold')}>ХВС от стояка</button>
-        <button onClick={() => autoRouteSystem('hot')}>ГВС от стояка</button>
-        <button onClick={() => autoRouteSystem('drain')}>Канализация</button>
-        <button onClick={() => autoRouteSystem('gas')}>Газ</button>
-        <button onClick={() => autoRouteSystem('lowvoltage')}>Слаботочка от СЩ</button>
-        <button onClick={() => openEngCatalog('groups')}>Электрика — по группам…</button>
-      </div>
+      <label className="field">
+        <span className="field-label">Высота</span>
+        <select value={level} onChange={(e) => onChange(e.target.value as RouteLevel, height ?? 1000)}>
+          <option value="ceiling">Под потолком</option>
+          <option value="floor">В полу</option>
+          <option value="custom">Своя…</option>
+        </select>
+      </label>
+      {level === 'custom' && <LengthField label="Высота от пола" value={height ?? 1000} unit={unit} min={0} onCommit={(h) => onChange('custom', h)} />}
     </div>
   );
 }
@@ -329,7 +266,7 @@ export function PointProps({ ids }: { ids: Id[] }) {
               }}
             >
               {!sameGroup && <option value="__mixed">—</option>}
-              <option value="">без группы</option>
+              <option value="">Без группы</option>
               {v.groupOrder.map((id) => (
                 <option key={id} value={id}>
                   {v.groups[id]?.name}
@@ -342,7 +279,7 @@ export function PointProps({ ids }: { ids: Id[] }) {
         </>
       )}
       {single && <PointSpecs p={p} />}
-      {single && isControlled(p) && <LightControl p={p} />}
+      {single && isControlled(p) && (isLight(p) || !!p.control?.length || Object.values(v.points).some((q) => isSwitch(q))) && <LightControl p={p} />}
       {single && isSwitch(p) && <SwitchLights p={p} />}
       {single && p.type === 'thermostat' && <ThermostatZones p={p} />}
       <SectionGroup key={ids.join(',')}>
@@ -511,16 +448,22 @@ export function RouteProps({ id, vertex, segment }: { id: Id; vertex?: number; s
   const pts = routePoints(v, r);
   return (
     <div className="props">
-      <LayerAssign kind="routes" ids={[id]} />
-      <TextField label="Подпись" value={r.label ?? ''} onCommit={(label) => updateRouteAction(id, { label: label || undefined }, 'Подпись трассы')} />
       {r.zone ? (
         <p>
           Площадь: <b>{(Math.round(((L.area ?? 0) / 1e6) * 100) / 100).toString().replace('.', ',')} м²</b>, периметр {m(L.plan)} м
         </p>
       ) : (
         <>
+          <div className="eng-lengths">
+            <div>
+              Длина с запасом {project.settings.routeReserve}% <b>{m(L.total)} м</b>
+            </div>
+            <div className="muted small">
+              По плану {m(L.plan)} м, вверх и вниз к приборам {m(L.vertical)} м
+            </div>
+          </div>
           <label className="field">
-            <span className="field-label">Система</span>
+            <span className="field-label">Что ведём</span>
             <select value={r.system} onChange={(e) => updateRouteAction(id, { system: e.target.value as EngSystem }, 'Система трассы')}>
               {(Object.keys(SYSTEM_NAMES) as EngSystem[]).map((s) => (
                 <option key={s} value={s}>
@@ -529,48 +472,63 @@ export function RouteProps({ id, vertex, segment }: { id: Id; vertex?: number; s
               ))}
             </select>
           </label>
-          <ShapePicker shape={r.shape} onChange={(shape) => updateRouteAction(id, { shape: shape === 'curve' ? 'curve' : undefined }, 'Вид трассы')} />
+          {(r.system === 'heat' || r.system === 'hot') && (
+            <div className="field">
+              <span className="field-label">Труба</span>
+              <SegmentedControl
+                label="Какая это труба"
+                value={r.line ?? 'supply'}
+                options={[
+                  { value: 'supply', label: 'Подача' },
+                  { value: 'return', label: 'Обратка' },
+                ]}
+                onChange={(x) => updateRouteAction(id, { line: x === 'return' ? 'return' : undefined }, 'Подача или обратка')}
+              />
+            </div>
+          )}
           <LevelPicker level={r.level} height={r.levelHeight} onChange={(level, levelHeight) => updateRouteAction(id, { level, levelHeight }, 'Уровень трассы')} />
+          {blocksOpening(v, r) && <p className="warn-text small">На этой высоте труба проходит через дверь или окно — выберите другую высоту или путь.</p>}
+          {!r.closed && (
+            <div className="field">
+              <span className="field-label">Провести заново</span>
+              <div className="btn-row">
+                <button onClick={() => repathRoute(id, 'walls')}>Вдоль стен</button>
+                <button onClick={() => repathRoute(id, 'flip')}>Другим углом</button>
+                <button onClick={() => repathRoute(id, 'direct')}>Напрямик</button>
+              </div>
+            </div>
+          )}
           {r.system === 'drain' && <DrainSlope id={id} />}
-          <label className="field">
-            <span className="field-label">Группа</span>
-            <select value={r.groupId ?? ''} onChange={(e) => updateRouteAction(id, { groupId: e.target.value || undefined }, 'Группа трассы')}>
-              <option value="">без группы</option>
-              {v.groupOrder.map((g) => (
-                <option key={g} value={g}>
-                  {v.groups[g]?.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="eng-lengths">
-            <div>
-              По плану <b>{m(L.plan)} м</b>
-            </div>
-            <div>
-              Спуски/подъёмы <b>{m(L.vertical)} м</b>
-            </div>
-            <div>
-              Итого с запасом {project.settings.routeReserve}% <b>{m(L.total)} м</b>
-            </div>
-          </div>
+          {ELECTRIC.includes(r.system) && (
+            <label className="field">
+              <span className="field-label">Группа щитка</span>
+              <select value={r.groupId ?? ''} onChange={(e) => updateRouteAction(id, { groupId: e.target.value || undefined }, 'Группа трассы')}>
+                <option value="">Без группы</option>
+                {v.groupOrder.map((g) => (
+                  <option key={g} value={g}>
+                    {v.groups[g]?.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </>
       )}
       {vertex !== undefined && pts[vertex] && (
         <div className="grid2">
-          <LengthField label={`Вершина ${vertex + 1}: X`} value={pts[vertex].x} unit={unit} onCommit={(x) => setRouteVertex(id, vertex, { x, y: pts[vertex].y })} />
+          <LengthField label={`Излом ${vertex + 1}: X`} value={pts[vertex].x} unit={unit} onCommit={(x) => setRouteVertex(id, vertex, { x, y: pts[vertex].y })} />
           <LengthField label="Y" value={-pts[vertex].y} unit={unit} onCommit={(y) => setRouteVertex(id, vertex, { x: pts[vertex].x, y: -y })} />
         </div>
       )}
-      {vertex !== undefined && r.attach[vertex] && <p className="muted small">Вершина привязана к точке; если задать координаты — привязка снимется.</p>}
+      {vertex !== undefined && r.attach[vertex] && <p className="muted small">Излом привязан к прибору; зададите координаты — отвяжется.</p>}
       {segment !== undefined && pts[segment] && (
         <p className="small">
           Участок {segment + 1}: <b>{m(Math.hypot(pts[(segment + 1) % pts.length].x - pts[segment].x, pts[(segment + 1) % pts.length].y - pts[segment].y))} м</b> по плану
         </p>
       )}
-      <p className="muted small">Тяните вершину или участок; двойной клик по участку — излом. Вершина, поставленная на точку, привязана к ней.</p>
+      <p className="muted small">Тяните излом или участок. Новый излом — двойной щелчок по участку.</p>
       <div className="btn-row">
-        {vertex !== undefined && <button onClick={() => removeRouteVertex(id, vertex)}>Удалить вершину</button>}
+        {vertex !== undefined && <button onClick={() => removeRouteVertex(id, vertex)}>Удалить излом</button>}
         {segment !== undefined && !r.zone && (
           <button onClick={() => deleteRouteSegment(id, segment)} title={r.closed ? 'Кольцо разомкнётся в этом месте' : 'Трасса разделится на две'}>
             Удалить участок
@@ -578,7 +536,7 @@ export function RouteProps({ id, vertex, segment }: { id: Id; vertex?: number; s
         )}
         {!r.zone && (
           <button onClick={() => reverseRoute(id)} title="Начало ↔ конец">
-            ⇄ Развернуть направление
+            Развернуть
           </button>
         )}
         {!r.closed && (
@@ -587,11 +545,14 @@ export function RouteProps({ id, vertex, segment }: { id: Id; vertex?: number; s
           </button>
         )}
       </div>
-      {!r.zone && (
-        <SectionGroup key={id}>
-          <GoodsShopSection target="route" id={id} />
-        </SectionGroup>
-      )}
+      <SectionGroup key={id}>
+        <Section title="Подпись, вид, слой" summary={r.label || undefined}>
+          <TextField label="Подпись" value={r.label ?? ''} onCommit={(label) => updateRouteAction(id, { label: label || undefined }, 'Подпись трассы')} />
+          {!r.zone && <ShapePicker shape={r.shape} onChange={(shape) => updateRouteAction(id, { shape: shape === 'curve' ? 'curve' : undefined }, 'Вид трассы')} />}
+          <LayerAssign kind="routes" ids={[id]} />
+        </Section>
+        {!r.zone && <GoodsShopSection target="route" id={id} />}
+      </SectionGroup>
     </div>
   );
 }
@@ -614,7 +575,7 @@ export function GroupsCatalog() {
   return (
     <div className="groups-catalog">
       <div className="btn-row">
-        <button onClick={() => addGroupAction(selPoints)}>{selPoints.length ? `+ Группа из выбранных (${selPoints.length})` : '+ Группа'}</button>
+        <button onClick={() => addGroupAction(selPoints)}>{selPoints.length ? `+ Группа из выбранных: ${selPoints.length}` : '+ Группа'}</button>
       </div>
       {v.groupOrder.map((id, i) => {
         const g = v.groups[id];
@@ -625,10 +586,10 @@ export function GroupsCatalog() {
             <div className="group-head">
               <span className="group-num">{i + 1}</span>
               <TextField label="" value={g.name} onCommit={(name) => updateGroupAction(id, { name }, 'Название группы')} />
-              <button className="icon-btn" onClick={() => moveGroup(id, -1)} disabled={i === 0} title="Выше">
+              <button className="icon-btn" onClick={() => moveGroup(id, -1)} disabled={i === 0} title="Выше" aria-label="Группу выше">
                 ↑
               </button>
-              <button className="icon-btn" onClick={() => moveGroup(id, 1)} disabled={i === v.groupOrder.length - 1} title="Ниже">
+              <button className="icon-btn" onClick={() => moveGroup(id, 1)} disabled={i === v.groupOrder.length - 1} title="Ниже" aria-label="Группу ниже">
                 ↓
               </button>
             </div>
@@ -645,33 +606,33 @@ export function GroupsCatalog() {
                 </select>
               </label>
               <label className="field">
-                <span className="field-label">Кабель</span>
+                <span className="field-label">Кабель, мм²</span>
                 <select value={g.cable} onChange={(e) => updateGroupAction(id, { cable: Number(e.target.value) }, 'Кабель')}>
                   {CABLES.map((c) => (
                     <option key={c} value={c}>
-                      3×{c.toString().replace('.', ',')} мм²
+                      3×{c.toString().replace('.', ',')}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="field">
-                <span className="field-label">Характеристика</span>
-                <select value={g.curve} onChange={(e) => updateGroupAction(id, { curve: e.target.value as 'B' | 'C' | 'D' }, 'Характеристика')}>
-                  <option value="B">B</option>
-                  <option value="C">C</option>
-                  <option value="D">D</option>
-                </select>
-              </label>
-              <label className="field">
-                <span className="field-label">УЗО / диф</span>
+                <span className="field-label">Защита от утечки (УЗО)</span>
                 <select value={g.rcd} onChange={(e) => updateGroupAction(id, { rcd: Number(e.target.value) }, 'УЗО')}>
-                  <option value={0}>нет</option>
+                  <option value={0}>Нет</option>
                   <option value={10}>10 мА</option>
                   <option value={30}>30 мА</option>
                   <option value={100}>100 мА</option>
                 </select>
               </label>
             </div>
+            <label className="field">
+              <span className="field-label">Тип автомата</span>
+              <select value={g.curve} onChange={(e) => updateGroupAction(id, { curve: e.target.value as 'B' | 'C' | 'D' }, 'Характеристика')}>
+                <option value="B">B — свет, розетки</option>
+                <option value="C">C — техника с мотором</option>
+                <option value="D">D — мощные моторы</option>
+              </select>
+            </label>
             <div className="group-colors">
               {GROUP_COLORS.map((c) => (
                 <button
@@ -679,17 +640,19 @@ export function GroupsCatalog() {
                   key={c}
                   className={`color-dot ${g.color === c ? 'active' : ''}`}
                   style={{ background: c }}
+                  aria-label={`Цвет группы ${GROUP_COLORS.indexOf(c) + 1}`}
+                  title="Цвет группы на плане"
                   onClick={() => updateGroupAction(id, { color: c }, 'Цвет группы')}
                 />
               ))}
             </div>
             <p className={`small ${st.overload ? 'warn-text' : 'muted'}`}>
-              Точек: {st.points.length}, мощность {(Math.round(st.power / 100) / 10).toString().replace('.', ',')} кВт ≈ {Math.round(st.current * 10) / 10} А
-              {st.overload ? ` — больше автомата ${g.breaker} А!` : ''}. Кабель: {m(st.cable)} м.
+              Подключено: {st.points.length}, мощность {(Math.round(st.power / 100) / 10).toString().replace('.', ',')} кВт ≈ {(Math.round(st.current * 10) / 10).toString().replace('.', ',')} А
+              {st.overload ? ` — больше автомата ${g.breaker} А` : ''}. Кабель: {m(st.cable)} м.
             </p>
             <div className="btn-row">
-              <button onClick={() => setSelection(st.points.length ? { kind: 'points', ids: st.points.map((p) => p.id) } : { kind: 'none' })}>Выделить точки</button>
-              <button onClick={() => autoRouteGroup(id)}>Проложить трассу</button>
+              <button onClick={() => setSelection(st.points.length ? { kind: 'points', ids: st.points.map((p) => p.id) } : { kind: 'none' })}>Показать на плане</button>
+              <button onClick={() => autoRouteGroup(id)}>Проложить кабель</button>
               {selPoints.length > 0 && <button onClick={() => assignGroup(selPoints, id)}>Добавить выбранные</button>}
               <button className="danger" onClick={() => deleteGroupAction(id)}>
                 Удалить
@@ -700,16 +663,16 @@ export function GroupsCatalog() {
       })}
       {ungrouped.length > 0 && (
         <p className="muted small">
-          Без группы: {ungrouped.length} точ. —{' '}
+          Без группы осталось: {ungrouped.length}.{' '}
           <button className="link-btn" onClick={() => setSelection({ kind: 'points', ids: ungrouped.map((p) => p.id) })}>
-            выделить
+            Показать на плане
           </button>
         </p>
       )}
       {v.groupOrder.length > 0 && <PanelSummary />}
-      <div className="block-title">Итого по трассам (с запасом)</div>
+      <div className="block-title">Длина труб и кабелей, с запасом</div>
       {totals.length === 0 ? (
-        <p className="muted small">Трасс пока нет.</p>
+        <p className="muted small">Пока ничего не проложено.</p>
       ) : (
         totals.map(({ s, len }) => (
           <div key={s} className="eng-total">
@@ -746,8 +709,8 @@ export function GroupsCatalog() {
           }
         />
         <NumberField label="Запас длины" value={project.settings.routeReserve} suffix="%" onCommit={(routeReserve) => setEng({ routeReserve })} />
-        <LengthField label="Трасса под потолком: от потолка" value={project.settings.routeCeilingGap} unit={unit} min={0} onCommit={(routeCeilingGap) => setEng({ routeCeilingGap })} />
-        <LengthField label="Трасса в полу: от пола" value={project.settings.routeFloorLevel} unit={unit} min={0} onCommit={(routeFloorLevel) => setEng({ routeFloorLevel })} />
+        <LengthField label="Под потолком: отступ вниз" value={project.settings.routeCeilingGap} unit={unit} min={0} onCommit={(routeCeilingGap) => setEng({ routeCeilingGap })} />
+        <LengthField label="В полу: отступ от пола" value={project.settings.routeFloorLevel} unit={unit} min={0} onCommit={(routeFloorLevel) => setEng({ routeFloorLevel })} />
       </div>
     </div>
   );
@@ -782,39 +745,43 @@ function PanelSummary() {
   };
   return (
     <>
-      <div className="block-title">Щиток: модули</div>
+      <div className="block-title">Размер щитка</div>
       <p className="small">
-        Ввод (автомат 2P + реле напряжения) — {mods.input} мод., группы — {mods.groups} мод. (автомат — 1, дифавтомат — 2).
+        Нужен бокс <b>на {mods.box} модулей</b> — с запасом 20%.
         <br />
-        Всего <b>{mods.total} мод.</b> → бокс с запасом 20%: <b>на {mods.box} модулей</b>.
+        <span className="muted">
+          Занято {mods.total}: ввод с реле напряжения — {mods.input}, группы — {mods.groups}.
+        </span>
       </p>
       <div className="block-title">Список групп</div>
-      <table className="groups-table">
-        <thead>
-          <tr>
-            <th>№</th>
-            <th>Группа</th>
-            <th>Автомат</th>
-            <th>УЗО</th>
-            <th>Кабель</th>
-            <th>кВт</th>
-            <th>м</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.n}>
-              <td>{r.n}</td>
-              <td>{r.name}</td>
-              <td>{r.breaker}</td>
-              <td>{r.rcd}</td>
-              <td>{r.cable}</td>
-              <td>{String(r.power).replace('.', ',')}</td>
-              <td>{String(r.length).replace('.', ',')}</td>
+      <div className="groups-scroll">
+        <table className="groups-table">
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Группа</th>
+              <th>Автомат</th>
+              <th>УЗО</th>
+              <th>Кабель</th>
+              <th>кВт</th>
+              <th>м</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.n}>
+                <td>{r.n}</td>
+                <td>{r.name}</td>
+                <td>{r.breaker}</td>
+                <td>{r.rcd}</td>
+                <td>{r.cable}</td>
+                <td>{String(r.power).replace('.', ',')}</td>
+                <td>{String(r.length).replace('.', ',')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="btn-row">
         <button onClick={copy} title="Скопировать таблицу групп (вставляется в Excel, Google-таблицы, заметки)">
           ⧉ Копировать таблицу
@@ -842,7 +809,7 @@ function ThermostatZones({ p }: { p: EngPoint }) {
       {!mine.length && <p className="muted small">Терморегулятор не управляет ни одной зоной.</p>}
       {mine.map((z) => {
         const L = heatLayout(v, z);
-        const contours = z.kind === 'cable' ? L.paths.length : L.mats.length;
+        const contours = z.kind !== 'mat' ? L.paths.length : L.mats.length;
         return (
           <div key={z.id} className="heat-zone-card">
             <div className="light-link-row">
@@ -854,8 +821,8 @@ function ThermostatZones({ p }: { p: EngPoint }) {
               </button>
             </div>
             <div className="muted small">
-              {z.kind === 'cable' ? 'Кабель' : 'Мат'} · {n2(L.area.area / 1e6)} м² · {Math.round(L.power)} Вт ·{' '}
-              {z.kind === 'cable' ? `шаг ${L.step} мм · ${n2(L.cableLength)} м · веток змейки ${contours}` : `полос мата ${contours} · ${n2(L.matArea)} м²`}
+              {z.kind === 'cable' ? 'Кабель' : z.kind === 'mat' ? 'Мат' : 'Вода'} · {n2(L.area.area / 1e6)} м² · {Math.round(L.power || L.heat)} Вт ·{' '}
+              {z.kind !== 'mat' ? `шаг ${L.step} мм · ${n2(L.cableLength)} м · веток змейки ${contours}` : `полос мата ${contours} · ${n2(L.matArea)} м²`}
               {L.area.polys.length > 1 ? ` · участков ${L.area.polys.length}` : ''}
             </div>
           </div>
@@ -1161,56 +1128,111 @@ function PortFields({ p }: { p: EngPoint }) {
   const v = getActiveVariant(project);
   const unit = project.settings.unit;
   const rail = p.type === 'towelRail';
+  const box = isBox(p.type);
+  const kinds = connectionsFor(p.type);
+  // у шкафа с выводами в ряд ввод — с другой стороны от «выхода»
+  const side = p.portSide ?? 'right';
   const how = connectionOf(p);
   const td = pointTieDims(v, p);
   const a = (pointPos(v, p).rotation * Math.PI) / 180;
   const left = td && tieSides(td, { x: -Math.sin(a), y: Math.cos(a) }).startFirst ? 'start' : 'end';
   const [toLeft, toRight] = td ? (left === 'start' ? [td.toStart, td.toEnd] : [td.toEnd, td.toStart]) : [0, 0];
+  const shownSide = box && how !== 'through' ? (side === 'left' ? 'right' : 'left') : side;
   const ports = devicePorts(p);
   const edge = td?.niche ? 'края ниши' : 'угла';
-  const blocked = td && ports.some((q) => toLeft + q.x < 15 || toRight - q.x < 15);
+  const exit = exitOf(p);
+  const blocked = td && exit !== 'side' && exit !== 'open' && ports.some((q) => toLeft + q.x < 15 || toRight - q.x < 15);
   return (
     <>
-      <label className="field">
-        <span className="field-label">Подключение</span>
-        <select value={how} onChange={(e) => updatePointsAction([p.id], { connection: e.target.value as EngPoint['connection'] }, 'Подключение прибора')}>
-          <option value="side">Боковое</option>
-          <option value="bottom">Нижнее</option>
-          <option value="diagonal">Диагональное</option>
-          {rail && <option value="electric">Электрический</option>}
-        </select>
-      </label>
-      <div className="field">
-        <span className="field-label">
-          {how === 'side' ? 'Выводы' : how === 'electric' ? 'Кабель' : how === 'bottom' && !rail ? 'Выводы' : how === 'bottom' ? 'Обратка' : 'Подача'} — лицом к стене
-        </span>
-        <SegmentedControl
-          label="Сторона выводов"
-          value={p.portSide ?? 'right'}
-          options={[
-            { value: 'left', label: 'Слева' },
-            { value: 'right', label: 'Справа' },
-          ]}
-          onChange={(portSide) => updatePointsAction([p.id], { portSide }, 'Сторона выводов')}
-        />
-      </div>
-      {td ? (
+      {kinds.length > 0 && (
+        <label className="field">
+          <span className="field-label">Подключение</span>
+          <select value={how} onChange={(e) => updatePointsAction([p.id], { connection: e.target.value as EngPoint['connection'], ports: undefined }, 'Подключение прибора')}>
+            {kinds.map((k) => (
+              <option key={k.value} value={k.value}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {kinds.length > 0 && (
+        <div className="field">
+          <span className="field-label">
+            {ports[0]?.system === 'power' && ports.length === 1
+              ? 'Кабель'
+              : how === 'side' || exit === 'side' || exit === 'open'
+                ? 'Выводы'
+                : how === 'through'
+                  ? 'Выход'
+                  : box
+                    ? 'Ввод'
+                    : rail && how === 'bottom'
+                      ? 'Обратка'
+                      : how === 'bottom'
+                        ? 'Выводы'
+                        : how === 'center'
+                          ? 'Обратка'
+                          : 'Подача'}{' '}
+            — лицом к стене
+          </span>
+          <SegmentedControl
+            label="Сторона выводов"
+            value={shownSide}
+            options={[
+              { value: 'left', label: 'Слева' },
+              { value: 'right', label: 'Справа' },
+            ]}
+            onChange={(x) => updatePointsAction([p.id], { portSide: box && how !== 'through' ? (x === 'left' ? 'right' : 'left') : x, ports: undefined }, 'Сторона выводов')}
+          />
+        </div>
+      )}
+      {kinds.length > 0 && !box && how !== 'electric' && (
+        <div className="field">
+          <span className="field-label">Куда уходят трубы</span>
+          <select value={exit ?? 'wall'} aria-label="Куда уходят трубы" onChange={(e) => setExit(p, e.target.value === 'wall' ? undefined : (e.target.value as EngPoint['exit']))}>
+            <option value="wall">Назад, в стену за прибором</option>
+            <option value="side">Вбок, в боковую стену</option>
+            <option value="floor">Вниз, в пол</option>
+            <option value="open">Открыто, прямо к стояку</option>
+          </select>
+          {exit === 'side' && (
+            <p className="muted small">
+              {p.sideAt ? 'Труба идёт вдоль стены до боковой стены. Другая стена — кнопками «Слева / Справа» выше.' : 'Боковой стены не видно: прибор стоит не на стене комнаты.'}
+            </p>
+          )}
+          {exit === 'open' && <p className="muted small">Трубы идут по стене на высоте патрубков до самого стояка.</p>}
+        </div>
+      )}
+      {td && exit === 'open' ? null : td ? (
         <table className="drain-table">
           <thead>
             <tr>
               <th>Вывод</th>
               <th>От пола</th>
-              <th>От левого {edge}</th>
+              <th>{exit === 'side' ? 'Куда' : `От левого ${edge}`}</th>
             </tr>
           </thead>
           <tbody>
             {ports.map((q) => (
-              <tr key={q.name}>
+              <tr key={q.key}>
                 <td>
-                  <span className="sys-dot" style={{ background: SYSTEM_COLORS[q.system] }} aria-hidden="true" /> {q.name}
+                  <span className="sys-dot" style={{ background: SYSTEM_COLORS[q.system], ...(q.key === 'return' ? { outline: `2px solid ${RETURN_RING}` } : {}) }} aria-hidden="true" /> {q.name}
                 </td>
-                <td>{formatLength(p.height + q.z, unit)}</td>
-                <td>{formatLength(toLeft + q.x, unit)}</td>
+                <td>
+                  {toFloor(p) ? (
+                    <span className="muted">в пол</span>
+                  ) : (
+                    <LengthField label="" ariaLabel={`${q.name}: от пола`} value={p.height + q.z} unit={unit} min={0} onCommit={(z) => setPort(p, q.key, { z: z - p.height })} />
+                  )}
+                </td>
+                <td>
+                  {exit === 'side' ? (
+                    <span className="muted">{side === 'left' ? 'в левую стену' : 'в правую стену'}</span>
+                  ) : (
+                    <LengthField label="" ariaLabel={`${q.name}: от левого ${edge}`} value={toLeft + q.x} unit={unit} min={0} onCommit={(x) => setPort(p, q.key, { x: x - toLeft })} />
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -1218,6 +1240,13 @@ function PortFields({ p }: { p: EngPoint }) {
       ) : (
         <p className="muted small">Поставьте прибор на стену — появятся места выводов.</p>
       )}
+      {td && kinds.length > 0 && !box && !exit && <p className="muted small">Высота вывода другая, чем у патрубка, — труба идёт коленом: вбок, вверх или вниз и в стену.</p>}
+      {p.ports && (
+        <button className="link-btn" onClick={() => setPort(p, null)}>
+          Вернуть обычные места
+        </button>
+      )}
+      {td && <DevicePipes p={p} />}
       {blocked && <p className="warn-text small">Вывод не помещается до {edge} — выберите другую сторону или подключение, либо сдвиньте прибор.</p>}
     </>
   );
@@ -1234,31 +1263,35 @@ function PointSpecs({ p }: { p: EngPoint }) {
     const size = p.size ?? t?.size ?? { width: b.w, height: b.h };
     return (
       <>
+        <DeviceForms p={p} onPick={(id) => setDeviceForm(p, id)} />
         <div className="grid2">
           <LengthField label="Ширина прибора" value={size.width} unit={unit} min={100} onCommit={(width) => updatePointsAction([p.id], { size: { ...size, width } }, 'Ширина прибора')} />
           <LengthField label="Высота прибора" value={size.height} unit={unit} min={50} onCommit={(height) => updatePointsAction([p.id], { size: { ...size, height } }, 'Высота прибора')} />
         </div>
         {hasPorts(p.type) && <PortFields p={p} />}
-        <p className="muted small">Размеры и подключение — по паспорту прибора.</p>
+        <p className="muted small">Размеры и подключение — по паспорту прибора. Лево и право у выводов — лицом к стене.</p>
       </>
     );
   }
-  const box = isBox(p.type) ? pointBody(p) : null;
+  const box = isBox(p.type) || formsOf(p.type).length ? pointBody(p) : null;
   if (box) {
-    const d = pointBody({ type: p.type, size: p.size })!.d;
+    const d = pointBody({ type: p.type, size: p.size, form: p.form })!.d;
     const size = { width: box.w, height: box.h, depth: d };
     const wall = p.host ? v.walls[p.host.wallId] : undefined;
     const into = p.recess !== undefined;
     return (
       <>
+        <DeviceForms p={p} onPick={(id) => setDeviceForm(p, id)} />
         <div className="grid2">
-          <LengthField label="Ширина шкафа" value={size.width} unit={unit} min={100} onCommit={(width) => updatePointsAction([p.id], { size: { ...size, width } }, 'Ширина шкафа')} />
-          <LengthField label="Высота шкафа" value={size.height} unit={unit} min={100} onCommit={(height) => updatePointsAction([p.id], { size: { ...size, height } }, 'Высота шкафа')} />
+          <LengthField label="Ширина" value={size.width} unit={unit} min={100} onCommit={(width) => updatePointsAction([p.id], { size: { ...size, width } }, 'Ширина шкафа')} />
+          <LengthField label="Высота" value={size.height} unit={unit} min={100} onCommit={(height) => updatePointsAction([p.id], { size: { ...size, height } }, 'Высота шкафа')} />
         </div>
         <div className="grid2">
-          <LengthField label="Глубина шкафа" value={d} unit={unit} min={30} onCommit={(depth) => updatePointsAction([p.id], { size: { ...size, depth } }, 'Глубина шкафа')} />
+          <LengthField label="Глубина" value={d} unit={unit} min={30} onCommit={(depth) => updatePointsAction([p.id], { size: { ...size, depth } }, 'Глубина шкафа')} />
         </div>
-        {wall && (
+        {isBox(p.type) && <BoxDoorFields p={p} />}
+        {p.type === 'hatch' && !wall && !p.onBox && <p className="warn small">Люк стоит сам по себе — перетащите его к стене или к коробу.</p>}
+        {wall && isBox(p.type) && p.type !== 'hatch' && (
           <div className="field">
             <span className="field-label">Как стоит</span>
             <SegmentedControl
@@ -1275,15 +1308,16 @@ function PointSpecs({ p }: { p: EngPoint }) {
         {wall && into && (
           <p className={p.recess! < d ? 'warn small' : 'muted small'}>
             {!p.recess
-              ? 'Стена слишком тонкая — шкаф остался на стене.'
+              ? `Стена слишком тонкая — ${p.type === 'hatch' ? 'люк' : 'шкаф'} остался на стене.`
               : p.recess < d
                 ? `Стена ${wall.thickness} мм: шкаф входит на ${p.recess} мм и выступает на ${d - p.recess} мм.`
-                : `Корпус целиком в стене (${wall.thickness} мм), снаружи рамка с дверцей.`}
+                : `Корпус целиком в стене (${wall.thickness} мм), снаружи рамка с дверцей.`}
             {wall.kind === 'bearing' ? ' Стена несущая: выемку под шкаф нужно согласовать.' : ''}
             {p.type === 'gasBox' ? ' Место газового шкафа согласуйте с газовой службой.' : ''}
           </p>
         )}
-        <p className="muted small">Обычный размер. Свой — по паспорту щита или шкафа.</p>
+        {hasPorts(p.type) && <PortFields p={p} />}
+        <p className="muted small">Обычные размеры и выводы, точные — по паспорту. Лево и право у выводов — лицом к стене.</p>
       </>
     );
   }
@@ -1301,9 +1335,10 @@ function PointSpecs({ p }: { p: EngPoint }) {
           />
           <TextField label="Прибор" value={p.appliance ?? ''} onCommit={(appliance) => updatePointsAction([p.id], { appliance: appliance || undefined }, 'Прибор точки')} />
         </div>
+        <DevicePipes p={p} />
         {sys === 'drain' && <p className="muted small">Уклон и высота трубы у этого слива — в свойствах трассы канализации (Ø50 — 3 %, Ø110 — 2 %).</p>}
       </>
     );
   }
-  return null;
+  return <DevicePipes p={p} />;
 }

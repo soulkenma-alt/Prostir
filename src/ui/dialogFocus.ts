@@ -20,7 +20,7 @@ export function installDialogFocus(): () => void {
         opened.set(d, from);
         // фокус внутрь, если окно само его не поставило (поле ввода с autofocus)
         requestAnimationFrame(() => {
-          if (!d.contains(document.activeElement)) (d.querySelector<HTMLElement>('[autofocus], input, select, textarea') ?? focusables(d).find((el) => el.classList.contains('primary')) ?? focusables(d)[0])?.focus();
+          if (!d.contains(document.activeElement)) (d.querySelector<HTMLElement>('[autofocus], input:not([type="radio"]), select, textarea') ?? focusables(d).find((el) => el.classList.contains('primary')) ?? focusables(d)[0])?.focus();
         });
       }
     for (const [d, from] of [...opened])

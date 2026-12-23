@@ -5,34 +5,33 @@ import { createProject, defaultLayers, DEFAULT_SETTINGS, getActiveVariant, LAYER
 import { parseProjectText, serializeProject } from '../io/projectFile';
 import { buildScene } from '../geometry/solids';
 import type { EngPoint } from '../model/types';
-import { ENG_GROUPS, ROUTE_SYSTEMS } from './EngTree';
+import { ENG_GROUPS, findPoints, groupPoints, ROUTE_SYSTEMS } from './EngTree';
 
 describe('меню «Инженерия» по ТЗ v2', () => {
-  it('14 групп в порядке ТЗ и «Счётчики и щиты» после щитка', () => {
-    expect(ENG_GROUPS.map((g) => g.title)).toEqual([
-      'Розетки',
-      'Выключатели',
-      'Освещение',
-      'Выводы и щиток',
-      'Счётчики и щиты',
-      'Слаботочные',
-      'Климат и вентиляция',
-      'Отопление',
-      'Водоснабжение',
-      'Канализация',
-      'Узлы и стояки',
-      'Газ',
-      'Трассы',
-      'Тёплый пол',
-      'Группы и цепи',
-    ]);
+  it('группы идут по темам, тема — подряд', () => {
+    const parts = ENG_GROUPS.map((g) => g.part);
+    expect([...new Set(parts)]).toEqual(['Провести', 'Электрика', 'Вода и канализация', 'Тепло и воздух', 'Газ и счётчики']);
+    expect(parts.filter((p, i) => p !== parts[i - 1])).toHaveLength(5);
+    expect(ENG_GROUPS[0].title).toBe('Трубы и кабели');
   });
 
-  it('каждая точка каталога — ровно в одной группе (ничего не потеряно)', () => {
-    for (const p of POINT_CATALOG) {
-      const hits = ENG_GROUPS.filter((g) => g.categories?.includes(p.category));
-      expect(hits.length, `${p.type} (${p.category})`).toBe(1);
-    }
+  it('каждая точка каталога — ровно в одной группе (ничего не потеряно и не повторяется)', () => {
+    const shown = ENG_GROUPS.flatMap((g) => groupPoints(g).map((p) => p.type));
+    expect(shown.length).toBe(new Set(shown).size);
+    expect([...shown].sort()).toEqual(
+      POINT_CATALOG.filter((p) => !p.hidden)
+        .map((p) => p.type)
+        .sort(),
+    );
+  });
+
+  it('поиск: сокращения и обиходные слова, ё и регистр не важны', () => {
+    const f = (q: string) => findPoints(q).map((p) => p.type);
+    expect(f('ХВС')).toContain('riserCold');
+    expect(f('батарея')).toEqual(['radiator']);
+    expect(f('СЧЕТЧИК газ')).toEqual(['gasMeter', 'gasBox']);
+    expect(f('вытяжка')).toEqual(expect.arrayContaining(['outHood', 'ventHood', 'ventDuct']));
+    expect(f('абракадабра')).toEqual([]);
   });
 
   it('новые позиции: радиатор, конвектор, терморегулятор отопления, вентканал, смеситель, ХВС под ПММ', () => {
@@ -40,9 +39,9 @@ describe('меню «Инженерия» по ТЗ v2', () => {
     expect(pointType('radiator')!.category).toBe('Отопление');
   });
 
-  it('трассы: электрика, освещение, ХВС, ГВС, канализация', () => {
+  it('вручную рисуются все системы', () => {
     const ids = ROUTE_SYSTEMS.map((r) => r.id);
-    for (const s of ['power', 'light', 'cold', 'hot', 'drain']) expect(ids).toContain(s);
+    for (const s of ['power', 'light', 'cold', 'hot', 'drain', 'vent', 'freon']) expect(ids).toContain(s);
   });
 
   it('отопление — свой слой «Отопление», независимо от тёплого пола', () => {

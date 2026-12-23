@@ -5,6 +5,7 @@ import { saveGenerated } from '../io/projectFile';
 import { backupCurrent } from './BackupsDialog';
 import { askChoice, flash, loadProject, useEditor } from '../store/editor';
 import type { Project } from '../model/types';
+import { lang, storeLang, type Lang } from '../i18n/runtime';
 
 const DELAY_MS = 700;
 
@@ -129,6 +130,20 @@ async function downloadDamaged(): Promise<void> {
 function startFresh(): void {
   useEditor.setState({ autosaveBlocked: null });
   flash('Автосохранение включено');
+}
+
+/** Записать план сейчас и перезагрузить страницу на выбранном языке. */
+export async function switchLang(l: Lang): Promise<void> {
+  if (l === lang) return;
+  const s = useEditor.getState();
+  try {
+    if (!s.autosaveBlocked && !s.previewBase) await autosave(s.project);
+  } catch (e) {
+    flash(`Не удалось сохранить в браузере: ${saveErrorText(e)}`);
+    return;
+  }
+  if (storeLang(l)) window.location.reload();
+  else flash('Браузер не даёт запомнить язык: хранилище недоступно');
 }
 
 /** Восстановление при запуске и автосохранение в IndexedDB после каждого изменения. */

@@ -53,7 +53,7 @@ export function Toolbar() {
           <hr />
           <button onClick={() => void loadUnderlay()}>Загрузить подложку…</button>
         </DropMenu>
-        <button className="tb-btn ui-icon-button" onClick={undo} disabled={!canUndo} title="Отменить последнее изменение (Ctrl+Z)" aria-label="Отменить">
+        <button className="tb-btn ui-icon-button" onClick={undo} disabled={!canUndo} title="Отменить последнее изменение (Ctrl+Z)" aria-label="Отменить правку">
           <Icon name="undo" />
         </button>
         <button className="tb-btn ui-icon-button" onClick={redo} disabled={!canRedo} title="Повторить (Ctrl+Y)" aria-label="Повторить">
