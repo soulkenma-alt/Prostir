@@ -5,7 +5,7 @@ import { pointBox } from '../../model/pointSize';
 import { hasLowVoltage } from '../../model/socketBlock';
 import { heatGroupPower } from './heating';
 import { pointType } from '../../model/engCatalog';
-import { pointPos, pointSystem, routePath } from '../../model/eng';
+import { pointPos, routeEndZ, pointSystem, routePath } from '../../model/eng';
 import type { EngPoint, EngRoute, EngSystem, Id, Point, ProjectSettings, Variant } from '../../model/types';
 import { footprint } from '../furniture/furniture';
 import { wallOffsets } from '../walls/joints';
@@ -55,7 +55,7 @@ export function routeLength(v: Variant, r: EngRoute, s: EngSettings): RouteLengt
     if (!p) return;
     // у кольца каждая точка промежуточная: спуск и подъём
     const end = !r.closed && (i === 0 || i === last);
-    vertical += Math.abs(z - p.height) * (end ? 1 : 2);
+    vertical += Math.abs(z - routeEndZ(p, r, i === 0, z)) * (end ? 1 : 2);
   });
   return { plan, vertical, total: (plan + vertical) * (1 + s.routeReserve / 100) };
 }
@@ -189,7 +189,7 @@ export function groupStats(v: Variant, groupId: Id, s: EngSettings): GroupStats 
 }
 
 /** Сколько раз отрезок пересекает тела стен (для выбора обхода автотрассы). */
-function wallCrossings(v: Variant, a: Point, b: Point): number {
+export function wallCrossings(v: Variant, a: Point, b: Point): number {
   let n = 0;
   for (const gw of getDerived(v).geom.walls.values()) {
     if (!isSolidWall(gw.wall)) continue;
@@ -206,25 +206,39 @@ function wallCrossings(v: Variant, a: Point, b: Point): number {
  * С ortho — участки углом по осям плана, обход выбирается с меньшим числом пересечений стен.
  * Вершины в точках привязаны к ним.
  */
-export function autoRoute(v: Variant, source: EngPoint, targets: EngPoint[], ortho = false): { points: Point[]; attach: (Id | null)[] } {
-  const pos = (p: EngPoint) => {
-    const q = pointPos(v, p);
+export function autoRoute(
+  v: Variant,
+  source: EngPoint,
+  targets: EngPoint[],
+  ortho = false,
+  at?: (p: EngPoint, first: boolean) => Point,
+  path?: (a: Point, b: Point) => Point[] | null,
+  flip = false,
+): { points: Point[]; attach: (Id | null)[] } {
+  const pos = (p: EngPoint, first = false) => {
+    const q = at?.(p, first) ?? pointPos(v, p);
     return { x: q.x, y: q.y };
   };
-  const points: Point[] = [pos(source)];
+  const points: Point[] = [pos(source, true)];
   const attach: (Id | null)[] = [source.id];
   const left = [...targets];
-  let cur = pos(source);
+  let cur = pos(source, true);
   while (left.length) {
     left.sort((a, b) => dist(pos(a), cur) - dist(pos(b), cur));
     const next = left.shift()!;
     const to = pos(next);
-    if (ortho && Math.abs(to.x - cur.x) > 1 && Math.abs(to.y - cur.y) > 1) {
+    const own = path?.(cur, to);
+    if (own)
+      for (const q of own) {
+        points.push(q);
+        attach.push(null);
+      }
+    else if (ortho && Math.abs(to.x - cur.x) > 1 && Math.abs(to.y - cur.y) > 1) {
       const c1 = { x: to.x, y: cur.y };
       const c2 = { x: cur.x, y: to.y };
       const k1 = wallCrossings(v, cur, c1) + wallCrossings(v, c1, to);
       const k2 = wallCrossings(v, cur, c2) + wallCrossings(v, c2, to);
-      points.push(k1 <= k2 ? c1 : c2);
+      points.push(k1 <= k2 !== flip ? c1 : c2);
       attach.push(null);
     }
     points.push(to);
@@ -248,7 +262,10 @@ export function sourcesFor(v: Variant, system: EngSystem): EngPoint[] {
 /** Точки системы, к которым нужна трасса (без источников и узлов). */
 export function routeTargets(v: Variant, system: EngSystem): EngPoint[] {
   return Object.values(v.points).filter(
-    (p) => (pointSystem(p) === system || (system === 'lowvoltage' && hasLowVoltage(p))) && !pointType(p.type)?.source && !['meterCold', 'meterHot', 'meterPower', 'meterBox', 'waterBox', 'gasBox', 'filter', 'valve'].includes(p.type),
+    (p) =>
+      (pointSystem(p) === system || (system === 'lowvoltage' && hasLowVoltage(p))) &&
+      !pointType(p.type)?.source &&
+      !['meterCold', 'meterHot', 'meterPower', 'meterBox', 'waterBox', 'gasBox', 'hatch', 'filter', 'valve'].includes(p.type),
   );
 }
 

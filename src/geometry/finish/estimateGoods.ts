@@ -1,3 +1,4 @@
+import { pointFrame, pointName } from '../../model/socketBlock';
 import { blockWidth, countsText, windowCells } from '../../model/windowLayout';
 import { openingGeom, wallPoint } from '../walls/openings';
 import { openingName } from '../../model/items';
@@ -11,6 +12,7 @@ import { catalogEntry } from '../../model/catalog';
 import { pointType, SYSTEM_NAMES } from '../../model/engCatalog';
 import type { FurnitureItem, Id, Point, Variant } from '../../model/types';
 import { getDerived } from '../derived';
+import { heatLayout } from '../eng/heating';
 import { routeLength, type EngSettings } from '../eng/eng';
 import { pointInPolygon } from '../polygon';
 
@@ -19,7 +21,7 @@ export const GOODS_ORDER: GoodsSection[] = ['openings', 'furniture', 'appliance'
 export const GOODS_NAMES: Record<GoodsSection, string> = {
   furniture: 'Мебель',
   appliance: 'Бытовая техника',
-  plumbing: 'Сантехника',
+  plumbing: 'Сантехника и трубы',
   countertop: 'Столешницы',
   electric: 'Электрика',
   openings: 'Окна и двери',
@@ -29,10 +31,13 @@ export const GOODS_NAMES: Record<GoodsSection, string> = {
 const goodsName = (o: Opening): string =>
   o.kind === 'door' && o.entrance ? 'Входная дверь' : o.kind === 'door' && o.doorType === 'balcony' ? 'Балконная дверь' : o.kind === 'door' && o.doorType === 'balconyDouble' ? 'Балконная дверь двустворчатая' : openingName(o, true);
 
-export type GoodsTarget = 'furniture' | 'countertop' | 'point' | 'route' | 'opening';
+/** Трубы и приборы на них (отопление, воздуховоды, медь кондиционера) — в «Сантехнике и трубах», а не в электрике. */
+const isPipe = (s: string): boolean => ['cold', 'hot', 'drain', 'gas', 'heat', 'vent', 'freon'].includes(s);
+
+export type GoodsTarget = 'furniture' | 'countertop' | 'point' | 'route' | 'opening' | 'heat';
 
 /** Одинаковые окна и двери — вид, размер, створки (одна строка сметы). */
-export const openingGoodsKey = (o: Opening): string => `op:${o.kind}:${o.doorType ?? ''}:${o.entrance ? 'e' : ''}:${Math.round(blockWidth(o))}x${Math.round(o.height)}:${o.kind === 'window' ? countsText(o) : ''}`;
+export const openingGoodsKey = (o: Opening): string => `op:${o.kind}:${o.doorType ?? ''}:${o.entrance ? 'e' : ''}${o.second ? '2' : ''}:${Math.round(blockWidth(o))}x${Math.round(o.height)}:${o.kind === 'window' ? countsText(o) : ''}`;
 
 export interface GoodsRow {
   key: string;
@@ -45,7 +50,7 @@ export interface GoodsRow {
   /** Размер / сечение — мелко под названием. */
   detail: string;
   qty: number;
-  unit: 'шт.' | 'м';
+  unit: 'шт.' | 'м' | 'м²';
   price?: number;
   cost?: number;
   url?: string;
@@ -132,21 +137,28 @@ export function buildGoods(v: Variant, settings: EngSettings, room: Id | null = 
     const mid = (og.s0 + og.s1) / 2;
     const at = wallPoint(og, mid, (og.inside === 'max' ? og.oMax : og.oMin) + room * 50);
     const size = `${Math.round(blockWidth(o))}×${Math.round(o.kind === 'window' ? o.sill + o.height - Math.min(o.sill, ...windowCells(o).map((c) => c.z0)) : o.height)}`;
-    const detail = o.kind === 'window' ? `${size}, ${countsText(o)}` : size;
+    const detail = o.kind === 'window' ? `${size}, ${countsText(o)}` : o.second ? `${size}, две двери в проёме` : size;
     put('openings', 'opening', o.id, at, openingGoodsKey(o), goodsName(o), detail, 1, 'шт.', o.price, o.url, o.paid);
   }
   for (const pt of Object.values(v.points)) {
     const t = pointType(pt.type);
-    const water = t && (t.system === 'cold' || t.system === 'hot' || t.system === 'drain' || t.system === 'gas');
-    put(water ? 'plumbing' : 'electric', 'point', pt.id, pt, `pt:${pt.type}`, t?.name ?? pt.type, '', 1, 'шт.', pt.price, pt.url, pt.paid);
+    const water = t && isPipe(t.system);
+    put(water ? 'plumbing' : 'electric', 'point', pt.id, pt, `pt:${pt.type}${pt.sockets ? `:${[...pt.sockets].sort().join()}` : ''}${pt.frame ? `:${pt.frame.w}x${pt.frame.h}x${pt.frame.step}` : ''}`, pointName(pt), pt.frame ? `рамка ${pointFrame(pt)!.width}×${pointFrame(pt)!.height}` : '', 1, 'шт.', pt.price, pt.url, pt.paid);
   }
   for (const r of Object.values(v.routes)) {
     if (r.zone || r.points.length < 2) continue;
     const g = r.groupId ? v.groups[r.groupId] : undefined;
-    const water = r.system === 'cold' || r.system === 'hot' || r.system === 'drain' || r.system === 'gas';
-    const name = water ? `Труба: ${SYSTEM_NAMES[r.system].toLowerCase()}` : g ? `Кабель ${g.cable} мм²` : `Кабель: ${SYSTEM_NAMES[r.system].toLowerCase()}`;
+    const water = isPipe(r.system);
+    const name = r.system === 'freon' ? 'Медные трубы кондиционера' : r.system === 'vent' ? 'Воздуховод' : water ? `Труба: ${SYSTEM_NAMES[r.system].toLowerCase()}` : g ? `Кабель ${g.cable} мм²` : `Кабель: ${SYSTEM_NAMES[r.system].toLowerCase()}`;
     const len = Math.round((routeLength(v, r, settings).total / 1000) * 100) / 100;
     put(water ? 'plumbing' : 'electric', 'route', r.id, r.points[0], `rt:${name}`, name, 'длина с запасом и спусками', len, 'м', r.price, r.url, r.paid);
+  }
+  // тёплый пол: кабель и труба — метрами, маты — площадью
+  for (const z of Object.values(v.heating ?? {})) {
+    const L = heatLayout(v, z);
+    const [name, unit] = z.kind === 'mat' ? (['Маты тёплого пола', 'м²'] as const) : [z.kind === 'water' ? 'Труба водяного тёплого пола' : 'Кабель тёплого пола', 'м' as const];
+    const qty = Math.round((z.kind === 'mat' ? L.matArea : L.cableLength) * 100) / 100;
+    if (qty) put(z.kind === 'water' ? 'plumbing' : 'electric', 'heat', z.id, z.at, `ht:${z.kind}`, name, z.kind === 'mat' ? `${z.power} Вт/м²` : `шаг ${L.step} мм`, qty, unit, z.price, z.url, z.paid);
   }
 
   const list = [...rows.values()];

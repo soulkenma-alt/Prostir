@@ -224,6 +224,19 @@ export function ctxOf(f: FurnitureItem): Ctx | null {
   return c;
 }
 
+/** Форма зеркально относительно середины предмета (обход контуров — прежний). */
+function mirrored(g: ParamGeom): ParamGeom {
+  const poly = (pts: Point[]): Point[] => pts.map((p) => ({ x: -p.x, y: p.y })).reverse();
+  return {
+    ...g,
+    parts: g.parts.map((p) => ({ ...p, poly: poly(p.poly), ...(p.holes ? { holes: p.holes.map(poly) } : {}) })),
+    lines: g.lines.map((l) => ({ ...l, pts: l.pts.map((p) => ({ ...p, x: -p.x })) })),
+    outline: g.outline.map(poly),
+    motion: g.motion.map((m) => ({ ...m, polys: m.polys.map(poly), ...(m.half ? { half: m.half.map(poly) } : {}) })),
+    marks: g.marks.map((m) => ({ ...m, pts: poly(m.pts) })),
+  };
+}
+
 /** Форма параметрического предмета (кэш по ссылке предмета — предметы неизменяемые); null — не параметрический. */
 export function paramGeom(f: FurnitureItem): ParamGeom | null {
   if (geomCache.has(f)) return geomCache.get(f)!;
@@ -236,6 +249,7 @@ export function paramGeom(f: FurnitureItem): ParamGeom | null {
       g = null; // испорченные параметры — предмет рисуется габаритом, а не ломает план
     }
   }
+  if (g && f.mirror) g = mirrored(g);
   geomCache.set(f, g);
   return g;
 }

@@ -7,7 +7,7 @@ import { getDerived, type NamedRoom } from '../derived';
 import { floorPieces, type FloorPiece } from './floorFinish';
 import { openingGeom, wallPoint, type OpeningGeom, type OpeningPart } from '../walls/openings';
 import { doorMechanism } from '../walls/doors';
-import { openingOutline } from '../walls/openingProfile';
+import { openingOutline, spansAt } from '../walls/openingProfile';
 import { pointInPolygon } from '../polygon';
 import { autoGroup } from './floorSeams';
 
@@ -120,6 +120,25 @@ export function doorwayStrips(v: Variant): DoorwayStrip[] {
   for (const o of Object.values(v.openings)) {
     const og = openingGeom(d.geom, o);
     if (!og) continue;
+    // ниша от пола (22.12.2026): пол комнаты заходит в неё до задней стенки, а не обрывается у стены
+    if (o.kind === 'hole' && o.cut?.kind === 'recess') {
+      const max = o.cut.side === 'max';
+      const at = Math.min(...openingOutline(o).map((p) => p.y)) <= 1 ? spansAt(openingOutline(o), 2) : [];
+      for (const [x0, x1] of at) {
+        if (x1 - x0 < 1) continue;
+        const s = og.s0 + (x0 + x1) / 2;
+        const e = roomEdge(og, rooms, s, max ? og.oMax : og.oMin, max ? 1 : -1);
+        if (!e) continue;
+        const back = max ? og.oMax - o.cut.depth : og.oMin + o.cut.depth;
+        out.push({
+          openingId: o.id,
+          polygon: rect(og, og.s0 + x0, og.s0 + x1, Math.min(back, e.t), Math.max(back, e.t)),
+          room: e.room,
+          piece: pieceAt(wallPoint(og, s, e.t + (max ? 5 : -5)), e.room),
+        });
+      }
+      continue;
+    }
     for (const { s0, s1, kind } of floorSpans(og)) {
       if (s1 - s0 < 1) continue;
       const s = (s0 + s1) / 2;

@@ -1,11 +1,12 @@
+import { nicheOf, pointPlace } from '../model/pointNiche';
 import { opens, partZ, swingsIn, windowCells } from '../model/windowLayout';
 import { postSquare } from './walls/windowCorner';
 // Объёмная модель для 3D: призмы (контур × высота) и линии, строятся из тех же данных, что и план.
 // Без three.js — чистые функции (их же можно использовать для PDF-видов и проверок).
 import { catalogEntry } from '../model/catalog';
-import { SYSTEM_COLORS, pointType, systemLayer } from '../model/engCatalog';
-import { pointLayer, pointPos, routePoints, routeSegmentSamples } from '../model/eng';
-import type { FurnitureItem, Id, LayerId, Point, Project, ProjectSettings, Variant } from '../model/types';
+import { RETURN_RING, routeColor, SYSTEM_COLORS, pointType, systemLayer } from '../model/engCatalog';
+import { pointLayer, pointPos } from '../model/eng';
+import type { DuctBox, EngPoint, FurnitureItem, Id, LayerId, Opening, Point, Project, ProjectSettings, Variant } from '../model/types';
 import polygonClipping, { type MultiPolygon } from 'polygon-clipping';
 import { sinkSolidParts, sinkVolumes } from './kitchen/sink';
 import { bowlsInto, CUT_UNDER_BOWL, cutByBowls } from './kitchen/sinkObjectFit';
@@ -26,7 +27,7 @@ import type { Countertop, WindowSash } from '../model/types';
 import { seamLine } from './kitchen/countertopBuild';
 import { getDerived, type NamedRoom } from './derived';
 import { roomAt } from './walls/rooms';
-import { routeZ } from './eng/eng';
+import { routeLevels, routePath3, routeRadius } from './eng/pipeLevels';
 import { heatLayout } from './eng/heating';
 import { footprint, toWorld } from './furniture/furniture';
 import { cabinetParts, CLOSED, type OpenState } from './furniture/cabinetParts';
@@ -38,11 +39,21 @@ import { wallOffsets } from './walls/joints';
 import { centroid, pointInPolygon } from './polygon';
 import { openingGeom, wallPoint, type OpeningGeom } from './walls/openings';
 import { allRevealPieces, allTrimPieces, insideSide } from './walls/openingTrim';
+import { cellsOf, wallEdges, type HiddenFaces } from './walls/wallEdges';
 import { openingOutline, spansAt } from './walls/openingProfile';
-import { itemSolid } from './furniture/itemSolids';
+import { secondDoor } from './walls/secondDoor';
+import { hookups } from './eng/hookups';
+import { pipeParts, pipeRings, pointParts } from './eng/pointSolids';
+import { fridgeParts } from './kitchen/fridgeSolid';
+import { openedItem } from './furniture/openStates';
+import type { BoxOpen } from './eng/boxSolids';
+import { isBox, pointBody } from '../model/pointLook';
+import { defaultNiche } from '../model/factory';
+import { builtInOven } from './furniture/applianceDoors';
+import { Builder, itemSolid } from './furniture/itemSolids';
 import { paramGeom } from './families';
 import { applianceBase, installSpecOf } from '../model/appliance';
-import { doorPolys, fridgeHinge } from '../model/fridgeFit';
+import { fridgeHinge } from '../model/fridgeFit';
 import { add, dot, scale, sub } from './vec';
 import { isSolidWall } from '../model/wallKind';
 import { defaultSinkObject, isHob, isSinkObject, sinkBowls, sinkOutline } from '../model/kitchenAppliance';
@@ -53,7 +64,7 @@ export type SolidPick =
   | { kind: 'opening'; id: Id }
   | { kind: 'room'; point: Point }
   | { kind: 'box'; id: Id }
-  | { kind: 'furniture'; id: Id; part?: string }
+  | { kind: 'furniture'; id: Id; part?: string; cord?: true }
   | { kind: 'countertop'; id: Id }
   | { kind: 'points'; id: Id }
   | { kind: 'route'; id: Id }
@@ -77,6 +88,10 @@ export interface Prism {
   finish?: FinishMaterial;
   /** Без рёбер (круг ступеньками — контур рисуется линией). */
   noEdges?: boolean;
+  /** Свои рёбра — парами точек (стена с проёмами: без швов между кусками, `wallEdges`). */
+  edges?: { x: number; y: number; z: number }[];
+  /** Торцы, закрытые соседним куском той же стены: не рисуются (иначе на стыке видна волосяная линия). */
+  hidden?: HiddenFaces;
   /** У пола есть раскладка: в 3D рисунок без швов, швы — настоящие (Scene3.seams), как на плане (14.12.2026). */
   laid?: boolean;
 }
@@ -146,12 +161,15 @@ const FURNITURE_COLORS: Record<string, string> = {
   Декор: '#e6dccf',
 };
 
+/** ids — у кого открыть, hideIds — у кого скрыть фасады; нет — у всех. */
+export type OpenFor = OpenState & { ids?: Set<Id>; hideIds?: Set<Id> };
+
 export interface SceneOptions {
   layers: Record<LayerId, { visible: boolean }>;
   /** Материалы отделки проекта (цвет покрытий пола); нет — пол цветом типа комнаты. */
   materials?: Pick<Project, 'materials'>;
   /** Открыть дверцы/ящики, скрыть фасады — у этих предметов (нет списка — у всех). */
-  open?: OpenState & { ids?: Set<Id> };
+  open?: OpenFor;
   /** Открыть двери и створки окон (распашные — на угол, раздвижные — в сторону). */
   openings?: boolean;
   /** Показать защищённые объёмы под мойкой (сифон, шланги, трубы) — у этих шкафов (выбранных); нет — ни у кого. */
@@ -214,6 +232,60 @@ export function coincidentWalls(walls: Map<Id, GeomWall>, og: NonNullable<Return
   return out;
 }
 
+interface WallRect {
+  s0: number;
+  s1: number;
+  z0: number;
+  z1: number;
+}
+
+/** Прямоугольник стены (вдоль × по высоте) без сквозных вырезов. */
+function minusRects(r: WallRect, cuts: { s0: number; s1: number; bottom: number; top: number }[]): WallRect[] {
+  let out = [r];
+  for (const c of cuts)
+    out = out.flatMap((p) => {
+      const [a, b] = [Math.max(p.s0, c.s0), Math.min(p.s1, c.s1)];
+      const [lo, hi] = [Math.max(p.z0, c.bottom), Math.min(p.z1, c.top)];
+      if (b - a < 0.5 || hi - lo < 0.5) return [p];
+      return [
+        { ...p, s1: a },
+        { ...p, s0: b },
+        { s0: a, s1: b, z0: p.z0, z1: lo },
+        { s0: a, s1: b, z0: hi, z1: p.z1 },
+      ].filter((q) => q.s1 - q.s0 > 0.5 && q.z1 - q.z0 > 0.5);
+    });
+  return out;
+}
+
+/**
+ * Тело стены вокруг вырезов: полосы между краями вырезов, в каждой — что остаётся по высоте; соседние одинаковые куски — один.
+ * Вырезы могут стоять один над другим (ниша под окном) и вплотную (балконная дверь и окно).
+ */
+function wallBody(cuts: { s0: number; s1: number; bottom: number; top: number }[], h: number): WallRect[] {
+  const xs: number[] = [-1e9];
+  for (const x of cuts.flatMap((c) => [c.s0, c.s1]).sort((a, b) => a - b)) if (x - xs[xs.length - 1] > 0.5) xs.push(x);
+  xs.push(1e9);
+  const out: WallRect[] = [];
+  let open: WallRect[] = [];
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const [s0, s1] = [xs[i], xs[i + 1]];
+    const next: WallRect[] = [];
+    let z = 0;
+    const here = cuts.filter((c) => c.s0 < (s0 + s1) / 2 && c.s1 > (s0 + s1) / 2).sort((a, b) => a.bottom - b.bottom);
+    for (const [bottom, top] of [...here.map((c) => [c.bottom, c.top]), [h, h]]) {
+      if (bottom - z > 0.5) {
+        const same = open.find((p) => Math.abs(p.z0 - z) < 0.5 && Math.abs(p.z1 - Math.min(bottom, h)) < 0.5);
+        if (same) same.s1 = s1;
+        else out.push({ s0, s1, z0: z, z1: Math.min(bottom, h) });
+        next.push(same ?? out[out.length - 1]);
+      }
+      z = Math.max(z, top);
+    }
+    open = next;
+  }
+  return out;
+}
+
 /** Куски пола с учётом перепадов внутри комнаты (подиум, приямок): у каждого — на сколько он выше пола комнаты. */
 function byFloorZones(v: Variant, roomKey: string, polys: Point[][][]): { polys: Point[][][]; delta: number }[] {
   const zones = levelPieces(v).filter((x) => x.zone.surface === 'floor' && x.room.key === roomKey && x.zone.delta);
@@ -225,6 +297,17 @@ function byFloorZones(v: Variant, roomKey: string, polys: Point[][][]): { polys:
     { polys: back(polygonClipping.difference(all, ...zones.map((z) => toMp(z.polys)))), delta: 0 },
     ...zones.map((z) => ({ polys: back(polygonClipping.intersection(all, toMp(z.polys))), delta: z.zone.delta })),
   ].filter((x) => x.polys.length);
+}
+
+/** Четырёхугольник, продлённый на d мм в каждую сторону (по своим сторонам). */
+function overlapped(poly: Point[], d: number): Point[] {
+  const n = poly.length;
+  return poly.map((q, i) =>
+    [poly[(i + 1) % n], poly[(i + n - 1) % n]].reduce((s, o) => {
+      const l = Math.hypot(q.x - o.x, q.y - o.y) || 1;
+      return { x: s.x + ((q.x - o.x) / l) * d, y: s.y + ((q.y - o.y) / l) * d };
+    }, q),
+  );
 }
 
 /** Самая частая толщина пола (по площади): на неё пол в 3D опущен, чтобы обычная комната стояла на нуле; отметки основания видны как есть. */
@@ -332,7 +415,8 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
       prisms.push({
         kind: 'floor',
         pick: { kind: 'room', point: s.room.labelPoint },
-        polygon: s.polygon,
+        // нахлёст на пол комнаты — без щели на грани стены
+        polygon: overlapped(s.polygon, 0.7),
         z0: Math.min(-30, z1 - 30),
         z1,
         color: m?.color ?? s.room.color,
@@ -341,6 +425,10 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
       });
     }
   }
+
+  // весь пол на одном уровне — боковины плит не рисуются: на стыке комнаты с проёмом и нишей они давали тёмную линию
+  const floors = prisms.filter((p) => p.kind === 'floor');
+  if (floors.length && floors.every((p) => Math.abs(p.z1 - floors[0].z1) < 1)) for (const p of floors) p.hidden = { sides: [], bottom: false, top: false, allSides: true };
 
   // отделка стен и потолков (слой «Отделка») — цветом материала
   if (L.finish?.visible && opts.materials) finishSolids(v, opts.materials, prisms, seams);
@@ -366,7 +454,12 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
         recess?: [number, number];
       }[]
     >();
-    for (const o of Object.values(v.openings)) {
+    // ниши от пола, в которые заходит пол комнаты
+    const floored = new Set(L.rooms.visible ? doorwayStrips(v).map((s) => s.openingId) : []);
+    /** Контуры ниш — когда известны все вырезы: у двери рядом и по полу линии нет. */
+    const outlines: (() => void)[] = [];
+    // шкафы счётчиков, щиты и люки, утопленные в стену, — в настоящей выемке: дверца открывается, а за ней не стена (23.12.2026)
+    for (const o of [...Object.values(v.openings), ...boxHoles(v, opts.layers)]) {
       const og = openingGeom(d.geom, o);
       if (!og) continue;
       const list = byWall.get(o.wallId) ?? [];
@@ -382,24 +475,75 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
         list.push({ s0: og.s0, s1: og.s1, bottom, top, openingId: o.id, window: false, door: false, outline, recess });
         // контур на гранях (ниша — на своей грани и на дне), чтобы ступеньки не были видны
         const faces = rc ? (rc.side === 'max' ? [og.oMax + 0.5, og.oMax - rc.depth] : [og.oMin - 0.5, og.oMin + rc.depth]) : [og.oMin - 0.5, og.oMax + 0.5];
-        for (const t of faces)
-          lines.push({
-            pick: { kind: 'opening', id: o.id },
-            points: local.map((p) => ({ ...wallPoint(og, og.s0 + p.x, t), z: p.y })),
-            color: '#4a4f57',
-            closed: true,
+        if (rc)
+          outlines.push(() => {
+            // выемку под шкаф закрывает его рамка
+            if (!v.openings[o.id]) return;
+            const voidAt = (s: number, z: number) => (byWall.get(o.wallId) ?? []).some((c) => !c.recess && s > c.s0 && s < c.s1 && z > c.bottom && z < c.top);
+            const n = local.length;
+            const front = local.map((p, i) => {
+              const q = local[(i + 1) % n];
+              if (p.y < 1 && q.y < 1) return false;
+              if (Math.abs(p.x - q.x) > 1) return true;
+              const out = p.x < (Math.min(...local.map((k) => k.x)) + Math.max(...local.map((k) => k.x))) / 2 ? -2 : 2;
+              return !voidAt(og.s0 + p.x + out, (p.y + q.y) / 2);
+            });
+            const at = (p: Point, t: number) => ({ ...wallPoint(og, og.s0 + p.x, t), z: p.y });
+            const line = (points: { x: number; y: number; z: number }[], closed: boolean) =>
+              lines.push({ pick: { kind: 'opening', id: o.id }, points, color: '#73777d', ...(closed ? { closed } : {}) });
+            line(
+              local.map((p) => at(p, faces[1])),
+              true,
+            );
+            if (front.every(Boolean))
+              return line(
+                local.map((p) => at(p, faces[0])),
+                true,
+              );
+            // цепочки сторон, у которых есть стена
+            const start = front.findIndex((x) => !x);
+            let chain: Point[] = [];
+            for (let k = 1; k <= n; k++) {
+              const i = (start + k) % n;
+              if (front[i]) chain = chain.length ? [...chain, local[(i + 1) % n]] : [local[i], local[(i + 1) % n]];
+              if ((!front[i] || k === n) && chain.length) {
+                line(
+                  chain.map((p) => at(p, faces[0])),
+                  false,
+                );
+                chain = [];
+              }
+            }
           });
-        if (!rc)
-          for (const other of coincidentWalls(d.geom.walls, og, og.s0, og.s1)) {
-            const gw2 = d.geom.walls.get(other.id);
-            if (!gw2) continue;
-            const d2 = { x: (gw2.b.x - gw2.a.x) / gw2.length, y: (gw2.b.y - gw2.a.y) / gw2.length };
-            const mid = (og.oMin + og.oMax) / 2;
-            const sp = (s: number) => dot(sub(wallPoint(og, s, mid), gw2.a), d2);
-            const ol = byWall.get(other.id) ?? [];
-            ol.push({ s0: other.s0, s1: other.s1, bottom, top, openingId: o.id, window: false, door: false, outline: outline.map((p) => ({ x: sp(p.x), y: p.y })) });
-            byWall.set(other.id, ol);
+        else
+          for (const t of faces)
+            lines.push({
+              pick: { kind: 'opening', id: o.id },
+              points: local.map((p) => ({ ...wallPoint(og, og.s0 + p.x, t), z: p.y })),
+              color: '#4a4f57',
+              closed: true,
+            });
+        for (const other of coincidentWalls(d.geom.walls, og, og.s0, og.s1)) {
+          const gw2 = d.geom.walls.get(other.id);
+          if (!gw2) continue;
+          const d2 = { x: (gw2.b.x - gw2.a.x) / gw2.length, y: (gw2.b.y - gw2.a.y) / gw2.length };
+          const mid = (og.oMin + og.oMax) / 2;
+          const sp = (s: number) => dot(sub(wallPoint(og, s, mid), gw2.a), d2);
+          let rec2: [number, number] | undefined;
+          if (rc) {
+            // ниша режет и стену соседней комнаты, лежащую на том же месте, — иначе та закрывает её целиком (22.12.2026);
+            // в сторону комнаты — на всю толщину: соседняя стена может выступать дальше
+            const n2 = { x: -d2.y, y: d2.x };
+            const T = (t: number) => dot(sub(wallPoint(og, og.s0, t), gw2.a), n2);
+            const [in2, out2] = rc.side === 'max' ? [T(og.oMax - rc.depth), T(og.oMax + 1e4)] : [T(og.oMin + rc.depth), T(og.oMin - 1e4)];
+            rec2 = [Math.min(in2, out2), Math.max(in2, out2)];
+            const [m0, m1] = wallOffsets(gw2.wall);
+            if (Math.min(rec2[1], m1) - Math.max(rec2[0], m0) < 1) continue;
           }
+          const ol = byWall.get(other.id) ?? [];
+          ol.push({ s0: other.s0, s1: other.s1, bottom, top, openingId: o.id, window: false, door: false, outline: outline.map((p) => ({ x: sp(p.x), y: p.y })), ...(rec2 ? { recess: rec2 } : {}) });
+          byWall.set(other.id, ol);
+        }
         byWall.set(o.wallId, list);
         continue;
       }
@@ -437,6 +581,7 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
       });
       byWall.set(o.wallId, list);
     }
+    outlines.forEach((f) => f());
     for (const gw of d.geom.walls.values()) {
       const w = gw.wall;
       if (!isSolidWall(w)) continue;
@@ -449,7 +594,6 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
       const cuts = (byWall.get(w.id) ?? []).sort((x, y) => x.s0 - y.s0);
       const [oMin, oMax] = wallOffsets(w);
       const base = { wall: gw, dir, n: { x: -dir.y, y: dir.x } };
-      let cur = -1e9;
       const push = (poly: Point[], z0: number, z1: number, p: SolidPick = pick, kind: SolidKind = 'wall', color = w.kind === 'bearing' ? '#cfd2d6' : '#e4e6e9', opacity?: number) => {
         if (poly.length >= 3 && z1 - z0 > 0.5)
           prisms.push({
@@ -466,7 +610,7 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
        * Стена в полосе отверстия — слоями по высоте: в каждом слое — куски стены вне среза контура, у ниши — ещё остаток
        * толщины за ней. Одинаковые соседние слои сливаются (прямоугольное отверстие — один слой). Без рёбер: контур — линией.
        */
-      const holeStairs = (outline: Point[], recess?: [number, number]) => {
+      const holeStairs = (outline: Point[], recess?: [number, number], floor = false) => {
         const ys = outline.map((p) => p.y);
         const zb = Math.min(...ys);
         const zt = Math.max(...ys);
@@ -482,33 +626,70 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
           if (last && JSON.stringify(last.spans) === JSON.stringify(spans)) last.z1 = z1;
           else layers.push({ z0, z1, spans });
         }
+        // где по высоте и длине проходит окно или дверь (ниша под окном задевает его) — материала нет
+        const through = cuts.filter((c) => !c.outline);
         const flat = (poly: Point[], z0: number, z1: number) => {
           if (poly.length >= 3 && z1 - z0 > 0.5) prisms.push({ kind: 'wall', pick, polygon: poly, z0, z1, color: w.kind === 'bearing' ? '#cfd2d6' : '#e4e6e9', noEdges: true });
         };
         const nrm = { x: -dir.y, y: dir.x };
+        const fill = (sa: number, sb: number, z0: number, z1: number, trim: (poly: Point[]) => Point[] = (q) => q) => {
+          for (const p of minusRects({ s0: sa, s1: sb, z0, z1 }, through)) flat(trim(wallSlice(gw.polygon, gw.a, dir, p.s0, p.s1)), p.z0, p.z1);
+        };
+        // дно ниши от пола: пол комнаты до неё не доходит
+        if (recess && zb < 1 && !floor)
+          prisms.push({
+            kind: 'wall',
+            pick,
+            polygon: clip(clip(wallSlice(gw.polygon, gw.a, dir, x0, x1), gw.a, nrm, recess[0], false), gw.a, nrm, recess[1], true),
+            z0: -20,
+            z1: 0,
+            color: w.kind === 'bearing' ? '#cfd2d6' : '#e4e6e9',
+            noEdges: true,
+          });
         for (const L of layers) {
           let x = x0;
           for (const [a, b] of L.spans) {
-            if (a > x) flat(wallSlice(gw.polygon, gw.a, dir, x, a), L.z0, L.z1);
+            if (a > x) fill(x, a, L.z0, L.z1);
             if (recess) {
               // остаток стены за нишей: часть толщины вне [t0, t1]
-              const sl = wallSlice(gw.polygon, gw.a, dir, a, b);
-              flat(clip(sl, gw.a, nrm, recess[0], true), L.z0, L.z1);
-              flat(clip(sl, gw.a, nrm, recess[1], false), L.z0, L.z1);
+              fill(a, b, L.z0, L.z1, (sl) => clip(sl, gw.a, nrm, recess[0], true));
+              fill(a, b, L.z0, L.z1, (sl) => clip(sl, gw.a, nrm, recess[1], false));
             }
             x = Math.max(x, b);
           }
-          if (x < x1) flat(wallSlice(gw.polygon, gw.a, dir, x, x1), L.z0, L.z1);
+          if (x < x1) fill(x, x1, L.z0, L.z1);
         }
       };
+      // тело стены вокруг всех вырезов сразу: ниша под окном, отверстие над дверью (22.12.2026)
+      const body = cellsOf(wallBody(cuts, h), cuts)
+        .map((p) => ({ ...p, polygon: wallSlice(gw.polygon, gw.a, dir, p.s0, p.s1) }))
+        .filter((p) => p.polygon.length >= 3 && p.z1 - p.z0 > 0.5);
+      const isRect = (c: Point[]) => c.length === 4 && c.every((p, i) => Math.abs(p.x - c[(i + 1) % 4].x) < 0.5 || Math.abs(p.y - c[(i + 1) % 4].y) < 0.5);
+      const edges = cuts.length
+        ? wallEdges(
+            body,
+            cuts.map((c) => ({ ...c, shaped: !!c.outline && !isRect(c.outline) })),
+            gw.polygon,
+            gw.a,
+            dir,
+            [oMin, oMax],
+            h,
+          )
+        : null;
+      body.forEach((p, i) =>
+        prisms.push({
+          kind: 'wall',
+          pick,
+          polygon: p.polygon,
+          z0: p.z0,
+          z1: p.z1,
+          color: w.kind === 'bearing' ? '#cfd2d6' : '#e4e6e9',
+          ...(edges ? { edges: edges[i].edges, hidden: edges[i].hidden } : {}),
+        }),
+      );
       for (const c of cuts) {
-        push(wallSlice(gw.polygon, gw.a, dir, cur, c.s0), 0, h);
-        const slice = wallSlice(gw.polygon, gw.a, dir, c.s0, c.s1);
-        push(slice, 0, c.bottom);
-        push(slice, c.top, h);
         if (c.outline) {
-          holeStairs(c.outline, c.recess);
-          cur = c.s1;
+          holeStairs(c.outline, c.recess, floored.has(c.openingId));
           continue;
         }
         const op: SolidPick = { kind: 'opening', id: c.openingId };
@@ -526,79 +707,82 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
           const g0 = first && og.corner?.start ? og.corner.start.glassS : c.part[0];
           const g1 = last && og.corner?.end ? og.corner.end.glassS : c.part[1];
           glazingFrame(push, base, op, mid, g0, g1, c.bottom, c.top, glazingCellsS(og), opts.openings ? inSg : 0);
-          for (const j of [first ? og.corner?.start : undefined, last ? og.corner?.end : undefined])
-            if (j?.lead) push(postSquare(og, j), c.bottom, c.top, op, 'wall', '#f4f5f7');
+          for (const j of [first ? og.corner?.start : undefined, last ? og.corner?.end : undefined]) if (j?.lead) push(postSquare(og, j), c.bottom, c.top, op, 'wall', '#f4f5f7');
         } else if (c.door && (o.kind === 'window' || isBalconyDoor(o))) {
           // балконная дверь — рама, створка со стеклом и ручка против петель; французская — две створки
           const two = o.kind === 'door' && o.doorType === 'balconyDouble';
           windowFrame(push, base, op, mid, c.s0, c.s1, 0, c.top - 5, two ? 2 : 1, two ? undefined : o.hinge, opts.openings ? inSg : 0);
         } else if (c.door) {
-          const sgn = o.swing === 'max' ? -1 : 1;
-          // коробка и полотно — посередине толщины стены (14.12.2026, решение пользователя; так же стык пола — `leafLine`):
-          // face — «грань» на 25 мм от середины, полотно — face + sgn·(5…45); раздвижная — как была, снаружи у грани стороны swing
-          const og = openingGeom(d.geom, o);
-          const span = og ? doorwaySpan(d.rooms, og, (c.s0 + c.s1) / 2) : [oMin, oMax];
-          const face = doorMechanism(o) === 'sliding' ? (o.swing === 'max' ? oMax : oMin) : (block ? mid : (span[0] + span[1]) / 2) - sgn * 25;
-          // балконная дверь в оконном блоке и стеклянная — стекло
-          const glass = o.kind === 'window' || doorLeafStyle(o) === 'glass';
-          const kind: SolidKind = glass ? 'glass' : 'leaf';
-          const color = glass ? '#9fd0f0' : (materialDef(o.leafMaterial)?.color ?? CT_DEFAULT);
-          const op2 = glass ? 0.4 : undefined;
-          // полотно и его ручки — через at: закрыто — на месте, открыто — повёрнуто вокруг петли (раздвижное — сдвинуто)
-          const box = (at: ST, s0: number, s1: number, t0: number, t1: number, z0: number, z1: number, k: SolidKind, col: string, opc?: number) =>
-            push(
-              [at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)].map((q) => wallPoint(base, q.s, q.t)),
-              z0,
-              z1,
-              op,
-              k,
-              col,
-              opc,
-            );
-          const slab = (at: ST, s0: number, s1: number, t0: number, t1: number) => box(at, s0, s1, t0, t1, 0, c.top - 5, kind, color, op2);
-          const open = !!opts.openings;
-          const out = -sgn; // распашная открывается в сторону swing
-          // ручки у свободного края free (toward — к петлям ±1), с обеих сторон полотна
-          const handles = (at: ST, free: number, toward: number) => {
-            const h0 = free + toward * 60;
-            const h1 = free + toward * 190;
-            for (const [t0, t1] of [
-              [face + sgn * 45, face + sgn * 100],
-              [face + sgn * 5, face - sgn * 50],
-            ])
-              box(at, Math.min(h0, h1), Math.max(h0, h1), t0, t1, 985, 1005, 'wall', '#5b5f66');
-          };
-          const type = doorMechanism(o);
-          const W = c.s1 - c.s0;
-          if (type === 'double') {
-            // две створки: первая — от петель (hinge) на долю leafRatio; петли каждой — у своего откоса
-            const r = o.leafRatio ?? 0.5;
-            const sm = o.hinge === 'start' ? c.s0 + W * r : c.s1 - W * r;
-            const atA = open ? turnST(c.s0, face, 1, out, DOOR_OPEN_DEG) : KEEP;
-            const atB = open ? turnST(c.s1, face, -1, out, DOOR_OPEN_DEG) : KEEP;
-            slab(atA, c.s0, sm - 2, face + sgn * 45, face + sgn * 5);
-            slab(atB, sm + 2, c.s1, face + sgn * 45, face + sgn * 5);
-            handles(atA, sm, -1);
-            handles(atB, sm, 1);
-          } else if (type === 'sliding' || type === 'pocket') {
-            // раздвижная — полотно снаружи стены, с нахлёстом на откосы; пенал — в стене; открыто — уехало в сторону hinge
-            const shift = open ? (o.hinge === 'start' ? -1 : 1) * (W - 80) : 0;
-            const at: ST = (s, t) => ({ s: s + shift, t });
-            if (type === 'sliding') slab(at, c.s0 - 40, c.s1 + 40, face - sgn * 10, face - sgn * 50);
-            else slab(at, c.s0, c.s1, mid - 20, mid + 20);
-          } else if (type === 'folding') {
-            const n = o.folds ?? 2;
-            for (let k = 0; k < n; k++) slab(KEEP, c.s0 + (W * k) / n + 2, c.s0 + (W * (k + 1)) / n - 2, face + sgn * 45, face + sgn * 5);
-          } else {
-            const start = o.hinge === 'start';
-            const at = open ? turnST(start ? c.s0 : c.s1, face, start ? 1 : -1, out, DOOR_OPEN_DEG) : KEEP;
-            slab(at, c.s0, c.s1, face + sgn * 45, face + sgn * 5);
-            handles(at, start ? c.s1 : c.s0, start ? -1 : 1);
+          const og0 = openingGeom(d.geom, o);
+          const og2 = og0 && secondDoor(og0);
+          // вторая дверь в том же проёме — так же, на своём месте
+          for (const { opening: o, block } of [...(og0 ? [og0] : []), ...(og2 ? [og2] : [])]) {
+            const mid = block ? (block[0] + block[1]) / 2 : (oMin + oMax) / 2;
+            const sgn = o.swing === 'max' ? -1 : 1;
+            // коробка и полотно — посередине толщины стены (14.12.2026, решение пользователя; так же стык пола — `leafLine`):
+            // face — «грань» на 25 мм от середины, полотно — face + sgn·(5…45); раздвижная — как была, снаружи у грани стороны swing
+            const og = openingGeom(d.geom, o);
+            const span = og ? doorwaySpan(d.rooms, og, (c.s0 + c.s1) / 2) : [oMin, oMax];
+            const face = doorMechanism(o) === 'sliding' ? (o.swing === 'max' ? oMax : oMin) : (block ? mid : (span[0] + span[1]) / 2) - sgn * 25;
+            // балконная дверь в оконном блоке и стеклянная — стекло
+            const glass = o.kind === 'window' || doorLeafStyle(o) === 'glass';
+            const kind: SolidKind = glass ? 'glass' : 'leaf';
+            const color = glass ? '#9fd0f0' : (materialDef(o.leafMaterial)?.color ?? CT_DEFAULT);
+            const op2 = glass ? 0.4 : undefined;
+            // полотно и его ручки — через at: закрыто — на месте, открыто — повёрнуто вокруг петли (раздвижное — сдвинуто)
+            const box = (at: ST, s0: number, s1: number, t0: number, t1: number, z0: number, z1: number, k: SolidKind, col: string, opc?: number) =>
+              push(
+                [at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)].map((q) => wallPoint(base, q.s, q.t)),
+                z0,
+                z1,
+                op,
+                k,
+                col,
+                opc,
+              );
+            const slab = (at: ST, s0: number, s1: number, t0: number, t1: number) => box(at, s0, s1, t0, t1, 0, c.top - 5, kind, color, op2);
+            const open = !!opts.openings;
+            const out = -sgn; // распашная открывается в сторону swing
+            // ручки у свободного края free (toward — к петлям ±1), с обеих сторон полотна
+            const handles = (at: ST, free: number, toward: number) => {
+              const h0 = free + toward * 60;
+              const h1 = free + toward * 190;
+              for (const [t0, t1] of [
+                [face + sgn * 45, face + sgn * 100],
+                [face + sgn * 5, face - sgn * 50],
+              ])
+                box(at, Math.min(h0, h1), Math.max(h0, h1), t0, t1, 985, 1005, 'wall', '#5b5f66');
+            };
+            const type = doorMechanism(o);
+            const W = c.s1 - c.s0;
+            if (type === 'double') {
+              // две створки: первая — от петель (hinge) на долю leafRatio; петли каждой — у своего откоса
+              const r = o.leafRatio ?? 0.5;
+              const sm = o.hinge === 'start' ? c.s0 + W * r : c.s1 - W * r;
+              const atA = open ? turnST(c.s0, face, 1, out, DOOR_OPEN_DEG) : KEEP;
+              const atB = open ? turnST(c.s1, face, -1, out, DOOR_OPEN_DEG) : KEEP;
+              slab(atA, c.s0, sm - 2, face + sgn * 45, face + sgn * 5);
+              slab(atB, sm + 2, c.s1, face + sgn * 45, face + sgn * 5);
+              handles(atA, sm, -1);
+              handles(atB, sm, 1);
+            } else if (type === 'sliding' || type === 'pocket') {
+              // раздвижная — полотно снаружи стены, с нахлёстом на откосы; пенал — в стене; открыто — уехало в сторону hinge
+              const shift = open ? (o.hinge === 'start' ? -1 : 1) * (W - 80) : 0;
+              const at: ST = (s, t) => ({ s: s + shift, t });
+              if (type === 'sliding') slab(at, c.s0 - 40, c.s1 + 40, face - sgn * 10, face - sgn * 50);
+              else slab(at, c.s0, c.s1, mid - 20, mid + 20);
+            } else if (type === 'folding') {
+              const n = o.folds ?? 2;
+              for (let k = 0; k < n; k++) slab(KEEP, c.s0 + (W * k) / n + 2, c.s0 + (W * (k + 1)) / n - 2, face + sgn * 45, face + sgn * 5);
+            } else {
+              const start = o.hinge === 'start';
+              const at = open ? turnST(start ? c.s0 : c.s1, face, start ? 1 : -1, out, DOOR_OPEN_DEG) : KEEP;
+              slab(at, c.s0, c.s1, face + sgn * 45, face + sgn * 5);
+              handles(at, start ? c.s1 : c.s0, start ? -1 : 1);
+            }
           }
         }
-        cur = c.s1;
       }
-      push(wallSlice(gw.polygon, gw.a, dir, cur, 1e9), 0, h);
     }
     // наличники и подоконники — та же геометрия, что на плане, в привязках и проверках (openingTrim)
     for (const t of allTrimPieces(v))
@@ -621,14 +805,7 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
       // «до потолка» — до перекрытия своей комнаты (у балки низ может быть выше высоты по умолчанию)
       const room = roomAt(d.rooms, centroid(boxPolygon(b))) as NamedRoom | null;
       const z1 = b.height === null ? Math.max((room && roomSlab(v, room)) || H, z0 + 10) : z0 + b.height;
-      prisms.push({
-        kind: 'box',
-        pick: { kind: 'box', id: b.id },
-        polygon: boxPolygon(b),
-        z0,
-        z1,
-        color: '#d6d3cd',
-      });
+      for (const piece of boxWithHatches(v, b, z0, z1, opts.layers)) prisms.push({ kind: 'box', pick: { kind: 'box', id: b.id }, ...piece, color: '#d6d3cd' });
     }
   }
 
@@ -638,7 +815,9 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
       const cab = cabinetOf(f);
       if (cab) {
         // корпусная мебель — настоящими деталями
-        const st = opts.open && (!opts.open.ids || opts.open.ids.has(f.id)) ? opts.open : CLOSED;
+        const o = opts.open;
+        const turned = !!o && (!o.ids || o.ids.has(f.id));
+        const st = o ? { doorAngle: turned ? o.doorAngle : 0, drawers: turned ? o.drawers : 0, hideFronts: o.hideFronts && (!o.hideIds || o.hideIds.has(f.id)) } : CLOSED;
         // мойка-объект сверху: крышку и царги под чашей выпиливают (боковины — нет, это ⚠ SINK_BOWL_HITS_PANEL)
         const bowls = bowlsInto(v, f);
         for (const part of cabinetParts(f, cab, st)) {
@@ -718,30 +897,18 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
         const hostC = hostF ? cabinetOf(hostF) : undefined;
         const PANEL = Math.max(5, (hostC?.facade ?? 18) - 0.5);
         const bd = Math.min(f.depth - PANEL, (spec?.nicheMin?.depth ?? f.depth) - 20);
-        const rect = (x0: number, x1: number, y0: number, y1: number) =>
-          [
-            { x: x0, y: y0 },
-            { x: x1, y: y0 },
-            { x: x1, y: y1 },
-            { x: x0, y: y1 },
-          ].map((q) => toWorld(f, q));
-        const pick = { kind: 'furniture' as const, id: f.id };
-        prisms.push({
-          kind: 'furniture',
-          pick: { ...pick, part: 'appliance:front' },
-          polygon: rect(-f.width / 2, f.width / 2, f.depth / 2 - PANEL, f.depth / 2),
-          z0: f.elevation,
-          z1: f.elevation + f.height,
-          color: '#2f3237',
-        });
-        prisms.push({
-          kind: 'furniture',
-          pick: { ...pick, part: 'appliance:body' },
-          polygon: rect(-bw / 2, bw / 2, f.depth / 2 - PANEL - bd, f.depth / 2 - PANEL),
-          z0: f.elevation + (f.height - bh) / 2,
-          z1: f.elevation + (f.height + bh) / 2,
-          color: '#8d939b',
-        });
+        const b = new Builder();
+        builtInOven(b, f, { w: bw, h: bh, d: bd }, PANEL, base.category === 'microwave', applianceDoorOpen(v, f, opts.open));
+        for (const q of b.parts)
+          prisms.push({
+            kind: 'furniture',
+            pick: { kind: 'furniture', id: f.id, part: `appliance:${q.key}` },
+            polygon: q.poly.map((k) => toWorld(f, k)),
+            ...(q.holes ? { holes: q.holes.map((h) => h.map((k) => toWorld(f, k))) } : {}),
+            z0: f.elevation + q.z0,
+            z1: f.elevation + q.z1,
+            color: q.color,
+          });
         continue;
       }
       if (base && (base.category === 'fridge' || base.category === 'fridge-freezer') && base.installation === 'freestanding') {
@@ -749,7 +916,8 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
         continue;
       }
       // остальная техника и мебель без конструктора — узнаваемыми деталями (itemSolids), иначе габаритом
-      const shape = paramGeom(f) ?? itemSolid(f, { open: applianceDoorOpen(v, f, opts.open) });
+      const turned = opts.open && opts.open.doorAngle > 0 && (!opts.open.ids || opts.open.ids.has(f.id));
+      const shape = paramGeom(turned ? openedItem(f) : f) ?? itemSolid(f, { open: applianceDoorOpen(v, f, opts.open) });
       if (shape) {
         for (const pt of shape.parts)
           prisms.push({
@@ -826,23 +994,34 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
 
   // инженерия: точки — кубики на своей высоте, трассы — линии на уровне прокладки со спусками
   for (const p of Object.values(v.points ?? {})) {
-    if (!L[pointLayer(p)].visible) continue;
-    const pos = pointPos(v, p);
+    // щиты, шкафы и люки — вместе с мебелью: у них тоже открываются дверцы, и квартиру из-за них не перестраиваем
+    const boxy = isBox(p.type);
+    if ((opts.part && boxy !== (opts.part === 'furniture')) || !opts.layers[pointLayer(p)].visible) continue;
+    const pos = pointPlace(v, p);
     const t = pointType(p.type);
     const s = 40;
     const out = {
       x: -Math.sin((pos.rotation * Math.PI) / 180),
       y: Math.cos((pos.rotation * Math.PI) / 180),
     };
-    // радиатор / конвектор — свой габарит вдоль стены (низ — высота точки), глубина 100 / 200
-    const dev = t?.system === 'heat' && t.size ? (p.size ?? t.size) : null;
-    if (dev) {
+    // настоящий вид: розетка, выключатель, щиток… (pointSolids); метка цвета системы — у остальных
+    const parts = t ? pointParts(t, p, H, boxy ? boxOpen(p, opts.open) : undefined) : [];
+    const around = parts.some((q) => q.wall) ? wallLookAt(v, p, L.finish?.visible || opts.layers.finish?.visible ? opts.materials : undefined) : null;
+    if (parts.length) {
       const along = { x: out.y, y: -out.x };
-      const dep = t!.symbol === 'convector' ? 200 : 100;
-      const c0 = p.host ? add(pos, scale(out, 40)) : add(pos, scale(out, -dep / 2));
-      const w2 = dev.width / 2;
-      const poly = [add(c0, scale(along, -w2)), add(c0, scale(along, w2)), add(add(c0, scale(along, w2)), scale(out, dep)), add(add(c0, scale(along, -w2)), scale(out, dep))];
-      prisms.push({ kind: 'point', pick: { kind: 'points', id: p.id }, polygon: poly, z0: Math.max(0, p.height), z1: Math.max(0, p.height) + dev.height, color: '#f2f2f2' });
+      // светильник — под потолком: верх на высоте точки
+      const z = Math.min(p.height, H);
+      for (const q of parts)
+        prisms.push({
+          kind: 'point',
+          pick: { kind: 'points', id: p.id },
+          polygon: q.poly.map((k) => add(pos, add(scale(along, k.x), scale(out, k.y)))),
+          z0: z + q.z0,
+          z1: z + q.z1,
+          color: q.wall && around ? around.color : q.color,
+          ...(q.wall && around?.finish ? { finish: around.finish } : {}),
+          ...(q.noEdges ? { noEdges: true } : {}),
+        });
       continue;
     }
     const c = p.host ? add(pos, scale(out, s)) : pos;
@@ -862,32 +1041,32 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
       color: SYSTEM_COLORS[t?.system ?? 'power'],
     });
   }
+  // подключение приборов: сифоны, шланги, шнуры, воздуховод вытяжки (hookups)
+  if (opts.part !== 'furniture')
+    for (const h of hookups(v, settings)) {
+      const f = v.furniture[h.itemId];
+      if (!opts.layers[systemLayer(h.system)].visible || !opts.layers.furniture.visible) continue;
+      // шнур питания — только у приборов, где его включили
+      const plug = h.cordOf ? v.furniture[h.cordOf] : undefined;
+      if (plug && !plug.cord) continue;
+      const pick: SolidPick = plug ? { kind: 'furniture', id: plug.id, cord: true } : h.pointId ? { kind: 'points', id: h.pointId } : { kind: 'furniture', id: f.id };
+      for (const q of h.parts) prisms.push({ kind: 'point', pick, polygon: q.poly, z0: Math.max(0, q.z0), z1: q.z1, color: q.color, noEdges: true });
+    }
+  // трассы: где трубы разных систем пересекаются, одна проходит над другой (routeLevels)
+  const levels = routeLevels(v, settings);
   for (const r of Object.values(v.routes ?? {})) {
     if (!L[systemLayer(r.system)].visible) continue;
-    const pts = routePoints(v, r);
-    const color = (r.groupId && v.groups[r.groupId]?.color) || SYSTEM_COLORS[r.system];
-    const z = r.zone ? 5 : routeZ(r, settings);
-    const out: { x: number; y: number; z: number }[] = [];
-    const between = routeSegmentSamples(v, r);
-    pts.forEach((q, i) => {
-      const id = r.attach[i];
-      const p = id ? v.points[id] : undefined;
-      if (p && !r.zone) {
-        // спуск к точке и обратно на уровень трассы
-        if (i > 0) out.push({ x: q.x, y: q.y, z });
-        out.push({ x: q.x, y: q.y, z: p.height });
-        if (i < pts.length - 1 || r.closed) out.push({ x: q.x, y: q.y, z });
-      } else out.push({ x: q.x, y: q.y, z });
-      for (const s of between[i] ?? []) out.push({ x: s.x, y: s.y, z });
-    });
-    // кольцо: возврат к первой вершине на уровне трассы (там, где начинался спуск)
-    if (r.closed && !r.zone && r.attach[0] && v.points[r.attach[0]]) out.push({ x: pts[0].x, y: pts[0].y, z });
-    lines.push({
-      pick: { kind: 'route', id: r.id },
-      points: out,
-      color,
-      closed: r.closed,
-    });
+    const pick = { kind: 'route' as const, id: r.id };
+    const color = (r.groupId && v.groups[r.groupId]?.color) || routeColor(r);
+    const out = routePath3(v, r, r.zone ? 5 : levels.get(r.id)!);
+    // труба или кабель настоящей толщины; линия внутри — чтобы трасса не пропадала издалека
+    if (!r.zone) {
+      const path = r.closed ? [...out, out[0]] : out;
+      const rad = routeRadius(v, r);
+      for (const q of pipeParts(path, rad)) prisms.push({ kind: 'point', pick, polygon: q.poly, z0: q.z0, z1: q.z1, color, noEdges: true });
+      if (r.line === 'return') for (const q of pipeRings(path, rad)) prisms.push({ kind: 'point', pick, polygon: q.poly, z0: q.z0, z1: q.z1, color: RETURN_RING, noEdges: true });
+    }
+    lines.push({ pick, points: out, color, closed: r.closed });
   }
 
   // тёплый пол: змейка кабеля / контуры матов чуть выше пола
@@ -899,8 +1078,17 @@ export function buildScene(v: Variant, settings: Pick3Settings, opts: SceneOptio
         lines.push({
           pick,
           points: p.map((q) => ({ x: q.x, y: q.y, z: 6 })),
-          color: '#e8590c',
+          color: z.kind === 'water' ? SYSTEM_COLORS.heat : '#e8590c',
         });
+      lay.leads.forEach((l, i) => {
+        const pts = l.points.map((q) => ({ x: q.x, y: q.y, z: 6 }));
+        // концы поднимаются к коллектору
+        const top = lay.source ? lay.source.height : 6;
+        if (lay.source && i === 0) pts.unshift({ ...pts[0], z: top });
+        if (lay.source && l.line) pts.push({ ...pts[pts.length - 1], z: top });
+        lines.push({ pick, points: pts, color: routeColor({ system: 'heat' }) });
+        if (l.line === 'return') for (const q of pipeRings(pts, 4)) prisms.push({ kind: 'point', pick, polygon: q.poly, z0: Math.max(1, q.z0), z1: q.z1, color: RETURN_RING, noEdges: true });
+      });
       for (const m of lay.mats)
         lines.push({
           pick,
@@ -1202,9 +1390,7 @@ function glazingFrame(push: PushFn, base: Parameters<typeof wallPoint>[0], op: S
   box(s1 - F, s1, T0, T1, z0, z1);
   box(s0 + F, s1 - F, T0, T1, z0, z0 + F);
   box(s0 + F, s1 - F, T0, T1, z1 - F, z1);
-  const cells = all
-    .map((c) => ({ ...c, a: Math.max(c.a, s0), b: Math.min(c.b, s1), z0: Math.max(c.z0, z0), z1: Math.min(c.z1, z1) }))
-    .filter((c) => c.b - c.a > 1 && c.z1 - c.z0 > 1);
+  const cells = all.map((c) => ({ ...c, a: Math.max(c.a, s0), b: Math.min(c.b, s1), z0: Math.max(c.z0, z0), z1: Math.min(c.z1, z1) })).filter((c) => c.b - c.a > 1 && c.z1 - c.z0 > 1);
   cells.forEach((c, i) => {
     const left = c.a <= s0 + 1;
     const right = c.b >= s1 - 1;
@@ -1314,7 +1500,7 @@ function windowFrame(
  * Дверь техники в нише открыта: «Открыть дверцы» у неё или у шкафа-хозяина. Посудомойка в модуле с общей распашной дверью
  * не открывается (дверь модуля — не на двери машины).
  */
-function applianceDoorOpen(v: Variant, f: FurnitureItem, open?: OpenState & { ids?: Set<Id> }): boolean {
+function applianceDoorOpen(v: Variant, f: FurnitureItem, open?: OpenFor): boolean {
   if (!open || open.doorAngle <= 0) return false;
   const host = f.host ? v.furniture[f.host.cabinetId] : undefined;
   if (open.ids && !open.ids.has(f.id) && !(host && open.ids.has(host.id))) return false;
@@ -1325,56 +1511,92 @@ function applianceDoorOpen(v: Variant, f: FurnitureItem, open?: OpenState & { id
  * Отдельностоящий холодильник: корпус, двери (холодильная сверху, морозильная снизу) с зазором и ручками против петель.
  * «Открыть дверцы» у него или у его обрамления — двери поворачиваются вокруг петель (та же геометрия, что в проверке открывания).
  */
-function fridgeSolid(v: Variant, f: FurnitureItem, prisms: Prism[], open?: OpenState & { ids?: Set<Id> }): void {
+function fridgeSolid(v: Variant, f: FurnitureItem, prisms: Prism[], open?: OpenFor): void {
   const host = f.host ? v.furniture[f.host.cabinetId] : undefined;
-  const hinge = fridgeHinge(host?.fridgeFit, f);
   const on = open && (!open.ids || open.ids.has(f.id) || (!!host && open.ids.has(host.id)));
-  const deg = on ? open!.doorAngle : 0;
-  const T = 50;
-  const e = f.elevation;
-  const pick = { kind: 'furniture' as const, id: f.id };
-  const w = (q: Point) => toWorld(f, q);
-  const body = [
-    { x: -f.width / 2, y: -f.depth / 2 },
-    { x: f.width / 2, y: -f.depth / 2 },
-    { x: f.width / 2, y: f.depth / 2 - T },
-    { x: -f.width / 2, y: f.depth / 2 - T },
-  ].map(w);
-  prisms.push({
-    kind: 'furniture',
-    pick: { ...pick, part: 'fridge:body' },
-    polygon: body,
-    z0: e,
-    z1: e + f.height,
-    color: '#c9cdd2',
+  for (const { key, poly, z0, z1, color, opacity } of fridgeParts(f, fridgeHinge(host?.fridgeFit, f), on ? open!.doorAngle : 0))
+    prisms.push({
+      kind: 'furniture',
+      pick: { kind: 'furniture', id: f.id, part: key },
+      polygon: poly.map((q) => toWorld(f, q)),
+      z0: f.elevation + z0,
+      z1: f.elevation + z1,
+      color,
+      ...(opacity ? { opacity } : {}),
+    });
+}
+
+/** Открыта ли дверца щита, шкафа или люка. */
+function boxOpen(p: EngPoint, o?: OpenFor): BoxOpen {
+  return { deg: o && (!o.ids || o.ids.has(p.id)) ? o.doorAngle : 0, noDoors: !!o?.hideFronts && (!o.hideIds || o.hideIds.has(p.id)) };
+}
+/** Выемки под утопленные шкафы и люки — как ниши в своих стенах. */
+function boxHoles(v: Variant, layers: SceneOptions['layers']): Opening[] {
+  return Object.values(v.points ?? {}).flatMap((p) => {
+    const b = isBox(p.type) && p.recess && p.host && !p.host.reveal && layers[pointLayer(p)].visible ? pointBody(p) : null;
+    if (!b || nicheOf(v, p)) return [];
+    const [z0, z1] = [Math.max(0, p.height + b.z0), p.height + b.z0 + b.h];
+    return [
+      {
+        ...defaultNiche(),
+        id: `eng-${p.id}`,
+        wallId: p.host!.wallId,
+        offset: p.host!.offset,
+        width: b.w,
+        height: z1 - z0,
+        sill: z0,
+        cut: { kind: 'recess' as const, side: p.host!.side, depth: p.recess! },
+      },
+    ];
   });
-  const { door, handle } = doorPolys(f.width, f.depth, hinge, deg, T);
-  // двухкамерный (высокий) — морозильная камера снизу, около 38 % высоты
-  const split = f.height >= 1400 ? e + Math.round(f.height * 0.38) : null;
-  const doors: [number, number, number, number][] = split
-    ? [
-        [e + 25, split - 3, split - 420, split - 80],
-        [split + 3, e + f.height, split + 80, Math.min(e + f.height - 100, split + 600)],
-      ]
-    : [[e + 25, e + f.height, e + f.height - 500, e + f.height - 100]];
-  for (const [z0, z1, h0, h1] of doors) {
-    prisms.push({
-      kind: 'furniture',
-      pick: { ...pick, part: 'fridge:door' },
-      polygon: door.map(w),
-      z0,
-      z1,
-      color: '#f3f4f5',
-    });
-    prisms.push({
-      kind: 'furniture',
-      pick: { ...pick, part: 'fridge:handle' },
-      polygon: handle.map(w),
-      z0: Math.max(z0 + 30, h0),
-      z1: Math.min(z1 - 30, h1),
-      color: '#9aa0a6',
-    });
-  }
+}
+/** Короб с выемками под люки: выше и ниже люка — целиком. */
+function boxWithHatches(v: Variant, box: DuctBox, z0: number, z1: number, layers: SceneOptions['layers']): { polygon: Point[]; holes?: Point[][]; z0: number; z1: number }[] {
+  const poly = boxPolygon(box);
+  const cuts = Object.values(v.points ?? {}).flatMap((p) => {
+    const b = p.onBox?.id === box.id && p.recess && layers[pointLayer(p)].visible ? pointBody(p) : null;
+    if (!b) return [];
+    const a = (p.rotation * Math.PI) / 180;
+    const at = (x: number, y: number) => ({ x: p.x + Math.cos(a) * x - Math.sin(a) * y, y: p.y + Math.sin(a) * x + Math.cos(a) * y });
+    return [{ poly: [at(-b.w / 2, -p.recess!), at(b.w / 2, -p.recess!), at(b.w / 2, 5), at(-b.w / 2, 5)], a: p.height + b.z0, b: p.height + b.z0 + b.h }];
+  });
+  if (!cuts.length) return [{ polygon: poly, z0, z1 }];
+  const zs = [...new Set([z0, z1, ...cuts.flatMap((c) => [c.a, c.b])].filter((z) => z >= z0 && z <= z1))].sort((a, b) => a - b);
+  return zs.slice(1).flatMap((top, i) => {
+    const low = zs[i];
+    if (top - low < 0.5) return [];
+    const mine = cuts.filter((c) => c.a < top - 0.1 && c.b > low + 0.1);
+    if (!mine.length) return [{ polygon: poly, z0: low, z1: top }];
+    return polygonClipping
+      .difference([ring(poly)], ...mine.map((c) => [ring(c.poly)]))
+      .map(([outer, ...holes]) => ({ polygon: toPts(outer), ...(holes.length ? { holes: holes.map(toPts) } : {}), z0: low, z1: top }));
+  });
+}
+/** Место дверцы на стороне стены — в осях её отделки. */
+function finishHole(v: Variant, p: EngPoint, fr: { a: Point; axis: Point }): Point[] {
+  const b = pointBody(p)!;
+  const x = dot(sub(pointPos(v, p), fr.a), fr.axis);
+  const [z0, z1] = [p.height + b.z0, p.height + b.z0 + b.h];
+  return [
+    { x: x - b.w / 2, y: z0 },
+    { x: x + b.w / 2, y: z0 },
+    { x: x + b.w / 2, y: z1 },
+    { x: x - b.w / 2, y: z1 },
+  ];
+}
+/** Чем отделана стена (или короб) вокруг скрытой дверцы. */
+function wallLookAt(v: Variant, p: EngPoint, mats?: Pick<Project, 'materials'>): { color: string; finish?: FinishMaterial } {
+  if (p.onBox) return { color: '#d6d3cd' };
+  const w = p.host ? v.walls[p.host.wallId] : undefined;
+  if (w && mats)
+    for (const pc of wallPieces(v).values()) {
+      const fin = pc.frame.wallId === w.id && pc.frame.side === p.host!.side ? v.finishes.walls[pc.finishId] : undefined;
+      const x = dot(sub(pointPos(v, p), pc.frame.a), pc.frame.axis);
+      if (!fin || !pc.polys.some(([outer]) => pointInPolygon({ x, y: p.height }, outer))) continue;
+      const m = getMaterial(mats, fin.materialId);
+      return { color: fin.color ?? m?.color ?? '#e8e4dc', ...(m ? { finish: m } : {}) };
+    }
+  return { color: w?.kind === 'bearing' ? '#cfd2d6' : '#e4e6e9' };
 }
 
 /** Толщина слоя отделки стены в 3D (только для вида), мм. */
@@ -1388,6 +1610,7 @@ const CEILING_T = 8;
  */
 function finishSolids(v: Variant, mats: Pick<Project, 'materials'>, prisms: Prism[], seams: { x: number; y: number; z: number }[]): void {
   const geom = getDerived(v).geom;
+  const boxed = Object.values(v.points ?? {}).filter((p) => isBox(p.type) && p.host && !p.host.reveal && p.recess);
   for (const pc of wallPieces(v).values()) {
     const w = v.finishes.walls[pc.finishId];
     const g = geom.walls.get(pc.frame.wallId);
@@ -1410,7 +1633,10 @@ function finishSolids(v: Variant, mats: Pick<Project, 'materials'>, prisms: Pris
           seams.push({ x: pa.x, y: pa.y, z: a.y }, { x: pb.x, y: pb.y, z: b.y });
         }
     }
-    for (const poly of pc.polys)
+    // под дверцами утопленных шкафов и люков отделки нет — у скрытой дверцы она на самой дверце
+    const holes = boxed.filter((q) => q.host!.wallId === pc.frame.wallId && q.host!.side === pc.frame.side).map((q) => finishHole(v, q, pc.frame));
+    const polys = holes.length ? polygonClipping.difference(pc.polys.map((p) => p.map(ring)) as MultiPolygon, ...holes.map((q) => [[ring(q)]] as MultiPolygon)).map((p) => p.map(toPts)) : pc.polys;
+    for (const poly of polys)
       for (const b of wallBands(poly))
         prisms.push({
           kind: 'wall',

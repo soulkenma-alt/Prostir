@@ -3,7 +3,8 @@ import type { Id, Point, Variant } from '../model/types';
 import { boxPolygon } from './walls/boxes';
 import { inFurniture } from './furniture/furnitureShape';
 import { doorDrawing } from './walls/doors';
-import { allOpenings } from './walls/openings';
+import { allOpenings, wallPoint } from './walls/openings';
+import { holeDepthRange } from './walls/wallCuts';
 import { midpoint } from './vec';
 import type { WallGeometry } from './walls/joints';
 import { pointInPolygon } from './polygon';
@@ -40,7 +41,16 @@ export function hitWall(g: WallGeometry, p: Point, tol: number): Id | null {
 
 /** Проём под точкой: вырез в стене или сектор открывания двери. */
 export function hitOpening(v: Variant, g: WallGeometry, p: Point, tol: number): Id | null {
-  for (const og of allOpenings(v, g)) {
+  const all = allOpenings(v, g);
+  // ниша — первой, но только на своей глубине у грани: под окном она занимает лишь край стены, остальное — окно (22.12.2026)
+  for (const og of all) {
+    if (og.opening.cut?.kind !== 'recess') continue;
+    const [t0, t1] = holeDepthRange(og);
+    const m = Math.min(tol, 60);
+    const q = [wallPoint(og, og.s0, t0 - m), wallPoint(og, og.s1, t0 - m), wallPoint(og, og.s1, t1 + m), wallPoint(og, og.s0, t1 + m)];
+    if (pointInPolygon(p, q)) return og.opening.id;
+  }
+  for (const og of all) {
     if (pointInPolygon(p, og.cut)) return og.opening.id;
     const c = midpoint(og.cut[0], og.cut[2]);
     if (dist(p, c) < tol) return og.opening.id;

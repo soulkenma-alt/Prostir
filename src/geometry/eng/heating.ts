@@ -2,11 +2,13 @@
 // и коробами) и раскладка — кабель змейкой с шагом или маты полосами. Только расчёт, без React/Konva.
 import polygonClipping, { type MultiPolygon, type Polygon, type Ring } from 'polygon-clipping';
 import { catalogEntry, type SymbolKind } from '../../model/catalog';
-import type { FurnitureItem, HeatZone, Id, Point, Variant } from '../../model/types';
+import type { EngPoint, FurnitureItem, HeatZone, Id, Point, Variant } from '../../model/types';
+import { pointPos } from '../../model/eng';
 import { boxOnFloor, boxPolygon } from '../walls/boxes';
 import { getDerived, type NamedRoom } from '../derived';
 import { footprint } from '../furniture/furniture';
 import { roomAt } from '../walls/rooms';
+import { alongWalls } from './pipePath';
 import { interiorPoint, pointInPolygon, signedArea } from '../polygon';
 import { add, dist, normalize, perp, scale, sub } from '../vec';
 
@@ -20,6 +22,9 @@ export const HEAT_DEFAULTS: Omit<HeatZone, 'id' | 'at' | 'power'> = {
   wallGap: 100,
   objGap: 50,
 };
+
+/** Вода: шаг трубы 150 мм, теплоотдача около 80 Вт/м²; длиннее 100 м одной петлёй не кладут. */
+export const WATER = { step: 150, power: 80, maxLoop: 100 };
 
 /** Удельная мощность по типу комнаты: ванная/санузел — 150 Вт/м², остальные — 120. */
 export function defaultHeatPower(roomType: string | undefined): number {
@@ -122,6 +127,7 @@ export function heatArea(v: Variant, z: HeatZone): HeatArea {
 /** Шаг укладки кабеля, мм: погонная мощность / удельная (18 Вт/м при 150 Вт/м² — 120 мм), не меньше 50. */
 export function heatStep(z: HeatZone): number {
   if (z.step && z.step > 0) return z.step;
+  if (z.kind === 'water') return WATER.step;
   return Math.max(50, Math.round((1000 * z.cablePower) / Math.max(z.power, 1) / 5) * 5);
 }
 
@@ -176,14 +182,65 @@ export interface HeatLayout {
   /** Маты: полосы (прямоугольники), мм. */
   mats: Point[][];
   step: number;
-  /** Длина кабеля, м (кабель) / площадь матов, м² (маты). */
+  /** Вода: перемычки между ветками и трубы к коллектору (подача, обратка). */
+  leads: { points: Point[]; line?: 'return' }[];
+  /** Вода: от чего идут трубы — коллектор или котёл. */
+  source: EngPoint | null;
+  /** Длина кабеля или трубы, м / площадь матов, м² (маты). */
   cableLength: number;
   matArea: number;
-  /** Мощность, Вт. */
+  /** Мощность, Вт; водяной пол электричества не берёт — 0. */
   power: number;
+  /** Теплоотдача водяного пола, Вт. */
+  heat: number;
   /** Начало укладки (холодный конец) и место датчика. */
   start: Point | null;
   sensor: Point | null;
+}
+
+/** Откуда может идти водяной пол: коллектор отопления, без него — котёл. К общему стояку дома его не подключают. */
+export function heatSources(v: Variant): EngPoint[] {
+  const all = Object.values(v.points ?? {});
+  const main = all.filter((p) => p.type === 'heatManifold');
+  return main.length ? main : all.filter((p) => p.type === 'heatBoiler');
+}
+
+/** Одна петля трубы: ветки змейки друг за другом, концы — к коллектору вдоль стен. */
+function waterLoop(v: Variant, z: HeatZone, paths: Point[][]): { paths: Point[][]; leads: HeatLayout['leads']; source: EngPoint | null } {
+  if (!paths.length) return { paths, leads: [], source: null };
+  const at = (p: EngPoint): Point => {
+    const q = pointPos(v, p);
+    return { x: q.x, y: q.y };
+  };
+  const list = heatSources(v);
+  const source = list.find((p) => p.id === z.manifoldId) ?? list.reduce<EngPoint | null>((m, p) => (!m || dist(at(p), paths[0][0]) < dist(at(m), paths[0][0]) ? p : m), null);
+  const left = [...paths];
+  const out: Point[][] = [];
+  const leads: HeatLayout['leads'] = [];
+  let cur = source ? at(source) : paths[0][0];
+  while (left.length) {
+    // ближняя ветка, ближним концом
+    let best = 0;
+    let back = false;
+    let bd = Infinity;
+    left.forEach((p, i) =>
+      [p[0], p[p.length - 1]].forEach((q, k) => {
+        if (dist(q, cur) < bd - 1e-6) [best, back, bd] = [i, k === 1, dist(q, cur)];
+      }),
+    );
+    const [p] = left.splice(best, 1);
+    const seq = back ? [...p].reverse() : p;
+    if (out.length) leads.push({ points: [cur, seq[0]] });
+    out.push(seq);
+    cur = seq[seq.length - 1];
+  }
+  if (source) {
+    const s = at(source);
+    const way = (a: Point, b: Point, inset: number) => [a, ...(alongWalls(v, a, b, inset) ?? []), b];
+    leads.unshift({ points: way(s, out[0][0], 40) });
+    leads.push({ points: way(cur, s, 70), line: 'return' });
+  }
+  return { paths: out, leads, source };
 }
 
 const layoutCache = new WeakMap<HeatZone, { v: Variant; out: HeatLayout }>();
@@ -202,11 +259,11 @@ export function heatLayout(v: Variant, z: HeatZone): HeatLayout {
   const y0 = Math.min(...ys);
   const y1 = Math.max(...ys);
   const step = heatStep(z);
-  const paths: Point[][] = [];
+  let paths: Point[][] = [];
   const mats: Point[][] = [];
   let cable = 0;
   let matArea = 0;
-  if (ys.length && z.kind === 'cable') {
+  if (ys.length && z.kind !== 'mat') {
     // строки змейки: от края на полшага
     const rows: { y: number; iv: [number, number][] }[] = [];
     for (let y = y0 + step / 2; y < y1 - step / 4; y += step) rows.push({ y, iv: scan(local, y) });
@@ -268,15 +325,20 @@ export function heatLayout(v: Variant, z: HeatZone): HeatLayout {
       }
     }
   }
+  const water = z.kind === 'water' ? waterLoop(v, z, paths) : null;
+  if (water) paths = water.paths;
+  const leads = water?.leads ?? [];
+  for (const l of leads) for (let i = 0; i + 1 < l.points.length; i++) cable += dist(l.points[i], l.points[i + 1]);
   const cableLength = cable / 1000;
-  const power = z.kind === 'cable' ? cableLength * z.cablePower : matArea * z.power;
+  const power = water ? 0 : z.kind === 'cable' ? cableLength * z.cablePower : matArea * z.power;
+  const heat = water ? (area.area / 1e6) * z.power : 0;
   // начало укладки — ближе к терморегулятору; датчик — между первыми витками, на 0,5 м от начала
   const th0 = z.thermostatId ? v.points[z.thermostatId] : undefined;
   let start: Point | null = null;
   let sensor: Point | null = null;
-  if (z.kind === 'cable' && paths.length) {
+  if (z.kind !== 'mat' && paths.length) {
     const ends = paths.flatMap((p) => [p[0], p[p.length - 1]]);
-    start = th0 ? ends.reduce((m, q) => (dist(q, th0) < dist(m, th0) ? q : m)) : paths[0][0];
+    start = water ? paths[0][0] : th0 ? ends.reduce((m, q) => (dist(q, th0) < dist(m, th0) ? q : m)) : paths[0][0];
     const p = paths.find((q) => q[0] === start || q[q.length - 1] === start)!;
     const seq = p[0] === start ? p : [...p].reverse();
     if (seq.length >= 2) {
@@ -290,7 +352,7 @@ export function heatLayout(v: Variant, z: HeatZone): HeatLayout {
     start = th0 ? m.reduce((a, q) => (dist(q, th0) < dist(a, th0) ? q : a)) : m[0];
     sensor = { x: (m[0].x + m[2].x) / 2, y: (m[0].y + m[2].y) / 2 };
   }
-  const out: HeatLayout = { area, paths, mats, step, cableLength, matArea, power, start, sensor: z.sensor ?? sensor };
+  const out: HeatLayout = { area, paths, mats, step, cableLength, matArea, power, heat, leads, source: water?.source ?? null, start, sensor: z.sensor ?? sensor };
   layoutCache.set(z, { v, out });
   return out;
 }
@@ -330,7 +392,8 @@ export function heatLabelPoint(v: Variant, z: HeatZone, scale = 0): Point {
 /** Подпись зоны: «♨ 4,8 м² · 720 Вт». */
 export function heatLabel(v: Variant, z: HeatZone): string {
   const L = heatLayout(v, z);
-  return `♨ ${(Math.round(L.area.area / 1e4) / 100).toString().replace('.', ',')} м² · ${Math.round(L.power)} Вт`;
+  const last = z.kind === 'water' ? `труба ${Math.round(L.cableLength)} м` : `${Math.round(L.power)} Вт`;
+  return `♨ ${(Math.round(L.area.area / 1e4) / 100).toString().replace('.', ',')} м² · ${last}`;
 }
 
 /** Зона тёплого пола под подписью (клик по подписи выбирает зону). */

@@ -1,6 +1,7 @@
 // Зеркало (одна модель: форма, установка и подсветка — независимые параметры) и ванная: ванна, душевой поддон / кабина /
 // walk-in, унитаз и биде, раковина, полотенцесушитель, стеклянная перегородка, полки и ниши, душевая система.
 import type { Point } from '../../model/types';
+import { leafAt, leavesOf, type BoxDoorKind } from '../eng/boxDoor';
 import { ellipsePts, rectPts, roundRectPts } from '../furniture/itemSolids';
 import { FB, opt, registerFamily, type Ctx, type Look } from './core';
 
@@ -148,24 +149,79 @@ function cornerBathPts(x0: number, x1: number, y0: number, y1: number, cut: numb
   return out.filter((p, i) => i === 0 || Math.hypot(p.x - out[i - 1].x, p.y - out[i - 1].y) > 0.5);
 }
 
+const hasScreen = (c: Ctx) => c.b('screen') && c.s('shape') !== 'oval';
+const hasHatch = (c: Ctx) => hasScreen(c) && c.s('shape') === 'rect' && c.s('hatch') !== 'none' && c.H >= 300;
+
+/** Ванна с люком в экране: борт, чаша и облицовка — отдельно, за дверцей видны сифон и трубы. */
+function hatchScreen(b: FB, c: Ctx, outer: Point[], inner: Point[], legH: number, body: Look, screen: Look) {
+  const { W, D, H } = c;
+  const [xL, xR, yB, yF, rim] = [-W / 2, W / 2, -D / 2, D / 2, c.n('rim')];
+  const T = 15;
+  const top = H - 40;
+  const floor = Math.max(legH + 10, H - 420);
+  const shell = roundRectPts(xL + rim - 12, xR - rim + 12, yB + rim - 12, yF - rim + 12, Math.min(210, D / 3));
+  b.pl('body', outer, top, H - 2, body, { holes: [inner] });
+  b.pl('body', shell, floor, top, body, { holes: [inner] });
+  b.pl('bottom', shell, floor - 12, floor, body);
+  // торцы и спинка закрыты, как и были; спереди — облицовка до пола
+  b.bx('body', xL, xR, yB, yB + T, legH, top, body);
+  b.bx('body', xL, xL + T, yB + T, yF - T, legH, top, body);
+  b.bx('body', xR - T, xR, yB + T, yF - T, legH, top, body);
+  const w = Math.min(c.n('hatchW'), W - 100);
+  const h = Math.min(c.n('hatchH'), top - 60);
+  const at = c.s('hatchAt');
+  const x0 = at === 'left' ? xL + 80 : at === 'right' ? xR - 80 - w : -w / 2;
+  const hx = Math.max(xL + 40, Math.min(xR - 40 - w, x0));
+  const z0 = Math.max(20, Math.min(60, (top - h) / 2));
+  // у обычной дверцы видна рамка, скрытая — вровень с облицовкой
+  const kind = c.s('hatchDoor') as BoxDoorKind;
+  const yS = kind === 'hidden' ? yF : yF - 3;
+  b.bx('screen', xL, hx, yF - T, yS, 0, top, screen);
+  b.bx('screen', hx + w, xR, yF - T, yS, 0, top, screen);
+  b.bx('screen', hx, hx + w, yF - T, yS, 0, z0, screen);
+  b.bx('screen', hx, hx + w, yF - T, yS, z0 + h, top, screen);
+  // сифон под сливом и труба в стену
+  const dx = xL + rim + 120;
+  b.cyl('trap', dx, 0, 30, 30, Math.max(30, floor - 90), floor - 12, { color: '#d8dbde' }, { noPlan: true });
+  const zs = Math.max(40, floor - 75);
+  b.bx('trap', dx - 20, dx + 20, yB + T, 0, zs, zs + 40, { color: '#d8dbde' });
+  const look = kind === 'hidden' ? screen : { color: '#f4f5f6' };
+  const deg = c.st('hatch') === 'open' ? 95 : 0;
+  for (const l of leavesOf({ leaves: c.s('hatch') === 'two' ? 2 : 1, kind, hinge: c.s('hatchHinge') as 'left' | 'right' }, hx + 3, hx + w - 3)) {
+    const p = leafAt(l, yF, deg);
+    const lw = l.x1 - l.x0;
+    b.pl('hatch', [p(0, 0), p(lw, 0), p(lw, 14), p(0, 14)], z0 + 3, z0 + h - 3, look, { noPlan: true });
+    if (kind === 'handle') b.pl('handle', [p(lw - 34, -14), p(lw - 24, -14), p(lw - 24, 0), p(lw - 34, 0)], z0 + h / 2 - 50, z0 + h / 2 + 50, { color: '#5b6067' }, { noPlan: true });
+  }
+}
+
 registerFamily({
   id: 'bath',
   name: 'Ванна',
   thumb: 'top',
-  defaults: { shape: 'rect', screen: true, rim: 60, cornerSide: 'left', legs: false },
+  defaults: { shape: 'rect', screen: true, rim: 60, cornerSide: 'left', legs: false, hatch: 'none', hatchDoor: 'push', hatchHinge: 'left', hatchAt: 'left', hatchW: 400, hatchH: 400 },
   configs: [
     { id: 'straight', name: 'Прямая', v: {}, size: { width: 1700, depth: 750, height: 600 } },
+    { id: 'hatch', name: 'С люком в экране', v: { hatch: 'one' }, size: { width: 1700, depth: 750, height: 600 } },
     { id: 'corner', name: 'Угловая', v: { shape: 'corner' }, size: { width: 1500, depth: 1500, height: 600 } },
     { id: 'freestanding', name: 'Отдельностоящая', v: { shape: 'oval', screen: false, legs: true }, size: { width: 1700, depth: 800, height: 620 } },
   ],
   fields: [
     { key: 'shape', label: 'Форма', kind: 'select', section: 'construction', options: opt(['rect', 'Прямоугольная'], ['corner', 'Угловая'], ['oval', 'Овальная']) },
     { key: 'cornerSide', label: 'Угол', kind: 'select', section: 'construction', options: opt(['left', 'Слева'], ['right', 'Справа']), when: (c) => c.s('shape') === 'corner' },
-    { key: 'screen', label: 'Экран (лицевая панель)', kind: 'bool', section: 'construction', when: (c) => c.s('shape') !== 'oval' },
+    { key: 'screen', label: 'Экран (облицовка спереди)', kind: 'bool', section: 'construction', when: (c) => c.s('shape') !== 'oval' },
+    { key: 'hatch', label: 'Люк к трубам в экране', kind: 'select', section: 'construction', options: opt(['none', 'Нет'], ['one', 'Одна дверца'], ['two', 'Две дверцы']), when: hasScreen },
+    { key: 'hatchDoor', label: 'Дверца люка', kind: 'select', section: 'construction', options: opt(['push', 'На магните'], ['handle', 'С ручкой'], ['hidden', 'Скрытая, под плитку']), when: hasHatch },
+    { key: 'hatchHinge', label: 'Петли дверцы', kind: 'select', section: 'construction', options: opt(['left', 'Слева'], ['right', 'Справа']), when: (c) => hasHatch(c) && c.s('hatch') === 'one' },
+    { key: 'hatchAt', label: 'Где люк', kind: 'select', section: 'construction', options: opt(['left', 'Слева'], ['center', 'Посередине'], ['right', 'Справа']), when: hasHatch },
+    { key: 'hatchW', label: 'Ширина люка', kind: 'length', section: 'construction', min: 150, max: 1200, when: hasHatch },
+    { key: 'hatchH', label: 'Высота люка', kind: 'length', section: 'construction', min: 150, max: 600, when: hasHatch },
     { key: 'legs', label: 'На ножках', kind: 'bool', section: 'construction' },
     { key: 'rim', label: 'Ширина борта', kind: 'length', section: 'construction', min: 20, max: 150 },
     { key: 'bodyLook', label: 'Ванна', kind: 'look', section: 'materials', groups: ['Пластик', 'Керамика', 'Камень', 'Металл'], fallback: CERAMIC },
+    { key: 'screenLook', label: 'Экран', kind: 'look', section: 'materials', groups: ['Керамика', 'Камень', 'Пластик', 'Дерево', 'Однотонные'], fallback: CERAMIC, when: hasScreen },
   ],
+  states: [{ key: 'hatch', label: 'Люк', options: opt(['closed', 'Закрыт'], ['open', 'Открыт']), when: hasHatch }],
   build: (c) => {
     const b = new FB();
     const { W, D, H } = c;
@@ -202,10 +258,20 @@ registerFamily({
         [xR - W * 0.18, yF - D * 0.25],
       ])
         b.cyl('leg', x, y, 25, 25, 0, legH, { color: CHROME }, { noPlan: true });
-    b.pl('body', outer, legH, H - 2, body, { holes: [inner] });
-    b.pl('bottom', inner, legH, Math.max(legH + 10, H - 420), body);
+    const screenL = c.look('screenLook', body.color);
+    if (hasHatch(c)) hatchScreen(b, c, outer, inner, legH, body, screenL);
+    else {
+      // экран — своим материалом: лицевая полоса корпуса
+      const own = hasScreen(c) && shape === 'rect' && !!(screenL.material || screenL.color !== body.color);
+      b.pl('body', own ? rectPts(xL, xR, yB, yF - 15) : outer, legH, H - 2, body, { holes: [inner] });
+      if (own) {
+        b.bx('screen', xL, xR, yF - 15, yF, legH, H - 40, screenL);
+        b.bx('body', xL, xR, yF - 15, yF, H - 40, H - 2, body);
+      }
+      b.pl('bottom', inner, legH, Math.max(legH + 10, H - 420), body);
+    }
     b.cyl('drain', xL + rim + 120, 0, 25, 25, Math.max(legH + 10, H - 420), Math.max(legH + 12, H - 418), { color: CHROME }, { noPlan: true });
-    if (c.b('screen') && shape !== 'oval') b.bx('screen', xL + (shape === 'corner' ? W * 0.3 : 0), xR, yF - 15, yF, 0, legH, body);
+    if (hasScreen(c) && !hasHatch(c)) b.bx('screen', xL + (shape === 'corner' ? W * 0.3 : 0), xR, yF - 15, yF, 0, legH, screenL);
     // на плане — чаша и слив (обозначение ванны), иначе виден только прямоугольник
     b.mark(inner, false, true);
     b.mark(ellipsePts(xL + rim + 120, 0, 30, 30, 12), false, true);
