@@ -1,14 +1,15 @@
 import { iconHalf, planSpots, type PlanSpot } from '../geometry/eng/planSpots';
+import { outletsOf } from '../geometry/eng/deviceForms';
 import { fitLabels, iconDeep, LABEL_FS, LABEL_LINE, labelPoly, textPx, rowHalf, type LabelFit, type LabelShow } from './engLabelFit';
-import { devicePorts, portsText } from '../geometry/eng/devicePorts';
-import { bodyFrom, pointBody, pointCaption, type PointBody } from '../model/pointLook';
+import { devicePorts, exitOf, portsText } from '../geometry/eng/devicePorts';
+import { bodyFrom, isHosted, pointBody, pointCaption, type PointBody } from '../model/pointLook';
 import type { HeightFrom } from '../model/pointSize';
 import { keySlots, MODULE_SYMBOL, planStep, socketsOf } from '../model/socketBlock';
 import { Fragment } from 'react';
 import { Circle, Group, Line, Rect, Text } from 'react-konva';
 import { pointTieDims, routeLength } from '../geometry/eng/eng';
 import { add, angleOf, midpoint, normalize, sub } from '../geometry/vec';
-import { pointType, SYSTEM_COLORS, systemLayer, type PointSymbol } from '../model/engCatalog';
+import { isReturnPoint, pointType, RETURN_RING, routeColor, SYSTEM_COLORS, systemLayer, type PointSymbol } from '../model/engCatalog';
 import { pointLayer, pointPos, pointSystem, routePath, routePoints } from '../model/eng';
 import { keyLines, keyName, masterLights, switchKeys } from '../model/lightSwitch';
 import { drainProfile } from '../geometry/eng/drainSlope';
@@ -19,6 +20,8 @@ import { DimLine } from './DimLine';
 import { COLORS, FONT, flat, readableAngleDeg } from './style';
 
 interface Props {
+  /** Предложенные точки (ещё не поставлены): бледные, в пунктирном кружке. */
+  offer?: boolean;
   variant: Variant;
   scale: number;
   layers: Record<LayerId, { visible: boolean }> | Partial<Record<LayerId, { visible: boolean }>>;
@@ -35,7 +38,7 @@ interface Props {
 }
 
 /** Инженерия на плане: трассы (под точками), условные обозначения точек, высоты и привязки к углам. */
-export function EngView({ variant, scale, layers, settings, selectedPoints, selectedRoute, selectedVertex, selectedSegment, hoverId, tieDims, routeLabels = true }: Props) {
+export function EngView({ variant, scale, layers, settings, selectedPoints, selectedRoute, selectedVertex, selectedSegment, hoverId, tieDims, routeLabels = true, offer }: Props) {
   const visible = (l: LayerId) => layers[l]?.visible !== false;
   const routes = Object.values(variant.routes ?? {}).filter((r) => visible(systemLayer(r.system)));
   const points = Object.values(variant.points ?? {}).filter((p) => visible(pointLayer(p)));
@@ -44,7 +47,27 @@ export function EngView({ variant, scale, layers, settings, selectedPoints, sele
   // сначала крупные приборы, поверх — значки
   points.sort((a, b) => Number(!!pointBody(b)) - Number(!!pointBody(a)));
   return (
-    <Group listening={false}>
+    <Group listening={false} opacity={offer ? 0.75 : 1}>
+      {offer &&
+        points.map((p) => {
+          const { at, pos } = spots.get(p.id)!;
+          // значок настенной точки — перед стеной
+          const k = p.host ? 7 / scale : 0;
+          const a = (pos.rotation * Math.PI) / 180;
+          return (
+            <Circle
+              key={'of-' + p.id}
+              x={at.x - Math.sin(a) * k}
+              y={at.y + Math.cos(a) * k}
+              radius={12 / scale}
+              fill="#ffffff"
+              stroke={COLORS.selection}
+              strokeWidth={1.5}
+              dash={[4, 3]}
+              strokeScaleEnabled={false}
+            />
+          );
+        })}
       {routes.map((r) => (
         <RouteShape
           key={r.id}
@@ -103,8 +126,11 @@ function RouteShape({
   const pts = routePoints(v, r);
   const path = flat(routePath(v, r));
   const group = r.groupId ? v.groups[r.groupId] : undefined;
-  const color = group?.color ?? SYSTEM_COLORS[r.system];
-  const dash = r.level === 'floor' ? [10, 5] : r.level === 'custom' ? [3, 3] : undefined;
+  const color = group?.color ?? routeColor(r);
+  // подача и обратка идут рядом — на плане чуть раздвинуты
+  const aside = r.line === 'return' && !selected ? 4 / scale : 0;
+  // обратка — свой цвет и синий по очереди; в полу между ними просветы
+  const dash = r.line === 'return' ? (r.level === 'floor' ? [7, 13] : [10, 10]) : r.level === 'floor' ? [10, 5] : r.level === 'custom' ? [3, 3] : undefined;
   const L = routeLength(v, r, settings);
   const dp = r.system === 'drain' ? drainProfile(v, r, settings) : null;
   const slope = dp ? (Math.round(dp.slope * 10) / 10).toString().replace('.', ',') : '';
@@ -123,9 +149,19 @@ function RouteShape({
     ? `${r.label ?? 'Тёплый пол'} ${(Math.round(((L.area ?? 0) / 1e6) * 100) / 100).toString().replace('.', ',')} м²`
     : `${group ? group.name + ': ' : r.label ? r.label + ': ' : ''}${(Math.round(L.total / 100) / 10).toString().replace('.', ',')} м${slope ? ` · уклон ${slope} %` : ''}`;
   return (
-    <Group>
+    <Group x={aside} y={aside}>
       {(selected || hover) && <Line points={path} closed={r.closed} stroke={selected ? COLORS.selection : COLORS.hover} strokeWidth={6} opacity={0.35} strokeScaleEnabled={false} lineJoin="round" />}
-      <Line points={path} closed={r.closed} stroke={color} fill={r.zone ? 'rgba(226, 96, 42, 0.12)' : undefined} strokeWidth={1.6} dash={dash} strokeScaleEnabled={false} lineJoin="round" />
+      <Line
+        points={path}
+        closed={r.closed}
+        stroke={color}
+        fill={r.zone ? 'rgba(226, 96, 42, 0.12)' : undefined}
+        strokeWidth={r.line === 'return' ? 2 : 1.6}
+        dash={dash}
+        strokeScaleEnabled={false}
+        lineJoin="round"
+      />
+      {r.line === 'return' && <Line points={path} closed={r.closed} stroke={RETURN_RING} strokeWidth={2} dash={dash} dashOffset={10} strokeScaleEnabled={false} lineJoin="round" />}
       {label && pts.length >= 2 && lm * scale > 40 && (
         <Text
           x={midpoint(pts[li], pts[li + 1]).x}
@@ -346,7 +382,7 @@ function PointShape({
         {(selected || hover) && <Line points={[-half, glow, half + 0.01 / scale, glow]} stroke={selected ? COLORS.selectionFill : COLORS.hoverFill} strokeWidth={26 / scale} lineCap="round" />}
         {body ? (
           <>
-            <BodyShape body={body} symbol={t?.symbol ?? 'output'} hosted={!!p.host} scale={scale} color={color} />
+            <BodyShape outlets={outletsOf(p)} body={body} symbol={t?.symbol ?? 'output'} hosted={isHosted(p)} scale={scale} color={color} />
             {p.host && body.w * scale > 24 && <PortDots p={p} y={bodyFrom(body, true) + body.d / 2} scale={scale} />}
           </>
         ) : ms ? (
@@ -364,7 +400,7 @@ function PointShape({
             );
           })
         ) : (
-          <PointSymbolShape symbol={t?.symbol ?? 'output'} r={r} color={color} tag={t?.symbol === 'output' ? undefined : t?.tag} fs={9 / scale} flip={flip} />
+          <PointSymbolShape symbol={t?.symbol ?? 'output'} r={r} color={color} back={isReturnPoint(p.type)} tag={t?.symbol === 'output' ? undefined : t?.tag} fs={9 / scale} flip={flip} />
         )}
       </Group>
       {spot.dense && has && <Plate poly={plate} scale={scale} />}
@@ -411,7 +447,7 @@ function AcrossText({ at, out, text, fs, scale, color }: { at: { x: number; y: n
 }
 
 /** Прибор настоящего размера (радиатор, конвектор, щит, кондиционер, бойлер, коллектор, полотенцесушитель); мелко — не меньше значка. */
-export function BodyShape({ body, symbol, hosted, scale, color }: { body: PointBody; symbol: PointSymbol; hosted: boolean; scale: number; color: string }) {
+export function BodyShape({ body, symbol, hosted, scale, color, outlets = 4 }: { outlets?: number; body: PointBody; symbol: PointSymbol; hosted: boolean; scale: number; color: string }) {
   const w = Math.max(body.w, 22 / scale);
   const d = Math.max(body.d, 7 / scale);
   const y = bodyFrom(body, hosted);
@@ -436,30 +472,65 @@ export function BodyShape({ body, symbol, hosted, scale, color }: { body: PointB
       {symbol === 'lvPanel' && L([-w / 2, y + d, w / 2, y])}
       {symbol === 'cabinet' && <Circle x={0} y={y + d / 2} radius={Math.min(d, w) * 0.3} stroke={color} strokeWidth={1} strokeScaleEnabled={false} />}
       {symbol === 'cabinet' && L([-w / 2, y + d * 0.88, w / 2, y + d * 0.88])}
+      {symbol === 'acOut' && <Circle x={-w * 0.14} y={y + d / 2} radius={d * 0.36} stroke={color} strokeWidth={1} strokeScaleEnabled={false} />}
       {symbol === 'ac' && L([-w * 0.42, y + d * 0.78, w * 0.42, y + d * 0.78])}
-      {symbol === 'manifold' && [-0.3, -0.1, 0.1, 0.3].map((k) => <Circle key={k} x={k * w} y={y + d / 2} radius={d * 0.24} stroke={color} strokeWidth={0.8} strokeScaleEnabled={false} />)}
+      {symbol === 'manifold' &&
+        Array.from({ length: outlets }, (_, i) => (i + 0.5) / outlets - 0.5).map((k) => (
+          <Circle key={k} x={k * w} y={y + d / 2} radius={d * 0.24} stroke={color} strokeWidth={0.8} strokeScaleEnabled={false} />
+        ))}
       {symbol === 'towelRail' && L([-w / 2, y + d / 2, w / 2, y + d / 2])}
     </>
   );
 }
 
-/** Выводы прибора на плане: красный — подача, синий — обратка; один над другим — рядом, чтобы видны были оба. */
+/** Выводы прибора на плане: цветом системы, обратка — с синим ободком; один над другим — рядом, чтобы видны были оба. */
 function PortDots({ p, y, scale }: { p: EngPoint; y: number; scale: number }) {
   const r = 3.2 / scale;
   const seen = new Map<number, number>();
+  // в нише трубы идут ближе к её дну (открытые — перед стеной)
+  const line = p.sideAt?.gap ?? y;
   return (
     <>
-      {devicePorts(p).map((q) => {
-        const n = seen.get(q.x) ?? 0;
-        seen.set(q.x, n + 1);
-        const at = r + n * (2 * r + 1.5 / scale);
-        return (
-          <Fragment key={q.name}>
-            <Line points={[q.fx, y, q.x, y, q.x, at]} stroke={SYSTEM_COLORS[q.system]} strokeWidth={1.5} strokeScaleEnabled={false} />
-            <Circle x={q.x} y={at} radius={r} fill={SYSTEM_COLORS[q.system]} stroke="#ffffff" strokeWidth={1} strokeScaleEnabled={false} />
-          </Fragment>
-        );
-      })}
+      {devicePorts(p)
+        .filter((q) => p.type === 'towelRail' || !['power', 'lowvoltage'].includes(q.system))
+        .map((q) => {
+          const n = seen.get(q.x) ?? 0;
+          seen.set(q.x, n + 1);
+          const at = r + n * (2 * r + 1.5 / scale);
+          const exit = exitOf(p);
+          if (exit === 'side' || exit === 'open')
+            return (
+              <Fragment key={q.key}>
+                <Line points={[q.fx, y, q.fx, line, q.x, line]} stroke={SYSTEM_COLORS[q.system]} strokeWidth={1.5} strokeScaleEnabled={false} />
+                {q.key === 'return' && <Line points={[q.fx, y, q.fx, line, q.x, line]} stroke={RETURN_RING} strokeWidth={1.5} dash={[4, 4]} strokeScaleEnabled={false} />}
+                {exit === 'side' && (
+                  <Circle
+                    x={q.x - Math.sign(q.x) * (r + n * (2 * r + 1.5 / scale))}
+                    y={line}
+                    radius={r}
+                    fill={SYSTEM_COLORS[q.system]}
+                    stroke={q.key === 'return' ? RETURN_RING : '#ffffff'}
+                    strokeWidth={q.key === 'return' ? 1.8 : 1}
+                    strokeScaleEnabled={false}
+                  />
+                )}
+              </Fragment>
+            );
+          return (
+            <Fragment key={q.key}>
+              <Line points={[q.fx, y, q.x, y, q.x, at]} stroke={SYSTEM_COLORS[q.system]} strokeWidth={1.5} strokeScaleEnabled={false} />
+              <Circle
+                x={q.x}
+                y={at}
+                radius={r}
+                fill={SYSTEM_COLORS[q.system]}
+                stroke={q.key === 'return' ? RETURN_RING : '#ffffff'}
+                strokeWidth={q.key === 'return' ? 1.8 : 1}
+                strokeScaleEnabled={false}
+              />
+            </Fragment>
+          );
+        })}
     </>
   );
 }
@@ -553,6 +624,7 @@ export function PointSymbolShape({
   tag,
   fs,
   flip,
+  back,
 }: {
   symbol: PointSymbol;
   r: number;
@@ -560,8 +632,10 @@ export function PointSymbolShape({
   tag?: string;
   fs: number;
   /** Значок повёрнут вверх ногами — подпись перевернуть обратно. */ flip?: boolean;
+  /** Обратка отопления — с синим пунктиром по ободку. */ back?: boolean;
 }) {
   const sw = 1.3;
+  const ring = (x: number, y: number, k: number) => back && <Circle x={x} y={y} radius={k} stroke={RETURN_RING} strokeWidth={1.8} dash={[4, 4]} strokeScaleEnabled={false} />;
   const L = (pts: number[], extra: Record<string, unknown> = {}) => <Line points={pts} stroke={color} strokeWidth={sw} strokeScaleEnabled={false} {...extra} />;
   const T = (text: string, y = r, size = fs) => (
     <Text
@@ -719,6 +793,7 @@ export function PointSymbolShape({
         </>
       );
     case 'ac':
+    case 'acOut':
       return (
         <>
           <Rect x={-r * 2} y={0} width={r * 4} height={r} fill="#ffffff" stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
@@ -739,6 +814,7 @@ export function PointSymbolShape({
       return (
         <>
           <Circle x={0} y={r} radius={r} fill="#ffffff" stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
+          {ring(0, r, r)}
           {tag && T(tag, r, fs * 0.85)}
         </>
       );
@@ -747,6 +823,7 @@ export function PointSymbolShape({
         <>
           <Circle x={0} y={0} radius={r * 1.3} fill="#ffffff" stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
           <Circle x={0} y={0} radius={r * 0.95} stroke={color} strokeWidth={sw} strokeScaleEnabled={false} />
+          {ring(0, 0, r * 1.3)}
           {T(tag ?? 'Ст', 0, fs * 0.85)}
         </>
       );

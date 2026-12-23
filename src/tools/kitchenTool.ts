@@ -8,6 +8,7 @@ import { orientCorner } from './furniturePlace';
 import { addFurniture, manualFromCatalog } from '../model/items';
 import { withHostedAppliance } from '../model/kits';
 import { uid } from '../model/factory';
+import { autoFixtures } from '../commands/fixtureActions';
 import { wallOffsets } from '../geometry/walls/joints';
 import type { FurnitureItem, Id, KitchenTier, Point, Variant } from '../model/types';
 import { askChoice, commitVariant, flash, setSelection, useEditor, activeProfile } from '../store/editor';
@@ -140,7 +141,10 @@ export function addKitchenModule(): void {
       flash('Модуль не помещается до конца стены');
       return;
     }
-    commitVariant(`Кухня: ${next.item.name}`, addFurniture(variant(), withHostedAppliance(next.item) ?? [next.item]));
+    const items = withHostedAppliance(next.item) ?? [next.item];
+    const eng = autoFixtures(addFurniture(variant(), items), items.map((x) => x.id));
+    commitVariant(`Кухня: ${next.item.name}`, eng.variant);
+    if (eng.text) flash(eng.text);
     setSelection({ kind: 'furniture', ids: [next.item.id] });
     refreshKitchenPreview();
   };

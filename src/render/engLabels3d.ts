@@ -19,6 +19,8 @@ export interface EngLabel {
 
 /** Ближе этого приборы подписываются одной табличкой, мм. */
 const NEAR = 220;
+/** …если и по высоте рядом: табличка полотенцесушителя не забирает слив под ним. */
+const NEAR_Z = 200;
 
 /** Таблички для видимых точек; room — только этой комнаты. */
 export function engLabels(v: Variant, points: EngPoint[], room?: Point[] | null): EngLabel[] {
@@ -42,7 +44,7 @@ export function engLabels(v: Variant, points: EngPoint[], room?: Point[] | null)
     const z = p.height + (b ? b.z0 + b.h : 40) + 60;
     const ports = portsText(p, String);
     const line = { text: ports ? `${text}, ${ports}` : text, color: SYSTEM_COLORS[pointSystem(p)] };
-    const g = out.find((o) => o.rot === Math.round(pos.rotation) && Math.hypot(o.x - at.x, o.y - at.y) < NEAR);
+    const g = out.find((o) => o.rot === Math.round(pos.rotation) && Math.hypot(o.x - at.x, o.y - at.y) < NEAR && Math.abs(o.z - z) < NEAR_Z);
     if (!g) {
       out.push({ ...at, z, lines: [line], n: 1, rot: Math.round(pos.rotation) });
       continue;

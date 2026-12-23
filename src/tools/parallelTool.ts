@@ -94,7 +94,7 @@ export class ParallelTool implements Tool {
 
   keyDown(e: KeyboardEvent): boolean {
     // B — несущая / перегородка
-    if (this.base && (e.key === 'b' || e.key === 'B' || e.key === 'и' || e.key === 'И')) {
+    if (this.base && (e.key === 'b' || e.key === 'B' || e.code === 'KeyB')) {
       this.kind = this.kind === 'partition' ? 'bearing' : 'partition';
       this.update();
       return true;

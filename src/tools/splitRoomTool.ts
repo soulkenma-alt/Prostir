@@ -74,7 +74,7 @@ export class SplitRoomTool implements Tool {
   abortGesture(): void {}
 
   keyDown(e: KeyboardEvent): boolean {
-    if (e.key === 'b' || e.key === 'B' || e.key === 'и' || e.key === 'И') {
+    if (e.key === 'b' || e.key === 'B' || e.code === 'KeyB') {
       this.kind = this.kind === 'partition' ? 'bearing' : 'partition';
       this.update();
       return true;

@@ -3,7 +3,7 @@
 import { convexOverlap } from '../geometry/furniture/furniture';
 import { iconHalf, type PlanSpot } from '../geometry/eng/planSpots';
 import { pointType } from '../model/engCatalog';
-import { bodyFrom, pointBody } from '../model/pointLook';
+import { bodyFrom, isHosted, pointBody } from '../model/pointLook';
 import { keySlots, planStep, socketsOf } from '../model/socketBlock';
 import { FONT } from './style';
 import type { EngPoint, Id, Point } from '../model/types';
@@ -27,7 +27,7 @@ export type LabelShow = 'full' | 'short' | 'none';
 /** Сколько места от стены занимает сам значок или прибор, мм плана. */
 export function iconDeep(p: EngPoint, scale: number): number {
   const body = pointBody(p);
-  if (body) return bodyFrom(body, !!p.host) + Math.max(body.d, 10 / scale) + 4 / scale;
+  if (body) return bodyFrom(body, isHosted(p)) + Math.max(body.d, 10 / scale) + 4 / scale;
   const sym = pointType(p.type)?.symbol;
   const many = p.type !== 'socketIP' && (socketsOf(p)?.length ?? 1) > 1;
   // номера клавиш стоят над значком — подпись начинается за ними
@@ -61,7 +61,7 @@ export function iconPoly(p: EngPoint, spot: PlanSpot, scale: number): Point[] {
   const body = pointBody(p);
   const sym = pointType(p.type)?.symbol;
   // круглые выводы и свободные приборы — вокруг своей точки, остальные — от стены в комнату
-  const back = body ? -bodyFrom(body, !!p.host) : sym === 'water' || sym === 'output' || !p.host ? 7 / scale : 0;
+  const back = body ? -bodyFrom(body, isHosted(p)) : sym === 'water' || sym === 'output' || !p.host ? 7 / scale : 0;
   return quad(spot.at, u, out, -h, h, -back, iconDeep(p, scale) - 5 / scale);
 }
 

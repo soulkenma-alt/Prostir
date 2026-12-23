@@ -52,6 +52,7 @@ export interface ExportLayers {
   plumbing: boolean;
   heating: boolean;
   radiators: boolean;
+  vent: boolean;
   finish: boolean;
   /** Размеры комнат: длины стен. */
   dimensions: boolean;
@@ -69,6 +70,7 @@ export const EXPORT_LAYER_NAMES: Record<keyof ExportLayers, string> = {
   plumbing: 'Сантехника',
   heating: 'Тёплый пол',
   radiators: 'Отопление (радиаторы, конвекторы)',
+  vent: 'Вентиляция, кондиционер',
   finish: 'Отделка пола (покрытия, перепады)',
   dimensions: 'Размеры комнат (стены)',
   ties: 'Привязки проёмов, коробов, столешниц и точек',
@@ -89,6 +91,7 @@ export function defaultExportLayers(project: Project): ExportLayers {
     plumbing: l.plumbing.visible,
     heating: l.heating.visible,
     radiators: l.radiators?.visible !== false,
+    vent: l.vent?.visible !== false,
     finish: !!l.finish?.visible,
     dimensions: l.dimensions.visible,
     ties: l.dimensions.visible,
@@ -179,11 +182,11 @@ function Scene({ project, derived, scale, o, underlay }: { project: Project; der
           <CountertopsView items={Object.values(v.countertops ?? {})} scale={scale} selectedId={null} dims={ties} unit={settings.unit} marks={false} />
         </Group>
       )}
-      {(L.electric || L.plumbing || L.radiators) && (
+      {(L.electric || L.plumbing || L.radiators || L.vent) && (
         <EngView
           variant={v}
           scale={scale}
-          layers={{ electric: { visible: L.electric }, plumbing: { visible: L.plumbing }, radiators: { visible: L.radiators } }}
+          layers={{ electric: { visible: L.electric }, plumbing: { visible: L.plumbing }, radiators: { visible: L.radiators }, vent: { visible: L.vent } }}
           settings={settings}
           tieDims={ties}
         />

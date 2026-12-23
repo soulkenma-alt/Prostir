@@ -1,4 +1,6 @@
 import { getDerived } from '../geometry/derived';
+import type { PipeOfferState } from '../commands/pipeActions';
+import type { FixtureOfferState } from '../commands/fixtureActions';
 import { fitFullWall } from '../geometry/walls/windowCorner';
 import { profileComputed, resolveProfile, type ResolvedProfile } from '../model/sizeProfiles';
 import { rehostFinishes } from '../model/finishOptions';
@@ -20,6 +22,9 @@ import { seatCounterItems } from '../geometry/kitchen/counterSeat';
 import { syncCountertops } from '../geometry/kitchen/countertopLink';
 import { syncFillers } from '../geometry/kitchen/fillers';
 import { syncRecess } from '../model/recess';
+import { syncSideExit } from '../geometry/eng/sideWall';
+import { syncOnBox } from '../geometry/eng/boxHost';
+import { offOpenings } from '../geometry/eng/openingClash';
 import { syncFixturePoints } from '../geometry/eng/fixturePoints';
 import { ownGeometryChange, shareBaseOpenings, shareGeometry } from '../model/variants';
 import { assignNewToLayer } from '../model/userLayers';
@@ -327,9 +332,9 @@ interface EditorState {
   catalogPinned: boolean;
   catalogWidth: number;
   /** Вкладка каталога «Инженерия»: точки или щиток (группы). */
-  engTab: 'points' | 'groups' | 'heat';
+  engTab: 'points' | 'groups' | 'heat' | 'routes';
   /** Новый тёплый пол: кабель или маты, вся комната или свой контур. */
-  heatTemplate: { kind: 'cable' | 'mat'; mode: 'room' | 'contour' };
+  heatTemplate: { kind: 'cable' | 'mat' | 'water'; mode: 'room' | 'contour' };
   /** Правая панель свёрнута (компьютер). */
   panelCollapsed: boolean;
   /** Своя ширина правой панели, px (0 — по ширине окна); помнит браузер. */
@@ -357,6 +362,8 @@ interface EditorState {
   /** Показ: материалы (цвет, рисунки) или технический вид (без рисунков, ясные контуры, подписи материалов) — ТЗ 29.11 п. 56; модель не меняется. */
   finishView: 'materials' | 'technical';
   view3d: {
+    /** Место, открытое на плане перед 3D (центр и высота видимой области, мм): 3D начинается с него; null — как оставили. */
+    from?: { x: number; y: number; h: number } | null;
     camera: 'persp' | 'iso' | 'top' | 'front' | 'back' | 'left' | 'right' | 'wall';
     /** «Сбросить ракурс» (растёт при каждом нажатии): стандартный вид текущего режима. */
     reset: number;
@@ -367,6 +374,9 @@ interface EditorState {
     open: boolean;
     angle: number;
     hideFronts: boolean;
+    /** У кого открыто / скрыты фасады; null и нет — у всей мебели (ui/view3dOpen.ts). */
+    openFor?: Id[] | null;
+    hideFor?: Id[] | null;
     /** Открыть двери и створки окон. */
     openings?: boolean;
     /** Показать потолок (отделка потолка) при виде снаружи; изнутри комнаты он виден всегда. */
@@ -381,7 +391,7 @@ interface EditorState {
   /** Инженерия: выбранный тип точки, библиотека точек, щиток (группы), параметры новой трассы. */
   pointTemplate: string | null;
   /** «Свой блок…» (розеток, с выключателями): состав для следующих точек, по карточке каталога. */
-  socketTemplate: Record<string, Partial<Pick<EngPoint, 'type' | 'sockets' | 'socketsVertical' | 'power' | 'frame'>>>;
+  socketTemplate: Record<string, Partial<Pick<EngPoint, 'type' | 'sockets' | 'socketsVertical' | 'power' | 'frame' | 'form' | 'size' | 'connection' | 'portSide' | 'ports'>>>;
   routeTemplate: { system: EngSystem | 'auto'; level: RouteLevel; levelHeight: number; closed: boolean; groupId: Id | null; shape: RouteShape };
   /** Окно настроек (⚙) и список проверок (⚠). */
   settingsOpen: boolean;
@@ -415,6 +425,10 @@ interface EditorState {
   finishSection: 'floor' | 'walls' | 'ceiling' | null;
   /** Отмеченные комнаты в «Отделке» (метки) — одна отделка на несколько комнат; справа — что на них положить (11.12.2026). */
   finishMarked: Id[];
+  /** Предложенные розетки и выводы — ждут «Поставить» (вне истории). */
+  fixtureOffer: FixtureOfferState | null;
+  /** Предложенные трубы — ждут «Проложить» (вне истории). */
+  pipeOffer: PipeOfferState | null;
   /** «Отделка»: сторона стены, выбранная «Выбором поверхности» (панель стены открывается на ней). */
   wallSide: { wallId: Id; side: 'min' | 'max' } | null;
   /** «Отделка»: сторону стены открыли из комнаты — «← К комнате» возвращает к ней (точка метки). */
@@ -507,7 +521,7 @@ export const useEditor = create<EditorState>(() => {
     socketTemplate: {},
     routeTemplate: { system: 'auto', level: 'ceiling', levelHeight: 1000, closed: false, groupId: null, shape: 'line' },
     settingsOpen: false,
-    startOpen: false,
+    startOpen: true,
     exportOpen: false,
     backupsOpen: false,
     warningsOpen: false,
@@ -522,6 +536,8 @@ export const useEditor = create<EditorState>(() => {
     floorOpen: null,
     finishSection: null,
     finishMarked: [],
+    fixtureOffer: null,
+    pipeOffer: null,
     wallSide: null,
     finishBack: null,
     estimateOpen: false,
@@ -613,6 +629,7 @@ export function commitVariant(label: string, v: Variant, coalesceKey?: string): 
   // встроенная техника стоит в нишах своих шкафов
   // несущие стены и короба разносятся по вариантам ниже (shareGeometry); перегородки, границы, проёмы — свои у варианта
   const prev = getActiveVariant(base);
+  const settled = (x: Variant) => offOpenings(syncOnBox(x), prev);
   // холодильник внутри обрамления без привязки (обрамление поставили поверх) — в нишу, дальше подгонка
   // стол-подоконник и шторы — за своим окном
   // мойка и варочная панель — по фактической столешнице (иначе грани совпадают и в 3D мерцают)
@@ -621,7 +638,10 @@ export function commitVariant(label: string, v: Variant, coalesceKey?: string): 
   const fitted = fitFullWall(moved, getDerived(moved).geom);
   // вода и слив — за своей ванной, раковиной, унитазом
   // утопленный в стену шкаф счётчика — по толщине своей стены
-  let next = syncRecess(syncFixturePoints(prev, syncMounted(syncWindowLinked(prev, seatCounterItems(syncCountertops(prev, syncFillers(prev, syncHosted(fitFridgeHousings(captureFridges(fitted)))), uid))))));
+  // светильник, розетка, которых накрыл новый или передвинутый проём, — рядом с ним; люк — за своим коробом
+  let next = syncRecess(
+    settled(syncFixturePoints(prev, syncMounted(syncWindowLinked(prev, seatCounterItems(syncCountertops(prev, syncFillers(prev, syncHosted(fitFridgeHousings(captureFridges(fitted)))), uid)))))),
+  );
   if (prev.walls !== next.walls || prev.nodes !== next.nodes) {
     // разделение — название у большей части, объединение — у большей из прежних комнат
     next = relabelAfterEdit(prev, next);
@@ -633,6 +653,8 @@ export function commitVariant(label: string, v: Variant, coalesceKey?: string): 
       flash(`Стена проходит через мебель: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' …' : ''}`);
     }
   }
+  // трубы вбок — до своей боковой стены
+  next = syncSideExit(next);
   const final = ensureZoneLabels(ensureRoomLabels(recenterLabels(next)));
   // исходная планировка защищена: свои перегородки, границы и проёмы меняются только в режиме корректировки
   if (base.baselineVariantId === prev.id && !s.baselineEdit) {
@@ -677,7 +699,10 @@ export function commitUnderlay(label: string, u: Underlay | null, coalesceKey?: 
 /** Живой предпросмотр (перетаскивание) без записи в историю. */
 export function previewVariant(v: Variant): void {
   const s = get();
-  set({ previewBase: s.previewBase ?? s.project, project: replaceActiveVariant(s.project, syncFixturePoints(getActiveVariant(s.previewBase ?? s.project), seatCounterItems(syncHosted(fitFridgeHousings(v))))) });
+  set({
+    previewBase: s.previewBase ?? s.project,
+    project: replaceActiveVariant(s.project, syncOnBox(syncFixturePoints(getActiveVariant(s.previewBase ?? s.project), seatCounterItems(syncHosted(fitFridgeHousings(v)))))),
+  });
 }
 
 export function previewUnderlay(u: Underlay | null): void {
@@ -758,6 +783,8 @@ export function loadProject(loaded: Project): void {
     newWall: { kind: 'bearing', thickness: p.settings.defaultThickness.bearing },
     needsFit: true,
     baselineEdit: false,
+    fixtureOffer: null,
+    pipeOffer: null,
   });
 }
 
@@ -886,7 +913,16 @@ export function centerOn(p: Point, minScale = 0.12): void {
 /** Поля «Весь план»: сверху — ряд кнопок у угла чертежа, стены под них не заходят. */
 const FIT = { top: 64, side: 32, bottom: 32 };
 
-export function fitScale(): { scale: number; cx: number; cy: number } | null {
+/** Сколько слева закрыто каталогом, который лежит поверх чертежа (не закреплён рядом), px. */
+export function coveredLeft(): number {
+  const st = get();
+  const phone = typeof window === 'undefined' || window.innerWidth <= 760;
+  const over = !phone && st.catalog && !st.catalogPinned ? st.catalogWidth : 0;
+  // на узком окне каталог занимает почти весь чертёж — вписывать в щель незачем
+  return st.viewSize.w - over >= 400 ? over : 0;
+}
+
+export function fitScale(left = 0): { scale: number; cx: number; cy: number } | null {
   const s = get();
   const v = getActiveVariant(s.project);
   const pts: Point[] = Object.values(v.nodes).map((n) => ({ x: n.x, y: n.y }));
@@ -899,7 +935,7 @@ export function fitScale(): { scale: number; cx: number; cy: number } | null {
   const b = bounds(pts);
   const bw = Math.max(b.maxX - b.minX, 1000) + 2 * t;
   const bh = Math.max(b.maxY - b.minY, 1000) + 2 * t;
-  const scale = Math.min((w - 2 * FIT.side) / bw, (h - FIT.top - FIT.bottom) / bh);
+  const scale = Math.min((w - left - 2 * FIT.side) / bw, (h - FIT.top - FIT.bottom) / bh);
   return { scale: Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale)), cx: (b.minX + b.maxX) / 2, cy: (b.minY + b.maxY) / 2 };
 }
 
@@ -911,8 +947,9 @@ export function zoomStep(dir: 1 | -1): void {
 
 export function fitView(): void {
   const { w, h } = get().viewSize;
-  const f = fitScale();
-  set({ view: f ? { scale: f.scale, x: w / 2 - f.cx * f.scale, y: (h + FIT.top - FIT.bottom) / 2 - f.cy * f.scale } : { scale: 0.1, x: w / 2 - 300, y: h / 2 - 200 } });
+  const left = coveredLeft();
+  const f = fitScale(left);
+  set({ view: f ? { scale: f.scale, x: (w + left) / 2 - f.cx * f.scale, y: (h + FIT.top - FIT.bottom) / 2 - f.cy * f.scale } : { scale: 0.1, x: w / 2 - 300, y: h / 2 - 200 } });
 }
 
 /** Профиль размеров новых кухонных модулей из настроек проекта (model/sizeProfiles.ts). */

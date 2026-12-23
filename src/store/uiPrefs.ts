@@ -1,4 +1,4 @@
-// Удобства интерфейса, которые помнит браузер (не проект): последняя категория каталога, закрепление, ширина, свёрнутая панель.
+// Удобства интерфейса, которые помнит браузер (не проект; вид окон — только до перезагрузки страницы): последняя категория каталога, закрепление, ширина, свёрнутая панель.
 // Хранилище может быть недоступно (приватное окно, file://) — тогда просто значения по умолчанию.
 
 /** Категории полосы слева. «Отделка»: finish — «Материалы», f* — остальные разделы бокового меню отделки. */
@@ -32,8 +32,7 @@ export interface UiPrefs {
   /** Каталог мебели (ТЗ v2 §4): представление и раскрытые ветки (id узлов дерева). */
   catalogView?: 'rooms' | 'types';
   catalogOpen?: string[];
-  /** Каталог страницами: открытое помещение / тип (нет — первый экран) и выбранный раздел у каждого узла. */
-  catalogPage?: string;
+  /** Каталог страницами: выбранный раздел у каждого узла. */
   catalogSel?: Record<string, string>;
   /** Инженерия: раскрытые группы меню (ТЗ v2 §11). */
   engOpen?: string[];
@@ -65,6 +64,9 @@ const DEFAULTS: UiPrefs = {
   tourOffered: false,
 };
 
+/** Что остаётся после перезагрузки страницы: личные настройки, цвета, избранное и пройденные уроки. Вид окон и меню — с начала (23.12.2026). */
+const PERSONAL: readonly (keyof UiPrefs)[] = ['advanced', 'lessonsDone', 'tourOffered', 'startScreen', 'favMaterials', 'recentColors', 'myColors', 'autoFixtures'];
+
 export function loadPrefs(): UiPrefs {
   try {
     const raw = localStorage.getItem(KEY);
@@ -90,3 +92,17 @@ export function savePrefs(patch: Partial<UiPrefs>): void {
     /* без хранилища — не помним */
   }
 }
+
+/** Начальный вид: каталоги закрыты и не закреплены, панели обычной ширины, разделы меню — как при первом запуске. */
+export function resetView(): void {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    const old = JSON.parse(raw) as Partial<UiPrefs>;
+    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(PERSONAL.filter((k) => old[k] !== undefined).map((k) => [k, old[k]]))));
+  } catch {
+    /* без хранилища — и так с начала */
+  }
+}
+// один раз на загрузку страницы, до того как вид прочитают стор и каталоги
+resetView();

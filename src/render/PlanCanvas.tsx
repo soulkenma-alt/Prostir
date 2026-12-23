@@ -19,6 +19,8 @@ import { EngView, engLabelFit, pointRoom } from './EngView';
 import { planSpots } from '../geometry/eng/planSpots';
 import { boxPolygon } from '../geometry/walls/boxes';
 import { footprint } from '../geometry/furniture/furniture';
+import { offerKey, offerOf } from '../commands/fixtureActions';
+import { pipesOffered } from '../commands/pipeActions';
 import { WarningsView } from './WarningsView';
 import { BlockersView } from './BlockersView';
 import { RebuildFurnitureView, RebuildView } from './RebuildView';
@@ -31,7 +33,7 @@ import { canvasMembers } from '../commands/floorActions';
 import { roomAt } from '../geometry/walls/rooms';
 import { dist, midpoint } from '../geometry/vec';
 import { getActiveVariant } from '../model/factory';
-import type { Point } from '../model/types';
+import type { Point, Project } from '../model/types';
 import { cancelPreview, fitView, panBy, screenToWorld, useEditor, zoomAt } from '../store/editor';
 import { currentTool, switchTool } from '../tools';
 import type { ToolPointer } from '../tools/types';
@@ -71,6 +73,9 @@ const LONG_PRESS_MS = 550;
 const HOLD_MS = 400;
 const DOUBLE_TAP_MS = 350;
 
+/** Предложение видно и при скрытых слоях инженерии. */
+const OFFER_LAYERS = (l: Project['layers']): Project['layers'] => Object.fromEntries(Object.entries(l).map(([k, x]) => [k, { ...x, visible: true }])) as Project['layers'];
+
 export function PlanCanvas() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -92,6 +97,12 @@ export function PlanCanvas() {
   const variant = getActiveVariant(project);
   const derived = getDerived(variant, project.settings.roomSort);
   const { layers, settings, underlay } = project;
+  // предложенные розетки и выводы — бледным, пока не нажато «Поставить»
+  const fixtureOffer = useEditor((s) => (s.workspace === 'design' && !s.kitchenWizard && !s.kitchenBuild ? s.fixtureOffer : null));
+  const offered = offerOf(variant, fixtureOffer)?.added.filter((q) => !fixtureOffer!.skip.includes(offerKey(q))) ?? [];
+  // предложенные трубы — пока не нажато «Проложить»
+  const pipeOffer = useEditor((s) => (s.workspace === 'design' && !s.kitchenWizard && !s.kitchenBuild ? s.pipeOffer : null));
+  const pipes = useMemo(() => pipesOffered(variant, pipeOffer), [variant, pipeOffer]);
 
   const gesture = useRef({
     pointers: new Map<number, Point>(),
@@ -394,7 +405,9 @@ export function PlanCanvas() {
   const selectedRoomKey = selection.kind === 'room' ? (roomAt(derived.rooms, selection.point)?.key ?? null) : null;
   const openings = Object.values(variant.openings);
   // объекты скрытых своих слоёв не рисуются
-  const vis = visibleVariant(variant, project);
+  const shown = visibleVariant(variant, project);
+  // предложены трубы — прежние, которые они заменят, не показываем
+  const vis = pipes ? { ...shown, routes: Object.fromEntries(Object.keys(shown.routes).flatMap((id) => (pipes.next.routes[id] ? [[id, pipes.next.routes[id]]] : []))) } : shown;
   // предпросмотр пересчёта столешницы по модулям — новый контур призраком
   const rebuildCt = ctRebuildId ? variant.countertops?.[ctRebuildId] : undefined;
   const rebuildPreview = rebuildCt
@@ -485,7 +498,16 @@ export function PlanCanvas() {
                   fill={settings.roomFill === 'white' ? '#ffffff' : undefined}
                 />
               )}
-              {layers.finish?.visible && !designSpace && <FinishView variant={vis} project={project} scale={view.scale} focusId={floorFocus} technical={finishView === 'technical'} selectedAt={selection.kind === 'room' ? selection.point : null} />}
+              {layers.finish?.visible && !designSpace && (
+                <FinishView
+                  variant={vis}
+                  project={project}
+                  scale={view.scale}
+                  focusId={floorFocus}
+                  technical={finishView === 'technical'}
+                  selectedAt={selection.kind === 'room' ? selection.point : null}
+                />
+              )}
               {/* подсветка выбранной/наведённой комнаты — поверх покрытия пола, иначе её не видно */}
               {layers.rooms.visible && layers.finish?.visible && (
                 <RoomFills rooms={derived.rooms} selectedKey={selectedRoomKey} hoverKey={hover?.kind === 'room' ? hover.key : null} part="highlight" />
@@ -522,13 +544,7 @@ export function PlanCanvas() {
                 />
               )}
               {layers.furniture.visible && (
-                <FurnitureView
-                  items={belowCt}
-                  scale={view.scale}
-                  selectedIds={selectedFurniture}
-                  hoverId={hover?.kind === 'furniture' ? hover.id : null}
-                  showOpening={settings.showFurnitureOpening}
-                />
+                <FurnitureView items={belowCt} scale={view.scale} selectedIds={selectedFurniture} hoverId={hover?.kind === 'furniture' ? hover.id : null} showOpening={settings.showFurnitureOpening} />
               )}
               {layers.furniture.visible && (
                 <CountertopsView
@@ -559,6 +575,19 @@ export function PlanCanvas() {
                 hoverId={hover?.kind === 'point' || hover?.kind === 'route' ? hover.id : null}
                 tieDims={dimAll}
               />
+              {pipes && (
+                <EngView
+                  offer
+                  variant={{ ...variant, points: {}, routes: Object.fromEntries(pipes.routes.map((r) => [r.id, r])) }}
+                  scale={view.scale}
+                  layers={OFFER_LAYERS(layers)}
+                  settings={settings}
+                  routeLabels={false}
+                />
+              )}
+              {offered.length > 0 && (
+                <EngView offer variant={{ ...variant, points: Object.fromEntries(offered.map((q) => [q.id, q])), routes: {} }} scale={view.scale} layers={OFFER_LAYERS(layers)} settings={settings} />
+              )}
               {overlay.previewPoints && (
                 <Group opacity={0.6}>
                   <EngView
@@ -575,7 +604,9 @@ export function PlanCanvas() {
               {roomDiagonals && selectedRoom && layers.dimensions.visible && <RoomDiagonals room={selectedRoom} scale={view.scale} unit={settings.unit} />}
               {layers.walls.visible && dimBoxes.length > 0 && <BoxDims boxes={dimBoxes} scale={view.scale} unit={settings.unit} />}
               {layers.walls.visible && dimOpenings.length > 0 && <OpeningDims openings={dimOpenings} derived={derived} scale={view.scale} unit={settings.unit} />}
-              {layers.rooms.visible && settings.showLevels !== false && <LevelsView variant={variant} scale={view.scale} editRoom={tool === 'select' && designSpace && !layers.walls.locked ? selectedRoomKey : null} />}
+              {layers.rooms.visible && settings.showLevels !== false && (
+                <LevelsView variant={variant} scale={view.scale} editRoom={tool === 'select' && designSpace && !layers.walls.locked ? selectedRoomKey : null} />
+              )}
               {layers.rooms.visible && (
                 <RoomLabels
                   compact

@@ -22,7 +22,7 @@ export const EXPORT_PRESETS: { id: ExportPreset; name: string; hint: string }[] 
 
 /** Набор одной кнопкой: слои, цвета комнат, бледная мебель. */
 export function presetOptions(p: ExportPreset): Pick<PngOptions, 'layers' | 'roomColors' | 'fade'> {
-  const none: ExportLayers = { underlay: false, walls: true, roomFill: false, roomLabels: false, furniture: false, countertops: false, electric: false, plumbing: false, heating: false, radiators: false, finish: false, dimensions: false, ties: false };
+  const none: ExportLayers = { underlay: false, walls: true, roomFill: false, roomLabels: false, furniture: false, countertops: false, electric: false, plumbing: false, heating: false, radiators: false, vent: false, finish: false, dimensions: false, ties: false };
   switch (p) {
     case 'measure':
       return { layers: { ...none, roomFill: true, roomLabels: true, dimensions: true, ties: true }, roomColors: 'white', fade: undefined };

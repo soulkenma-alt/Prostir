@@ -1,5 +1,7 @@
+import { Fragment } from 'react';
 import { Circle, Group, Line, Rect, Shape, Text } from 'react-konva';
 import { heatLabel, heatLabelPoint, heatLayout } from '../geometry/eng/heating';
+import { SYSTEM_COLORS, RETURN_RING } from '../model/engCatalog';
 import { pointPos } from '../model/eng';
 import type { Id, Point, Variant } from '../model/types';
 import { COLORS, FONT, flat } from './style';
@@ -52,13 +54,19 @@ export function HeatView({ variant, scale, selectedId, hoverId }: { variant: Var
         return (
           <Group key={z.id}>
             <Area polys={L.area.polys} stroke={sel ? COLORS.selection : z.id === hoverId ? COLORS.hover : HEAT} width={sel ? 2 : 1} dash={sel ? undefined : [6, 4]} />
+            {L.leads.map((l, i) => (
+              <Fragment key={`l${i}`}>
+                <Line points={flat(l.points)} stroke={SYSTEM_COLORS.heat} strokeWidth={1.6} dash={l.line === 'return' ? [8, 8] : [8, 4]} strokeScaleEnabled={false} lineJoin="round" />
+                {l.line === 'return' && <Line points={flat(l.points)} stroke={RETURN_RING} strokeWidth={1.6} dash={[8, 8]} dashOffset={8} strokeScaleEnabled={false} lineJoin="round" />}
+              </Fragment>
+            ))}
             {L.paths.map((p, i) => (
-              <Line key={i} points={flat(p)} stroke={HEAT} strokeWidth={1} opacity={0.85} strokeScaleEnabled={false} lineJoin="round" />
+              <Line key={i} points={flat(p)} stroke={z.kind === 'water' ? SYSTEM_COLORS.heat : HEAT} strokeWidth={1} opacity={0.85} strokeScaleEnabled={false} lineJoin="round" />
             ))}
             {L.mats.map((m, i) => (
               <Line key={`m${i}`} points={flat(m)} closed fill={MAT_FILL} stroke={HEAT} strokeWidth={1} strokeScaleEnabled={false} />
             ))}
-            {L.start && tp && <Line points={[L.start.x, L.start.y, tp.x, tp.y]} stroke={HEAT} strokeWidth={1.5} dash={[8, 4]} strokeScaleEnabled={false} />}
+            {L.start && tp && z.kind !== 'water' && <Line points={[L.start.x, L.start.y, tp.x, tp.y]} stroke={HEAT} strokeWidth={1.5} dash={[8, 4]} strokeScaleEnabled={false} />}
             {L.sensor && tp && <Line points={[L.sensor.x, L.sensor.y, tp.x, tp.y]} stroke={COLORS.dimText} strokeWidth={1} dash={[2, 3]} strokeScaleEnabled={false} />}
             {L.start && <Circle x={L.start.x} y={L.start.y} radius={3.5 / scale} fill={HEAT} />}
             {L.sensor && (
@@ -68,7 +76,18 @@ export function HeatView({ variant, scale, selectedId, hoverId }: { variant: Var
               </Group>
             )}
             <Group x={c.x} y={c.y}>
-              <Rect x={-tw / 2 / scale - 3 / scale} y={-9 / scale} width={tw / scale + 6 / scale} height={18 / scale} fill="#ffffff" opacity={0.85} cornerRadius={4 / scale} stroke={sel ? COLORS.selection : undefined} strokeWidth={1} strokeScaleEnabled={false} />
+              <Rect
+                x={-tw / 2 / scale - 3 / scale}
+                y={-9 / scale}
+                width={tw / scale + 6 / scale}
+                height={18 / scale}
+                fill="#ffffff"
+                opacity={0.85}
+                cornerRadius={4 / scale}
+                stroke={sel ? COLORS.selection : undefined}
+                strokeWidth={1}
+                strokeScaleEnabled={false}
+              />
               <Text x={-tw / 2 / scale} y={-fs / 2} width={tw / scale} align="center" text={text} fontSize={fs} fontFamily={FONT} fill={HEAT} fontStyle="bold" />
             </Group>
           </Group>

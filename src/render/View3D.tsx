@@ -36,7 +36,8 @@ import { visibleVariant } from '../model/userLayers';
 import { materialRoughness, materialTexture } from './textures';
 import { finishTexture } from './finishTextures';
 import type { Selection } from '../store/editor';
-import { setSelection, useEditor } from '../store/editor';
+import { flash, setSelection, useEditor } from '../store/editor';
+import { pipesOffered } from '../commands/pipeActions';
 import { brushPick, stopBrush } from '../commands/brushActions';
 
 export type CameraView = 'persp' | 'iso' | 'top' | 'front' | 'back' | 'left' | 'right' | 'wall';
@@ -124,6 +125,8 @@ function toSelection(p: SolidPick): Selection {
 export interface Open3D {
   open: boolean;
   openings?: boolean;
+  openFor?: string[] | null;
+  hideFor?: string[] | null;
   ceiling?: boolean;
   angle: number;
   hideFronts: boolean;
@@ -138,6 +141,7 @@ export function View3D({
   reset = 0,
   wallId = null,
   engNames = true,
+  from = null,
 }: {
   camera: CameraView;
   walls: WallMode;
@@ -147,6 +151,8 @@ export function View3D({
   reset?: number;
   wallId?: Id | null;
   engNames?: boolean;
+  /** Пришли с плана: на что смотрели там (стор `view3d.from`). */
+  from?: { x: number; y: number; h: number } | null;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const ctx = useRef<{
@@ -306,7 +312,11 @@ export function View3D({
       else if (pick.kind === 'room') {
         const room = roomAt(getDerived(getActiveVariant(useEditor.getState().project)).rooms, pick.point);
         setSelection(room ? { kind: 'room', point: room.labelPoint } : { kind: 'none' });
-      } else setSelection(toSelection(pick));
+      } else {
+        setSelection(toSelection(pick));
+        const f = pick.kind === 'furniture' && pick.cord ? getActiveVariant(useEditor.getState().project).furniture[pick.id] : undefined;
+        if (f) flash(`Шнур питания: ${f.name}`);
+      }
     };
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('pointerup', onUp);
@@ -331,7 +341,10 @@ export function View3D({
   // сцена из данных — двумя частями (14.12.2026): квартира (стены, проёмы, пол, отделка, инженерия) и мебель.
   // «Двери и окна» перестраивают только квартиру, «Дверцы мебели» и угол — только мебель; щелчок по предмету — ничего
   // (подсветка перекрашивает готовые детали). Раньше любое из этого перестраивало всю сцену — 3D подвисало.
-  const vis = useMemo(() => visibleVariant(v, project), [v, project.userLayers]);
+  // предложенные трубы видны и здесь: иначе «Показать, как провести трубы» в 3D ничего не меняло (23.12.2026)
+  const pipeOffer = useEditor((s) => (s.workspace === 'design' && !s.kitchenWizard && !s.kitchenBuild ? s.pipeOffer : null));
+  const shownV = useMemo(() => pipesOffered(v, pipeOffer)?.next ?? v, [v, pipeOffer]);
+  const vis = useMemo(() => visibleVariant(shownV, project), [shownV, project.userLayers]);
   // в «Проектировании» отделка (пол, стены, потолок) не показывается — только в «Отделке» (11.12.2026)
   const design = useEditor((s) => s.workspace) === 'design';
   const layers = useMemo(() => (design && project.layers.finish ? { ...project.layers, finish: { ...project.layers.finish, visible: false } } : project.layers), [design, project.layers]);
@@ -350,13 +363,16 @@ export function View3D({
     );
     c.dirty = true;
   }, [vis, layers, room, engNames]);
-  // открыть / без фасадов — у выбранной мебели, а если ничего не выбрано — у всей; выбор важен, только когда что-то открыто
+  // у кого открыто / без фасадов — запомнено при нажатии кнопки (ui/view3dOpen.ts), выбор на это не влияет
   const selIds = selection.kind === 'furniture' ? selection.ids : [];
-  const openIds = (open.open || open.hideFronts) && selIds.length ? selIds.join(',') : '';
+  const openIds = open.open ? (open.openFor?.join(',') ?? '') : '';
+  const hideIds = open.hideFronts ? (open.hideFor?.join(',') ?? '') : '';
   // сифон, шланги, трубы под мойкой — только у выбранного шкафа с мойкой
   const serviceIds = selIds.filter((id) => !!(v.furniture[id] && cabinetOf(v.furniture[id])?.sink)).join(',');
   // угол двигают ползунком — сцену мебели догоняет отложенно, ползунок не залипает
-  const angle = useDeferredValue(open.open ? open.angle : 0);
+  // (сама кнопка срабатывает сразу)
+  const slid = useDeferredValue(open.angle);
+  const angle = open.open ? slid : 0;
   const rest3 = useMemo(
     () => buildScene(vis, project.settings, { layers, materials: { materials: project.materials }, openings: !!open.openings, part: 'rest' }),
     [vis, project.settings, layers, project.materials, open.openings],
@@ -366,11 +382,17 @@ export function View3D({
       buildScene(vis, project.settings, {
         layers,
         materials: { materials: project.materials },
-        open: { doorAngle: angle, drawers: angle > 0 ? 1 : 0, hideFronts: open.hideFronts, ...(openIds ? { ids: new Set(openIds.split(',')) } : {}) },
+        open: {
+          doorAngle: angle,
+          drawers: angle > 0 ? 1 : 0,
+          hideFronts: open.hideFronts,
+          ...(openIds ? { ids: new Set(openIds.split(',')) } : {}),
+          ...(hideIds ? { hideIds: new Set(hideIds.split(',')) } : {}),
+        },
         ...(serviceIds ? { service: new Set(serviceIds.split(',')) } : {}),
         part: 'furniture',
       }),
-    [vis, project.settings, layers, project.materials, angle, open.hideFronts, openIds, serviceIds],
+    [vis, project.settings, layers, project.materials, angle, open.hideFronts, openIds, hideIds, serviceIds],
   );
   // «Выбранная комната»: остальная квартира временно скрыта (проект не меняется)
   const roomKey = room ? room.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';') : '';
@@ -513,6 +535,11 @@ export function View3D({
     mem.view = cameraView;
     mem.reset = reset;
 
+    // пришли с плана — смотрим на то же место: верх плана — вдали; один раз, дальше камера сама по себе
+    const plan = fresh && from && from !== usedFrom && !inner && !rf && !objectFocus && (cameraView === 'persp' || cameraView === 'iso' || cameraView === 'top') ? from : null;
+    if (fresh) usedFrom = from ?? null;
+    if (plan) mem.persp = mem.iso = undefined;
+
     const cx = ((b.minX + b.maxX) / 2) * M;
     const cz = ((b.minY + b.maxY) / 2) * M;
     const cy = ((b.minZ + b.maxZ) / 2) * M;
@@ -577,6 +604,18 @@ export function View3D({
       if (facing && cameraView !== 'top') near = Math.max(0, dist - size / 2 - 0.3);
     }
 
+    if (plan) {
+      const y = cameraView === 'top' ? 0 : Math.min(cy, 1);
+      // весь план на экране — вся квартира в кадре; приблизили — тот же кусок
+      const all = plan.h * M >= (b.maxY - b.minY) * M && plan.h * aspect * M >= (b.maxX - b.minX) * M;
+      if (!all) {
+        target = new THREE.Vector3(plan.x * M, y, plan.y * M);
+        // не ближе 2,8 м: камера — выше стен, ближняя стена не загораживает
+        dist = Math.max(2.8, Math.min(dist, (plan.h * M) / perspFrameHeight(1, c.persp.fov)));
+        half = Math.min(half, (plan.h * M) / 2);
+      }
+      if (cameraView === 'persp') dir = PLAN_DIR;
+    }
     if (cam === c.ortho) {
       c.ortho.top = half;
       c.ortho.bottom = -half;
@@ -611,6 +650,10 @@ export function View3D({
 /** Ракурс камеры режима: положение, центр вращения, масштаб (у изометрии). */
 /** Ракурсы последнего 3D — переживают уход в 2D / развёртку и смену рабочего пространства. */
 let kept: { frame: string; view: CameraView | null; persp?: CamSnap; iso?: CamSnap } | null = null;
+/** С какого места плана 3D уже начиналось. */
+let usedFrom: { x: number; y: number; h: number } | null = null;
+/** Начало с плана: сверху и чуть с нижней его стороны — как лежит план. */
+const PLAN_DIR: Vec3 = [0, 1, 0.6];
 
 interface CamSnap {
   pos: THREE.Vector3;

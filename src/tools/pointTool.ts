@@ -7,11 +7,13 @@ import { pointType, systemLayer } from '../model/engCatalog';
 import { addPoints, hostOnWall, makePoint, pointPos, wallHostAt } from '../model/eng';
 import { nicheOf, seatInNiche } from '../model/pointNiche';
 import { recessedByDefault } from '../model/recess';
-import { edgeName, edgeRise, type SizedPoint } from '../model/pointSize';
+import { nearBoxSide } from '../geometry/eng/boxHost';
+import { edgeName, edgeRise, pointBox, type SizedPoint } from '../model/pointSize';
 import { cleanFrame, pointName, socketsOf } from '../model/socketBlock';
 import { formatLength } from '../model/units';
 import type { EngPoint, Id, Point, Variant, WallHost } from '../model/types';
 import { commitVariant, flash, setSelection, useEditor } from '../store/editor';
+import { besideOpening } from '../geometry/eng/openingClash';
 import { AlignSnapper } from './align';
 import { setOverlay, setStatus, tolerance, variant } from './helpers';
 import type { Tool, ToolPointer } from './types';
@@ -21,6 +23,7 @@ export interface PointPlacement {
   rotation: number;
   host: WallHost | null;
   height: number;
+  onBox?: EngPoint['onBox'];
   reason: string;
   guides?: { from: Point; to: Point }[];
   targets?: Point[];
@@ -38,6 +41,13 @@ export function placePoint(v: Variant, type: string, e: ToolPointer, align: Alig
   const t = pointType(type);
   const free = e.alt || useEditor.getState().freeMove;
   const h = (at: Point) => (keepHeight !== undefined ? { height: keepHeight, reason: '' } : contextHeight(v, type, at, st));
+  if (type === 'hatch') {
+    // люк ставят и на зашитый короб — смотря что ближе, стена или короб
+    const tol = keepHeight !== undefined ? 3000 : Math.max(tolerance(e, 30), 600);
+    const side = nearBoxSide(v, e.world, pointBox({ type, ...shape }).w, tol);
+    const wall = side && wallHostAt(v, e.world, tol);
+    if (side && (!wall || side.d <= wall.d)) return { pos: side.pos, rotation: side.rotation, host: null, onBox: side.onBox, ...h(side.pos), reason: 'на коробе' };
+  }
   if (t?.mount === 'wall') {
     if (SWITCHES.has(type) && st.snapObjects && !free) {
       const tol = tolerance(e, 14);
@@ -90,10 +100,20 @@ export function placePoint(v: Variant, type: string, e: ToolPointer, align: Alig
         else d = e2 - Math.max(0, st.snapGrid ? Math.round(e2 / 10) * 10 : e2);
         host = hostOnWall(v, { ...host, offset: host.offset + d });
       }
+      // не поверх окна или двери — рядом с ними (Alt — где угодно)
+      const aside =
+        free || inNiche ? null : besideOpening(v, { ...shape, type, host, height: tall }, pointTieDims(v, { ...makePoint(type, hit.pos, 0, host, tall, false), ...shape, host, height: tall }));
+      if (aside) [host, guide, target] = [aside, null, null];
       const pp = pointPos(v, makePoint(type, hit.pos, 0, host, 0, false));
       const at = { x: pp.x, y: pp.y };
       const by = h(at);
-      return { pos: at, rotation: pp.rotation, host, ...(inNiche ? { height: tall - rise, reason: 'в нише' } : under != null ? { height: tall - rise, reason: 'под подоконником' } : by), ...(guide && target ? { guides: [guide], targets: [target] } : {}) };
+      return {
+        pos: at,
+        rotation: pp.rotation,
+        host,
+        ...(inNiche ? { height: tall - rise, reason: 'в нише' } : under != null ? { height: tall - rise, reason: 'под подоконником' } : by),
+        ...(guide && target ? { guides: [guide], targets: [target] } : {}),
+      };
     }
   }
   // свободная точка: выравнивание по другим свободным точкам и центру комнаты
@@ -124,7 +144,7 @@ function newShape(type: string): Partial<EngPoint> {
 
 /** Точка из каталога; «Свой блок розеток» — с составом, собранным в панели инструмента. */
 const newPoint = (type: string, pl: PointPlacement): EngPoint => {
-  const p = { ...makePoint(type, pl.pos, pl.rotation, pl.host, pl.height, true), ...newShape(type), ...(recessedByDefault(type) ? { recess: 0 } : {}) };
+  const p = { ...makePoint(type, pl.pos, pl.rotation, pl.host, pl.height, true), ...newShape(type), ...(recessedByDefault(type) ? { recess: 0 } : {}), ...(pl.onBox ? { onBox: pl.onBox } : {}) };
   // высота по месту — до низа или верха прибора (настройка)
   return { ...p, height: pl.height + edgeRise(p, useEditor.getState().project.settings.heightFrom) };
 };
@@ -201,7 +221,12 @@ export class PointTool implements Tool {
       this.ghost && pl
         ? {
             previewPoints: [this.ghost],
-            labels: [{ at: { x: pl.pos.x, y: pl.pos.y }, text: `${formatLength(pl.height, unit)} до ${edgeName(this.ghost, useEditor.getState().project.settings.heightFrom)}${pl.reason ? ` — ${pl.reason}` : ''}` }],
+            labels: [
+              {
+                at: { x: pl.pos.x, y: pl.pos.y },
+                text: `${formatLength(pl.height, unit)} до ${edgeName(this.ghost, useEditor.getState().project.settings.heightFrom)}${pl.reason ? ` — ${pl.reason}` : ''}`,
+              },
+            ],
             alignGuides: pl.guides,
             alignTargets: pl.targets,
             dims: pl.host ? undefined : freeDims(variant(), pl.pos, unit),
