@@ -1,5 +1,5 @@
 // Действия с тёплым полом: зона по комнате или по контуру, правка параметров, удаление.
-import { defaultHeatPower, HEAT_DEFAULTS, heatRoom } from '../geometry/eng/heating';
+import { defaultHeatPower, HEAT_DEFAULTS, heatRoom, WATER } from '../geometry/eng/heating';
 import { addGroup, updateGroup } from '../model/eng';
 import { getActiveVariant, uid } from '../model/factory';
 import type { HeatZone, Id, Point, Variant } from '../model/types';
@@ -35,7 +35,7 @@ export function addHeatZone(at: Point, contour?: Point[]): Id | null {
     at,
     ...HEAT_DEFAULTS,
     kind: t.kind,
-    power: defaultHeatPower(room.type),
+    power: t.kind === 'water' ? WATER.power : defaultHeatPower(room.type),
     ...(contour ? { contour } : {}),
     ...(thermo ? { thermostatId: thermo.id, ...(thermo.groupId ? { groupId: thermo.groupId } : {}) } : {}),
   };
@@ -53,6 +53,20 @@ export function updateHeatZone(id: Id, patch: Partial<HeatZone>, label = 'Тёп
   // undefined в патче — поле убрать (своё значение → «авто»)
   for (const k of Object.keys(patch) as (keyof HeatZone)[]) if (patch[k] === undefined) delete next[k];
   commitVariant(label, withZones(variant, { ...variant.heating, [id]: next }));
+}
+
+/** Кабель, маты или вода: мощность на м² у них разная — обычная для нового вида. */
+export function setHeatKind(id: Id, kind: HeatZone['kind']): void {
+  const variant = v();
+  const z = variant.heating?.[id];
+  if (!z || z.kind === kind) return;
+  const room = heatRoom(variant, z);
+  const water = (z.kind === 'water') !== (kind === 'water');
+  updateHeatZone(
+    id,
+    { kind, step: undefined, ...(water ? { power: kind === 'water' ? WATER.power : defaultHeatPower(room?.type) } : {}), ...(kind === 'water' ? { groupId: undefined } : {}) },
+    { cable: 'Тёплый пол: кабель', mat: 'Тёплый пол: маты', water: 'Тёплый пол: вода' }[kind],
+  );
 }
 
 export function deleteHeatZone(id: Id): void {

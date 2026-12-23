@@ -8,6 +8,9 @@ import { applyVariant, openKitchenWizard, proposeVariants, setNeeds } from './ki
 import { deleteSelection } from './actions';
 import { autoSlots } from '../geometry/kitchen/kitchenPlan';
 import { cutoutRole } from '../geometry/kitchen/countertopBuild';
+import { getWarnings } from '../geometry/derived';
+import { kitchensOf } from '../model/kitchenLayout';
+import { acceptOffer, unservedItems } from './fixtureActions';
 import type { FurnitureItem } from '../model/types';
 
 const v = () => getActiveVariant(useEditor.getState().project);
@@ -61,14 +64,42 @@ describe('ряды мастера', () => {
     openKitchenWizard(null);
     proposeVariants();
     applyVariant(0);
+    acceptOffer();
     const sink = Object.values(v().furniture).find((f) => cutoutRole(f) === 'sink')!;
     expect(sink).toBeTruthy();
     const kinds = () => Object.values(v().countertops).flatMap((c) => c.cutouts.map((x) => x.kind));
     expect(kinds()).toContain('sink');
     setSelection({ kind: 'furniture', ids: [sink.id] });
     deleteSelection();
+    // к мойке подведены вода и слив — сначала вопрос о них (23.12.2026)
+    const d = useEditor.getState().dialog;
+    if (d?.kind !== 'choice') throw new Error('нет вопроса о коммуникациях');
+    d.options.find((o) => o.label === 'Убрать всё')!.run();
     expect(kinds()).not.toContain('sink');
     expect(kinds()).toContain('hob');
+  });
+  it('собранной кухне выводы предлагаются, по «Поставить» — на местах; пересобрали — без дублей и без потерянных', () => {
+    openKitchenWizard(null);
+    proposeVariants();
+    applyVariant(0);
+    expect(Object.keys(v().points)).toHaveLength(0);
+    acceptOffer();
+    expect(unservedItems(v())).toEqual([]);
+    const types = Object.values(v().points).map((p) => p.type);
+    for (const t of ['cold', 'hot', 'drain50', 'outHob']) expect(types).toContain(t);
+    expect(
+      getWarnings(v(), { comfort: 800, min: 600, head: 1810 })
+        .filter((w) => /нет розетки|закрыта:|Рамки/.test(w.message))
+        .map((w) => w.message),
+    ).toEqual([]);
+    openKitchenWizard(kitchensOf(v())[0].id);
+    proposeVariants();
+    applyVariant(1);
+    acceptOffer();
+    expect(unservedItems(v())).toEqual([]);
+    const keys = Object.values(v().points).map((p) => `${p.serves?.itemId}/${p.serves?.key}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(Object.values(v().points).every((p) => p.serves && v().furniture[p.serves.itemId])).toBe(true);
   });
 });
 

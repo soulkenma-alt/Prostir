@@ -1,5 +1,7 @@
 // Выровнять точки кнопками (22.12.2026): светильники — в ряд, равномерно, по центру комнаты; розетки — на одну высоту, равномерно.
 import { roomCenter, wallDistances, type FreeSide } from '../geometry/eng/pointAlign';
+import { besideOpening } from '../geometry/eng/openingClash';
+import { pointTieDims } from '../geometry/eng/eng';
 import { hostOnWall, pointPos, pointSystem, updatePoints } from '../model/eng';
 import { systemLayer } from '../model/engCatalog';
 import { getActiveVariant } from '../model/factory';
@@ -106,4 +108,14 @@ export function setWallDistance(id: Id, side: FreeSide, value: number): void {
   const max = side === 'left' || side === 'right' ? td.left.d + td.right.d : td.top.d + td.bottom.d;
   if (value > max) return flash('Дальше противоположной стены — столько места нет');
   commitVariant('Место точки', updatePoints(v, [id], to));
+}
+
+/** ⚠ «поверх проёма»: сдвинуть вдоль стены до ближайшего места рядом с окном или дверью. */
+export function movePointOffOpening(id: Id): void {
+  const v = getActiveVariant(useEditor.getState().project);
+  const p = v.points[id];
+  if (!p?.host) return;
+  const host = besideOpening(v, { ...p, host: p.host }, pointTieDims(v, p));
+  if (!host) return flash('Рядом с проёмом нет места — передвиньте сами или на другую стену');
+  commitVariant('Точка: рядом с проёмом', updatePoints(v, [id], { host }));
 }

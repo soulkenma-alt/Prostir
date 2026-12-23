@@ -7,7 +7,9 @@ import { NICHE_MIN_BACK, polygonPatch, polygonProblem } from '../geometry/walls/
 import { openingGeom } from '../geometry/walls/openings';
 import { add, dot, normalize, scale, sub } from '../geometry/vec';
 import { hostOnWall } from '../model/eng';
-import { seatInNiche } from '../model/pointNiche';
+import { nicheOf, seatInNiche } from '../model/pointNiche';
+import { besideOpening } from '../geometry/eng/openingClash';
+import { pointTieDims } from '../geometry/eng/eng';
 import { addOpening, openingName, updateFurniture, updateOpening } from '../model/items';
 import { defaultNiche, defaultOpening } from '../model/factory';
 import type { Id, Opening, Variant } from '../model/types';
@@ -35,6 +37,9 @@ export function applyMove(v: Variant, ev: ElevationView, it: ElevItem, dx: numbe
           const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
           const k = dot(w.u, { x: (b.x - a.x) / L, y: (b.y - a.y) / L });
           patch.host = hostOnWall(v, { ...p.host, offset: p.host.offset + dx * k });
+          // сюда попадало окно или дверь — встаёт рядом, как на плане
+          const q = { ...p, ...patch, host: patch.host };
+          patch.host = (nicheOf(v, q) || seatInNiche(v, q) ? null : besideOpening(v, q, pointTieDims(v, q))) ?? patch.host;
         }
       } else Object.assign(patch, { x: p.x + w.u.x * dx, y: p.y + w.u.y * dx });
     }

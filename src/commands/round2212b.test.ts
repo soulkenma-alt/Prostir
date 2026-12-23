@@ -139,9 +139,10 @@ const types = (id: string) =>
 
 describe('коммуникации сантехники', () => {
   it('что подводится: ванна, раковина, унитаз, стиральная; прочей мебели — ничего', () => {
-    expect(types(place('bath', { x: 1000, y: 0 }).id)).toEqual(['coldBath', 'drainBath', 'hotBath']);
+    expect(types(place('bath', { x: 1000, y: 0 }).id)).toEqual(['coldBath', 'drainBath', 'fan', 'hotBath']);
     expect(types(place('basin.overlay', { x: 2300, y: 0 }).id)).toEqual(['cold', 'drain50', 'hot']);
     const wc = place('toilet', { x: 2900, y: 0 });
+    // вытяжной вентилятор — один на комнату: у ванны уже есть
     expect(types(wc.id)).toEqual(['coldToilet', 'drain110']);
     expect(types(place('washer', { x: 3600, y: 0 }).id)).toEqual(['coldWasher', 'drainWasher', 'outWasher']);
     expect(types(place('nightstand', { x: 2000, y: 1500 }).id)).toEqual([]);
@@ -155,7 +156,7 @@ describe('коммуникации сантехники', () => {
     const wall = wallHostAt(cur(), { x: 1000, y: 5 }, 100)!.host;
     commitVariant('дверь', addOpening(cur(), { ...defaultOpening('door'), wallId: wall.wallId, offset: wall.offset, width: 900 }).variant);
     const f = place('toilet', { x: 1000, y: 100 });
-    const pts = pointsOfItem(cur(), f.id);
+    const pts = pointsOfItem(cur(), f.id).filter((p) => p.type !== 'fan');
     expect(pts.map((p) => p.host)).toEqual([null, null]);
     expect(pts.map((p) => Math.round(p.y))).toEqual([100, 100]);
   });
@@ -186,16 +187,16 @@ describe('коммуникации сантехники', () => {
     answer('Убрать всё');
     expect([Object.keys(cur().furniture).length, Object.keys(cur().points).length]).toEqual([0, 0]);
     undo();
-    expect(pointsOfItem(cur(), f.id)).toHaveLength(2);
+    expect(pointsOfItem(cur(), f.id)).toHaveLength(3);
     setSelection({ kind: 'furniture', ids: [f.id] });
     deleteSelection();
     answer('Оставить выводы');
     const left = Object.values(cur().points);
-    expect([left.length, left.some((p) => p.serves)]).toEqual([2, false]);
+    expect([left.length, left.some((p) => p.serves)]).toEqual([3, false]);
     // новый унитаз рядом берёт готовые выводы, а не ставит вторые
     const g = place('toilet.wall', { x: 1200, y: 0 });
-    expect(Object.keys(cur().points)).toHaveLength(2);
-    expect(pointsOfItem(cur(), g.id)).toHaveLength(2);
+    expect(Object.keys(cur().points)).toHaveLength(3);
+    expect(pointsOfItem(cur(), g.id).map((p) => p.type)).toEqual(expect.arrayContaining(['drain110', 'coldToilet']));
   });
   it('мебель без коммуникаций удаляется без вопроса', () => {
     const f = place('nightstand', { x: 2000, y: 1500 });

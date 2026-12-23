@@ -14,6 +14,7 @@ import { isBought, unplaceItems, withKitchenSig, type KeepChoice } from '../mode
 import { askChoice, commitVariant, flash, setSelection, useEditor, activeProfile } from '../store/editor';
 import { switchTool } from '../tools';
 import { refreshKitchenPreview } from '../tools/kitchenTool';
+import { rebuiltFixtures } from './fixtureActions';
 import { openKitchenWizard } from './kitchenWizardActions';
 import { seatCounterItems } from '../geometry/kitchen/counterSeat';
 
@@ -307,12 +308,13 @@ export function createKitchen(): void {
     return;
   }
   const before = Object.keys(variant().unplaced ?? {}).length;
-  commitVariant(`${b.replace ? 'Обновить компоновку' : 'Собрать кухню'}: ${SHAPE_NAMES[b.shape].toLowerCase()}`, r.variant);
+  const eng = rebuiltFixtures(r.variant, [...r.layout.corners, ...r.layout.furniture]);
+  commitVariant(`${b.replace ? 'Обновить компоновку' : 'Собрать кухню'}: ${SHAPE_NAMES[b.shape].toLowerCase()}`, eng.variant);
   useEditor.setState({ kitchenBuild: null, kitchenPlace: 'single', kitchenWizard: null });
   switchTool('select');
   setSelection({ kind: 'furniture', ids: [...r.layout.corners, ...r.layout.furniture] });
   const total = r.layout.corners.length + r.layout.furniture.length;
-  if (!b.replace) flash(`Кухня собрана: ${total} предметов. Каждый шкаф правится отдельно; Ctrl+Z — убрать всё`);
+  if (!b.replace) flash(`Кухня собрана: ${total} предметов. ${eng.text || 'Каждый шкаф правится отдельно'}; Ctrl+Z — убрать всё`);
   else {
     const away = Object.keys(r.variant.unplaced ?? {}).length - before;
     flash(

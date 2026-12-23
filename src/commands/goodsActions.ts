@@ -32,7 +32,14 @@ function patchOf<T extends PriceLink>(o: T, patch: PriceLink): T {
   return n;
 }
 
-const KEY: Record<GoodsTarget, 'furniture' | 'countertops' | 'points' | 'routes' | 'openings'> = { furniture: 'furniture', countertop: 'countertops', point: 'points', route: 'routes', opening: 'openings' };
+const KEY: Record<GoodsTarget, 'furniture' | 'countertops' | 'points' | 'routes' | 'openings' | 'heating'> = {
+  heat: 'heating',
+  furniture: 'furniture',
+  countertop: 'countertops',
+  point: 'points',
+  route: 'routes',
+  opening: 'openings',
+};
 
 /** Записать цену и/или ссылку у предметов (одной правкой). */
 export function setGoodsPrice(target: GoodsTarget, ids: Id[], patch: PriceLink, label = 'Цена и ссылка'): void {

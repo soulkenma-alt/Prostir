@@ -1,5 +1,6 @@
 // Команды модуля под посудомойку (п. 39–42): настройки модуля (ширина машины, хранение, фасад, петли общей двери) и
 // «Поставить посудомойку» в его нишу. Каждая — один шаг отмены; машина в нише едет за модулем (syncHosted в commit).
+import { autoFixtures } from './fixtureActions';
 import { axes } from '../geometry/furniture/furniture';
 import { cabinetOf } from '../model/cabinet';
 import { dwRebuild } from '../model/cabinetPresets';
@@ -49,5 +50,7 @@ export function addDishwasherMachine(id: Id): void {
   if (Object.values(cur.furniture).some((a) => a.host?.cabinetId === id)) return flash('В нише модуля уже есть посудомойка');
   const pair = withHostedAppliance(f);
   if (!pair || pair.length < 2) return;
-  commitVariant('Поставить посудомойку', { ...cur, furniture: { ...cur.furniture, [pair[1].id]: pair[1] } });
+  const eng = autoFixtures({ ...cur, furniture: { ...cur.furniture, [pair[1].id]: pair[1] } }, [pair[1].id]);
+  commitVariant('Поставить посудомойку', eng.variant);
+  if (eng.text) flash(eng.text);
 }

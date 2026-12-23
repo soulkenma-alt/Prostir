@@ -1,4 +1,5 @@
 // Действия с инженерией: точки, трассы, группы (из панелей и меню).
+import { layPipes, PIPE_SYSTEMS, pipeSources, type PipeSystem } from '../geometry/eng/pipes';
 import { radiatorSpot } from '../geometry/eng/radiatorPlace';
 import { KEY_OFF, keySuggestions, roomOfPoint } from '../geometry/eng/switchSuggest';
 import { cleanFrame, socketsOf } from '../model/socketBlock';
@@ -320,7 +321,7 @@ export function autoRouteGroup(groupId: Id): void {
   }
   const panel = sourcesFor(variant, 'power')[0];
   if (!panel) {
-    flash('Поставьте электрощит (Точки → Выводы и щиток)');
+    flash('Поставьте электрощит: слева «Инженерия» → «Счётчики и щиты»');
     return;
   }
   if (lockedFor(['power'])) return;
@@ -342,10 +343,20 @@ export function autoRouteGroup(groupId: Id): void {
 /** Автотрассы системы: от стояка / коллектора / слаботочного щита ко всем точкам системы. */
 export function autoRouteSystem(system: EngSystem): void {
   const variant = v();
+  if ((PIPE_SYSTEMS as EngSystem[]).includes(system)) {
+    // трубы — через счётчики и коллектор, к выводам приборов
+    const s = system as PipeSystem;
+    if (pipeSources(variant, s).length && !lockedFor([system])) {
+      const next = layPipes(variant, s, useEditor.getState().routeTemplate.shape);
+      if (next) commitVariant('Трубы', next);
+      else flash('Нет точек этой системы');
+      return;
+    }
+  }
   const sources = sourcesFor(variant, system);
-  const names: Partial<Record<EngSystem, string>> = { cold: 'стояк ХВС или коллектор', hot: 'стояк ГВС или бойлер', drain: 'стояк канализации', lowvoltage: 'слаботочный щит', gas: 'стояк газа' };
+  const names: Partial<Record<EngSystem, string>> = { cold: 'стояк холодной воды или коллектор', hot: 'стояк горячей воды или бойлер', drain: 'стояк канализации', lowvoltage: 'слаботочный щит', gas: 'стояк газа', heat: 'котёл или стояк отопления', vent: 'вентиляционный канал', freon: 'наружный блок кондиционера' };
   if (!sources.length) {
-    flash(`Поставьте ${names[system] ?? 'источник'} (Точки → Узлы и стояки)`);
+    flash(`Поставьте ${names[system] ?? 'источник'} (слева «Инженерия»)`);
     return;
   }
   const targets = routeTargets(variant, system);

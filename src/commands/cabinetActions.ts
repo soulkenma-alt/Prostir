@@ -2,8 +2,6 @@
 import { clearHeightAt } from '../geometry/walls/levels';
 import {
   cabinetOf,
-  cornerSideOf,
-  withCornerSide,
   CORNER_DEPTH_MIN,
   cornerDepths,
   migrateCornerLeg,
@@ -23,7 +21,11 @@ import { sectionFrontW, treeError } from '../model/sectionTree';
 import { growCabinet, planZones, type HostedAppliances, type LayoutCandidate, type LayoutResult, type ZoneRequest } from '../model/cabinetSolver';
 import { getActiveVariant } from '../model/factory';
 import { updateFurniture } from '../model/items';
-import type { Id } from '../model/types';
+import type { FurnitureItem, Id, Variant } from '../model/types';
+import { axes, footprint } from '../geometry/furniture/furniture';
+import { mirrorPatch } from '../geometry/furniture/mirror';
+import { dot } from '../geometry/vec';
+import { groupFrame } from '../tools/furniturePlace';
 import { commitVariant, DRAFT_ID, flash, itemById, useEditor } from '../store/editor';
 import { patchDraft } from './draftActions';
 import { cornerLegPatch, type CornerLeg } from '../model/cornerLegs';
@@ -309,24 +311,31 @@ export function cabinetToCeiling(id: Id, gap = 10): void {
   flash(`Высота ${h} мм — до потолка ${Math.round(ceil)} мм с зазором ${gap} мм`);
 }
 
-/** Что отражает «⇄ Отразить»: скос / узкий торец (shape.side) или сторону углового; null — отражать нечего. */
-export function mirrorKind(c: CabinetSpec | null | undefined): 'shape' | 'corner' | null {
-  if (!c) return null;
-  if (c.shape) return 'shape';
-  return cornerSideOf(c) ? 'corner' : null;
-}
+/** Есть ли что отражать: предмет разный слева и справа; несколько — всегда (меняются местами). */
+export const canMirror = (v: Variant, ids: Id[]): boolean => (ids.length > 1 ? ids.every((id) => v.furniture[id]) : !!(v.furniture[ids[0]] && mirrorPatch(v.furniture[ids[0]])));
 
-/** Отразить форму шкафа (13.12.2026): скос / торец / глухая часть — на другую сторону, спинка остаётся у стены. */
-export function mirrorCabinet(id: Id): void {
-  const f = getActiveVariant(useEditor.getState().project).furniture[id];
-  const c = f ? cabinetOf(f) : null;
-  const k = mirrorKind(c);
-  if (!f || !c || !k) return;
-  if (k === 'shape') {
-    const side = c.shape!.side === 'left' ? 'right' : 'left';
-    editCabinet(id, (x) => ({ ...x, shape: { ...x.shape!, side } }), `Скос: ${side === 'left' ? 'слева' : 'справа'}`);
-  } else {
-    const side = cornerSideOf(c) === 'left' ? 'right' : 'left';
-    editCabinet(id, (x) => withCornerSide(x, side), `Угол: ${side === 'left' ? 'слева' : 'справа'}`);
+/** «⇄ Отразить» (23.12.2026): предмет — зеркально на своём месте, спинка у стены; несколько — вся расстановка целиком. */
+export function mirrorItems(ids: Id[]): void {
+  if (locked()) return;
+  let nv = v();
+  const items = ids.map((id) => nv.furniture[id]).filter((f): f is FurnitureItem => !!f);
+  if (!items.length) return;
+  const many = items.length > 1;
+  const lead = many ? (groupFrame(nv, ids)?.item ?? items[0]) : items[0];
+  const { ux } = axes(lead);
+  const xs = items.flatMap((f) => footprint(f)).map((q) => dot(q, ux));
+  const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+  let changed = false;
+  for (const f of items) {
+    const d = many ? 2 * (mid - dot(f, ux)) : 0;
+    const patch: Partial<FurnitureItem> = {
+      ...mirrorPatch(f),
+      ...(many ? { x: f.x + ux.x * d, y: f.y + ux.y * d, rotation: (((2 * lead.rotation - f.rotation) % 360) + 360) % 360 } : {}),
+    };
+    if (!Object.keys(patch).length) continue;
+    nv = updateFurniture(nv, [f.id], patch);
+    changed = true;
   }
+  if (!changed) return flash('Предмет одинаковый слева и справа — отражать нечего');
+  commitVariant(many ? 'Отразить предметы' : `Отразить: ${items[0].name}`, nv);
 }

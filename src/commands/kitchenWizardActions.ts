@@ -42,6 +42,7 @@ import { refreshKitchenPreview } from '../tools/kitchenTool';
 import { buildKitchenInto, cancelKitchenBuild, createKitchen } from './kitchenBuildActions';
 import { captureFridges, fitFridgeHousings, syncHosted } from '../model/niches';
 import { selectedRoom } from './actions';
+import { rebuiltFixtures } from './fixtureActions';
 import { heatSourceOf, hobZonesOf, isHob } from '../model/kitchenAppliance';
 
 /** Нагрев варочной для ответа мастера (комбинированная — как индукция). */
@@ -807,7 +808,7 @@ export function applyWithLocks(i: number, run: 'now' | 'parts' = 'parts'): void 
       if (!lk.position && !f.host && gid === id) moved.push(gid);
     }
   }
-  commitVariant('Собрать кухню и закрепить модули', { ...r.variant, furniture });
+  commitVariant('Собрать кухню и закрепить модули', rebuiltFixtures({ ...r.variant, furniture }, [...r.layout.corners, ...r.layout.furniture]).variant);
   useEditor.setState({ kitchenBuild: null, kitchenPlace: 'single' });
   switchTool('select');
   const needs: KitchenNeeds = { ...w.needs, own: [...new Set([...w.needs.own, ...moved])], lockedRoles: [...roles] };
