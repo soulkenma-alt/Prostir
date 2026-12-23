@@ -34,7 +34,6 @@ import { KITCHEN_TABS, groupOf, matchesQuery, moduleTypeOf } from '../../model/m
 
 /** Строка поиска — помнится, пока приложение открыто (каталог закрывают и открывают). */
 const variantsWord = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'вариант' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'варианта' : 'вариантов'}`;
-let libQuery = '';
 let myQuery = '';
 
 /** Подпись под названием карточки: техника — вид и ширина, мебель — Ш × Г × В и число готовых конфигураций; в поиске — раздел. */
@@ -55,10 +54,9 @@ function cardNote(c: CatalogItem, size: { depth: number; height: number }, withC
  * (по одному / в ряд от угла / собрать кухню), затем карточки со схемой. Остальная мебель — разделами.
  */
 export function LibraryPanel() {
-  const [q, setQState] = useState(libQuery);
+  const [q, setQ] = useState('');
   const [mq, setMqState] = useState(myQuery);
   const setMq = (v: string) => setMqState((myQuery = v));
-  const setQ = (v: string) => setQState((libQuery = v));
   const tool = useEditor((s) => s.tool);
   const tmpl = useEditor((s) => s.furnitureTemplate);
   // выбран один шкаф — свой модуль можно применить к нему по частям (п. 28)

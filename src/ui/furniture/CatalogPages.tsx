@@ -1,7 +1,8 @@
 // Каталог мебели страницами (12.12.2026, вместо аккордеона): первый экран — плитки помещений (или типов), щелчок — в окне
 // только это помещение: «← Назад», сверху переключатели разделов (до двух рядов), ниже — плитки выбранного раздела; глубже —
-// заголовки групп без сворачивания. Выбор раздела помнит браузер. Поиск — сразу по всему каталогу, плитками с разделом.
+// заголовки групп без сворачивания. Каталог открыли заново — всегда первый экран (23.12.2026). Поиск — сразу по всему каталогу, плитками с разделом.
 // У шкафов — «Готовые: N» под плиткой (пресеты), у остальной мебели виды — отдельными плитками (catalogPages.ts).
+import { sourceText } from '../../i18n/runtime';
 import { familyOf } from '../../geometry/families';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { softHyphens } from '../softHyphen';
@@ -16,7 +17,6 @@ import { gridTiles, isKitchenId, pageOf, tileKey } from './pageModel';
 
 const prefs = loadPrefs();
 let curView: CatalogView = prefs.catalogView ?? 'rooms';
-let curPage: string | null = prefs.catalogPage ?? null;
 let curSel: Record<string, string> = { ...(prefs.catalogSel ?? {}) };
 
 interface Props {
@@ -38,17 +38,13 @@ const countIn = (n: CatalogNode) => gridTiles(familiesIn(n)).length;
 
 export function CatalogPages({ query, card, pick, toolBody, kitchenBar, thumb }: Props) {
   const [view, setViewState] = useState<CatalogView>(curView);
-  const [pageId, setPageState] = useState<string | null>(curPage);
+  const [pageId, setPage] = useState<string | null>(null);
   const [sel, setSelState] = useState<Record<string, string>>(curSel);
   const [presetOpen, setPresetOpen] = useState<string | null>(null);
   const setView = (v: CatalogView) => {
     setViewState((curView = v));
     setPage(null);
     savePrefs({ catalogView: v });
-  };
-  const setPage = (id: string | null) => {
-    setPageState((curPage = id));
-    savePrefs({ catalogPage: id ?? undefined });
   };
   const choose = (parent: string, child: string) => {
     const next = { ...sel, [parent]: child };
@@ -75,7 +71,12 @@ export function CatalogPages({ query, card, pick, toolBody, kitchenBar, thumb }:
               <div className={`tree-family ${pOpen ? 'open' : ''}`}>
                 {card(c, where?.(c.type))}
                 {presets.length > 0 && (
-                  <button className="link-btn tree-presets-toggle" aria-expanded={pOpen} onClick={() => setPresetOpen(pOpen ? null : key + k)} title="Готовые виды: форма и устройство (потом — в «Конфигурации»)">
+                  <button
+                    className="link-btn tree-presets-toggle"
+                    aria-expanded={pOpen}
+                    onClick={() => setPresetOpen(pOpen ? null : key + k)}
+                    title="Готовые виды: форма и устройство (потом — в «Конфигурации»)"
+                  >
                     Готовые: {presets.length} {pOpen ? '▾' : '▸'}
                   </button>
                 )}
@@ -193,7 +194,8 @@ export function CatalogPages({ query, card, pick, toolBody, kitchenBar, thumb }:
       // виды семейства (круглый, овальный…) — тоже для поиска
       const fam = c.param ? familyOf(c.param.family) : undefined;
       const extra = (fam?.configs ?? []).map((x) => x.name).join(' ');
-      const hay = [c.name, c.category, c.sub ?? '', ...(c.synonyms ?? []), String(c.width), extra].join(' ').toLowerCase().replace(/ё/g, 'е');
+      const own = [c.name, c.category, c.sub, ...(c.synonyms ?? [])];
+      const hay = [...own, ...own.map(sourceText), String(c.width), extra].join(' ').toLowerCase().replace(/ё/g, 'е');
       return words.every((w) => hay.includes(w));
     });
     return <div className="catalog-tree">{found.length ? grid(found, 'search', (t) => where.get(t)) : <p className="muted small">Ничего не найдено.</p>}</div>;

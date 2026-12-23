@@ -2,6 +2,7 @@
 // поиск раскрывает подходящие ветки, глубокая ветка — «Открыть отдельно» с крошками и возвратом. Семейства — плитками в сетке
 // (миниатюра, название, габариты) + «Готовые: N» (пресеты шкафа или конфигурации семейства) — список во всю ширину под плиткой.
 // В разделе кухни «Собрать кухню» — кнопка, а не ветка; под ней одна строка профиля (kitchenBar).
+import { sourceText } from '../../i18n/runtime';
 import { Fragment, useState, type ReactNode } from 'react';
 import { familyOf, applyConfig, paramOf } from '../../geometry/families';
 import { applyPreset, presetsFor } from '../../model/cabinetPresets';
@@ -84,7 +85,8 @@ export function CatalogTreeView({ query, card, pick, toolBody, kitchenBar }: Pro
   const needle = query.trim().toLowerCase();
   const words = needle.split(/\s+/).filter(Boolean);
   const matches = (c: CatalogItem) => {
-    const hay = [c.name, c.category, c.sub ?? '', ...(c.synonyms ?? []), String(c.width)].join(' ').toLowerCase().replace(/ё/g, 'е');
+    const own = [c.name, c.category, c.sub, ...(c.synonyms ?? [])];
+    const hay = [...own, ...own.map(sourceText), String(c.width)].join(' ').toLowerCase().replace(/ё/g, 'е');
     return words.every((w) => hay.includes(w.replace(/ё/g, 'е')));
   };
   const filtered = needle ? filterTree(root, matches) : null;

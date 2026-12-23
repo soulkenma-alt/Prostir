@@ -27,7 +27,7 @@ import { ApplianceHost } from './NichePanels';
 import { AppliancePanel } from './AppliancePanel';
 import { KitchenAppliancePanel } from './KitchenAppliancePanel';
 import { FixturePanel } from './FixturePanel';
-import { FridgeFitPanel, FridgeSurroundTools } from './FridgeFitPanel';
+import { FridgeFitPanel, FridgeHinge, FridgeSurroundTools } from './FridgeFitPanel';
 import { DishwasherModulePanel } from './DishwasherModulePanel';
 import { cabinetOf, type CabinetSpec } from '../../model/cabinet';
 import { editCabinet } from '../../commands/cabinetActions';
@@ -86,6 +86,7 @@ export function FurnitureProps({ ids }: { ids: Id[] }) {
     <>
       <KitchenGroupInfo id={f.id} />
       <ApplianceHost f={f} />
+      <FridgeHinge f={f} />
       <KitchenAppliancePanel f={f} part="main" />
       <DishwasherModulePanel f={f} />
     </>
@@ -112,6 +113,7 @@ export function FurnitureProps({ ids }: { ids: Id[] }) {
         <ShapeSideRow f={f} c={cabinetOf(f)!} />
         <CabinetEditor f={f} sizes={<SizeFields f={f} set={set} />} placement={placement} />
         {kitchenMain}
+        <FixturePanel id={f.id} />
         <SectionGroup key={f.id}>
           {kitchenMore}
           <Section title="Смета: на заказ по деталям">
@@ -161,6 +163,9 @@ export function FurnitureProps({ ids }: { ids: Id[] }) {
 
 /** Название и размеры предмета — общие для поставленного и нового (ещё не поставленного). */
 function SizeFields({ f, set }: { f: FurnitureItem; set: (patch: Partial<FurnitureItem>, label: string) => void }) {
+  // у ванны стороны называют длиной и шириной (замечание 23.12.2026)
+  const tub = paramOf(f)?.family === 'bath';
+  const [w, d] = !tub ? ['Ширина', 'Глубина'] : f.width >= f.depth ? ['Длина', 'Ширина'] : ['Ширина', 'Длина'];
   const unit = useEditor((s) => s.project.settings.unit);
   return (
     <>
@@ -171,10 +176,11 @@ function SizeFields({ f, set }: { f: FurnitureItem; set: (patch: Partial<Furnitu
         FURNITURE_WIDTHS[f.type] && <WidthPicks value={f.width} widths={FURNITURE_WIDTHS[f.type]} onPick={(width) => set({ width }, 'Ширина предмета')} />
       )}
       <div className="grid3">
-        <LengthField label="Ширина" value={f.width} unit={unit} min={50} onCommit={(width) => set({ width }, 'Размер предмета')} />
-        <LengthField label="Глубина" value={f.depth} unit={unit} min={50} onCommit={(depth) => set({ depth }, 'Размер предмета')} />
+        <LengthField label={w} value={f.width} unit={unit} min={50} onCommit={(width) => set({ width }, 'Размер предмета')} />
+        <LengthField label={d} value={f.depth} unit={unit} min={50} onCommit={(depth) => set({ depth }, 'Размер предмета')} />
         <LengthField label="Высота" value={f.height} unit={unit} min={10} onCommit={(height) => set({ height }, 'Размер предмета')} />
       </div>
+      {tub && <p className="muted small">Наружные размеры: длина — по длинной стороне, ширина — по короткой, высота — от пола до борта.</p>}
     </>
   );
 }

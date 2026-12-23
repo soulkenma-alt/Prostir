@@ -1,6 +1,7 @@
 // «Техника и монтаж» у встраиваемого прибора: габарит прибора и требуемая ниша отдельно, источник данных,
 // свои параметры (зазоры, вентиляция, двери, крепление фасада), «Моя техника», статус в нише.
 // Не заданное — «не задано», не 0.
+import { isFreestandingFridge } from '../../model/fridgeFit';
 import { useEffect, useState } from 'react';
 import { applyLibraryAppliance, fridgeFronts, setInstall, setStorageOnly } from '../../commands/applianceActions';
 import { applianceLabel, loadMyAppliances, saveMyAppliances, upsertAppliance } from '../../io/myAppliances';
@@ -259,7 +260,7 @@ export function AppliancePanel({ f }: { f: FurnitureItem }) {
             {(fridge || s.category === 'dishwasher' || s.category === 'oven' || s.category === 'microwave') && (
               <details className="more" open={fridge}>
                 <summary>Двери прибора и фасад</summary>
-                <label className="field">
+                <label className="field" hidden={isFreestandingFridge(f)}>
                   <span className="field-label">Петли двери прибора</span>
                   <select
                     value={s.door?.hinge ?? ''}

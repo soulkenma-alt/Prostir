@@ -1,4 +1,5 @@
 // Ниши под встроенную технику: список в конструкторе шкафа и блок «Встроено» у самой техники.
+import { applianceBase } from '../../model/appliance';
 import { editCabinet, setSection } from '../../commands/cabinetActions';
 import { Icon } from '../icons';
 import { updateFurnitureAction } from '../../commands/actions';
@@ -126,6 +127,8 @@ export function ApplianceHost({ f }: { f: FurnitureItem }) {
   if (!applianceKind(f)) return null;
   const hn = hostNiche(v, f);
   if (!hn) {
+    // отдельностоящей технике шкаф не нужен
+    if (applianceBase(f)?.installation === 'freestanding') return null;
     const any = Object.values(v.furniture).some((x) => {
       const c = cabinetOf(x);
       return c && cabinetNiches(x, c).length > 0;

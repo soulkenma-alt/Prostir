@@ -105,7 +105,7 @@ export function ParamEditor({ f, sizes, placement }: { f: FurnitureItem; sizes: 
                   onClick={() => pickConfig(x)}
                   title={`${x.name}${active && modified ? ' (изменено вручную — выбрать снова, чтобы вернуть)' : ''}`}
                 >
-                  <ParamThumb f={pf} cacheKey={`cfg:${c.fam.id}:${x.id}`} className="preset-thumb" />
+                  <ParamThumb f={pf} cacheKey={`cfg:${c.fam.id}:${x.id}${f.mirror ? ':m' : ''}`} className="preset-thumb" />
                   <span className="preset-name">{x.name}</span>
                 </button>
               );
@@ -189,7 +189,12 @@ function States({ c, states, onSet }: { c: Ctx; states: NonNullable<Ctx['fam']['
 
 function Fields({ c, fields, onSet, el }: { c: Ctx; fields: FieldDef[]; onSet: (x: FieldDef, v: ParamValue | undefined, el?: string) => void; el?: string }) {
   const unit = useEditor((s) => s.project.settings.unit);
-  const val = (x: FieldDef) => (el ? c.part(el, x.key) : c.get(x.key));
+  // отражённый предмет: «слева / справа» — как видно, а в данных — до отражения
+  const seen = (x: FieldDef, v: ParamValue | undefined) => {
+    const o = v === 'left' ? 'right' : v === 'right' ? 'left' : null;
+    return c.f.mirror && o && x.options?.some((q) => q.id === o) ? o : v;
+  };
+  const val = (x: FieldDef) => seen(x, el ? c.part(el, x.key) : c.get(x.key));
   return (
     <>
       {fields.map((x) => {
@@ -221,7 +226,7 @@ function Fields({ c, fields, onSet, el }: { c: Ctx; fields: FieldDef[]; onSet: (
                 <span className="field-label">{x.label}</span>
                 <div className="segmented wrap" role="radiogroup" aria-label={x.label}>
                   {x.options?.map((o) => (
-                    <button key={o.id} role="radio" aria-checked={v === o.id} className={v === o.id ? 'active' : ''} onClick={() => onSet(x, o.id, el)}>
+                    <button key={o.id} role="radio" aria-checked={v === o.id} className={v === o.id ? 'active' : ''} onClick={() => onSet(x, seen(x, o.id), el)}>
                       {o.name}
                     </button>
                   ))}
@@ -351,7 +356,13 @@ function SizeVariants({ cur, list, onPick }: { cur: string; list: ConfigDef[]; o
       {mine.length > 1 && (
         <label className="field">
           <span className="field-label">Типовой размер</span>
-          <select value={me.id} onChange={(e) => { const x = mine.find((y) => y.id === e.target.value); if (x) onPick(x); }}>
+          <select
+            value={me.id}
+            onChange={(e) => {
+              const x = mine.find((y) => y.id === e.target.value);
+              if (x) onPick(x);
+            }}
+          >
             {mine.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}

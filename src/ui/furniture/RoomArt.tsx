@@ -126,7 +126,7 @@ const plant = (
     <path d="M32 28V14M32 20c-6-2-9-7-9-12 5 1 8 5 9 12M32 16c5-2 8-6 8-11-5 1-7 5-8 11" />
   </>
 );
-const star = <path d="M32 6l7 14 15 2-11 10 3 15-14-8-14 8 3-15L10 22l15-2z" fill={F} />;
+const star = <path d="M32 4l5.6 11.6 12.7 1.7-9.3 8.8 2.3 12.6L32 32.6l-11.3 6.1L23 26.1l-9.3-8.8 12.7-1.7z" fill={F} />;
 
 const ART: Record<string, ReactNode> = {
   kitchen,

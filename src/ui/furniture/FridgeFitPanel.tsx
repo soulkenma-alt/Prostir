@@ -2,6 +2,7 @@
 // «Создать обрамление» и итог проверки двери. Подгонка выполняется в commit, здесь только настройки.
 import { createSurround, setFridgeFit } from '../../commands/fridgeFitActions';
 import { fridgeDoorCheck, type DoorCheck } from '../../geometry/kitchen/fridgeDoor';
+import { updateFurnitureAction } from '../../commands/actions';
 import { cabinetOf, frameOf } from '../../model/cabinet';
 import { getActiveVariant } from '../../model/factory';
 import { builtInNeed, fitAuto, fitLocked, fridgeGaps, fridgeHinge, fridgeSpec, isBuiltInFridgeCabinet, isFreestandingFridge, type FitDim, type GapKey } from '../../model/fridgeFit';
@@ -155,6 +156,28 @@ function BuiltInNote({ fr }: { fr: FurnitureItem }) {
 }
 
 /** У отдельностоящего холодильника: «Создать обрамление» или итог проверки двери в обрамлении. */
+/** Петли двери у самого холодильника (23.12.2026): в обрамлении — настройка обрамления, отдельно стоящий — своя. */
+export function FridgeHinge({ f }: { f: FurnitureItem }) {
+  const v = useEditor((s) => getActiveVariant(s.project));
+  if (!isFreestandingFridge(f)) return null;
+  const cab = f.host ? v.furniture[f.host.cabinetId] : undefined;
+  const host = cab && isFridgeSurround(cab) ? cab : undefined;
+  return (
+    <>
+      <Seg
+        label="Петли двери"
+        items={[
+          { id: 'left', name: 'Слева' },
+          { id: 'right', name: 'Справа' },
+        ]}
+        value={fridgeHinge(host?.fridgeFit, f)}
+        onPick={(h) => (host ? setFridgeFit(host.id, { hinge: h }, 'Петли холодильника') : updateFurnitureAction([f.id], { doorHinge: h }, 'Петли холодильника'))}
+      />
+      {!host && <DoorLine dc={fridgeDoorCheck(v, f, null)} />}
+    </>
+  );
+}
+
 export function FridgeSurroundTools({ f }: { f: FurnitureItem }) {
   const v = useEditor((s) => getActiveVariant(s.project));
   if (!fridgeSpec(f)) return null;

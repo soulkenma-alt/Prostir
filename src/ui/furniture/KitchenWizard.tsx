@@ -242,7 +242,7 @@ function RoomStep({ v, n, replace }: { v: Variant; n: KitchenNeeds; replace?: st
         <select value={n.roomLabel ?? ''} onChange={(e) => setNeeds({ roomLabel: e.target.value, sides: undefined })} aria-label="Помещение">
           {rooms.map((r) => (
             <option key={roomId(r)} value={roomId(r)}>
-              {r.displayName} · {(r.area / 1e6).toFixed(1)} м²
+              {r.displayName} · {(r.area / 1e6).toFixed(1).replace('.', ',')} м²
             </option>
           ))}
         </select>
@@ -1762,7 +1762,7 @@ const VariantCard = memo(function VariantCard({ v, c, i, n, tier, expanded }: { 
       {order && <p className="muted small kw-order">Порядок: {order}</p>}
       {!expanded && c.surface && c.surface.total > 0 && (
         <p className="muted small kw-surface" title="Свободная — без мойки, варочной и техники на столешнице; рабочая зона — свободный участок от 60 см">
-          Свободно {(c.surface.free / 1000).toFixed(1)} м столешницы · самый длинный участок {(c.surface.longest / 1000).toFixed(1)} м
+          Свободно {(c.surface.free / 1000).toFixed(1).replace('.', ',')} м столешницы · самый длинный участок {(c.surface.longest / 1000).toFixed(1).replace('.', ',')} м
         </p>
       )}
       {!expanded && c.cons[0] && <p className="small kw-first-con">⚠ {c.cons[0]}</p>}
@@ -1791,8 +1791,10 @@ function VariantDetails({ c, n, id }: { c: SmartCandidate; n: KitchenNeeds; id: 
       <p className="muted small kw-tech">{previewApplianceList(c, n).join(' · ') || 'Без техники'}</p>
       {c.surface && c.surface.total > 0 && (
         <p className="muted small">
-          Столешница {(c.surface.total / 1000).toFixed(1)} м ({(c.surface.area / 1e6).toFixed(2)} м²) · свободно {(c.surface.free / 1000).toFixed(1)} м ({(c.surface.freeArea / 1e6).toFixed(2)} м²) ·
-          полезно для работы {((c.surface.usable ?? c.surface.free) / 1000).toFixed(1)} м · самый длинный участок {(c.surface.longest / 1000).toFixed(1)} м · пригодных рабочих зон: {c.surface.zones}
+          Столешница {(c.surface.total / 1000).toFixed(1).replace('.', ',')} м ({(c.surface.area / 1e6).toFixed(2).replace('.', ',')} м²) · свободно{' '}
+          {(c.surface.free / 1000).toFixed(1).replace('.', ',')} м ({(c.surface.freeArea / 1e6).toFixed(2).replace('.', ',')} м²) · полезно для работы{' '}
+          {((c.surface.usable ?? c.surface.free) / 1000).toFixed(1).replace('.', ',')} м · самый длинный участок {(c.surface.longest / 1000).toFixed(1).replace('.', ',')} м · пригодных рабочих зон:{' '}
+          {c.surface.zones}
           {c.surface.places !== undefined && <> · одновременно работать: {c.surface.places}</>}
           {c.metrics && <> · хранение ~{c.metrics.storage} л (объём шкафов, ориентировочно)</>}
         </p>
