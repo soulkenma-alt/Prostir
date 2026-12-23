@@ -6,7 +6,10 @@ import { cabinetOf } from '../../model/cabinet';
 import { cabinetParts } from './cabinetParts';
 import { openableSpans, openingZones, type OpeningZone } from './cabinetZones';
 import { hostedTogether } from '../../model/niches';
+import { cookerIssues } from '../eng/cooker';
 import { frameClashes } from '../eng/frameClash';
+import { pointsOverOpenings } from '../eng/openingClash';
+import { openingName } from '../../model/items';
 import { pointName } from '../../model/socketBlock';
 import { radiatorIssue } from '../eng/radiatorPlace';
 import { pointType } from '../../model/engCatalog';
@@ -57,7 +60,7 @@ export interface PlanWarning {
 
 /** Исправление из списка ⚠: столешница по модулям ряда; ряд — под одну высоту по активному профилю. */
 export interface WarningFix {
-  kind: 'countertop' | 'alignHeight' | 'hoodToHob' | 'fillGap' | 'growCabinet' | 'leaveGap' | 'deleteCountertop' | 'radiator';
+  kind: 'countertop' | 'alignHeight' | 'hoodToHob' | 'fillGap' | 'growCabinet' | 'leaveGap' | 'deleteCountertop' | 'radiator' | 'cooker' | 'offOpening';
   ids: Id[];
   label: string;
   /** Зазор (§31): сторона шкафа и ширина. */
@@ -199,7 +202,11 @@ export function checkPlan(v: Variant, g: WallGeometry, rule: PassageRule): PlanW
       let wide: Map<string, OpeningZone> | null = null;
       for (const z of openingZones(f, cab)) {
         const blocks = (o: Obstacle, zz: OpeningZone) =>
-          o.id !== f.id && !(o.id && v.furniture[o.id]?.host?.cabinetId === f.id) && !(o.id && v.furniture[o.id] && counterPair(v.furniture[o.id], f)) && zOverlap(zz.z0, zz.z1, o.z0, o.z1) && zz.polys.some((zp) => convexOverlap(zp, o.poly, 1));
+          o.id !== f.id &&
+          !(o.id && v.furniture[o.id]?.host?.cabinetId === f.id) &&
+          !(o.id && v.furniture[o.id] && counterPair(v.furniture[o.id], f)) &&
+          zOverlap(zz.z0, zz.z1, o.z0, o.z1) &&
+          zz.polys.some((zp) => convexOverlap(zp, o.poly, 1));
         const hit = obstacles.filter((o) => blocks(o, z));
         if (!hit.length) {
           // дверь перед внутренними ящиками: чтобы ящик прошёл мимо полотна и петли, дверь открывают больше 90° (≈110°)
@@ -327,7 +334,13 @@ export function checkPlan(v: Variant, g: WallGeometry, rule: PassageRule): PlanW
         }
       }
       // гардеробная система (открытая, без фасадов) — проход до стороны напротив
-      if (onFloor(f) && isWalkIn(f)) walkInAisle(v, f, obstacles.filter((o) => o.id !== f.id && o.z0 < 300), out);
+      if (onFloor(f) && isWalkIn(f))
+        walkInAisle(
+          v,
+          f,
+          obstacles.filter((o) => o.id !== f.id && o.z0 < 300),
+          out,
+        );
       continue;
     }
     // параметрическая мебель: зоны трансформации (раскладной диван, ящики кровати, откидной стол, дверь душевой) — отдельно от
@@ -628,6 +641,30 @@ export function checkPlan(v: Variant, g: WallGeometry, rule: PassageRule): PlanW
       });
     }
   }
+  for (const { f, p } of cookerIssues(v)) {
+    const at = pointPos(v, p);
+    out.push({
+      key: `cook-${p.id}`,
+      kind: 'eng',
+      message: `${pointName(p)} прямо за «${f.name}»: ${pointType(p.type)?.system === 'gas' ? 'кран' : 'вилку'} не достать, и плита не встанет вплотную к стене`,
+      furnitureIds: [f.id],
+      level: 'note',
+      line: [at, at],
+      fix: { kind: 'cooker', ids: [f.id, p.id], label: 'перенести вбок от плиты' },
+    });
+  }
+  for (const { id, opening } of pointsOverOpenings(v)) {
+    const pp = pointPos(v, v.points[id]);
+    out.push({
+      key: `over-${id}`,
+      kind: 'eng',
+      message: `${pointName(v.points[id])} — поверх проёма (${openingName(opening).toLowerCase()}): закрепить не на чем`,
+      furnitureIds: [],
+      level: 'note',
+      line: [pp, pp],
+      fix: { kind: 'offOpening', ids: [id], label: 'отодвинуть на стену' },
+    });
+  }
   for (const { a, b, at } of frameClashes(v))
     out.push({
       key: `frames-${a.id}-${b.id}`,
@@ -641,11 +678,14 @@ export function checkPlan(v: Variant, g: WallGeometry, rule: PassageRule): PlanW
     if (!p.host || p.height > 1900) continue;
     const pp = pointPos(v, p);
     const rad = radiatorIssue(v, p);
-    if (rad) out.push({ key: `rad-${p.id}`, kind: 'eng', message: rad.message, furnitureIds: [], level: rad.level, line: [pp, pp], fix: { kind: 'radiator', ids: [p.id], label: 'поставить на место' } });
+    if (rad)
+      out.push({ key: `rad-${p.id}`, kind: 'eng', message: rad.message, furnitureIds: [], level: rad.level, line: [pp, pp], fix: { kind: 'radiator', ids: [p.id], label: 'поставить на место' } });
     const behind = items.find(
       (f) => f.elevation <= p.height && f.elevation + f.height >= p.height + 100 && f.height > 1200 && pointInPolygon(pp, footprint({ ...f, width: f.width + 60, depth: f.depth + 60 })),
     );
-    if (behind)
+    // вывод за своим прибором (и в пенале, где он встроен) — так и задумано
+    const own = p.serves && behind && (behind.id === p.serves.itemId || v.furniture[p.serves.itemId]?.host?.cabinetId === behind.id);
+    if (behind && !own)
       out.push({
         key: `hid-${p.id}`,
         kind: 'eng',

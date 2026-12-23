@@ -2,11 +2,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createProject, getActiveVariant } from '../../model/factory';
 import { addPolyline, rectangleCorners, type WallProps } from '../../model/ops';
-import { addPoints } from '../../model/eng';
+import { addPoints, deletePoints } from '../../model/eng';
 import { heatSourceOf, hobZonesOf, isHob } from '../../model/kitchenAppliance';
 import type { Variant } from '../../model/types';
 import { commitVariant, loadProject, useEditor } from '../../store/editor';
 import { applyVariant, needsFromKitchen, openKitchenWizard, proposeVariants, setNeeds } from '../../commands/kitchenWizardActions';
+import { acceptOffer } from '../../commands/fixtureActions';
 import { kitchenChecks } from './kitchenChecks';
 import { kitchenRooms, roomSides, sideKey, type KitchenNeeds } from './kitchenSmart';
 
@@ -15,7 +16,15 @@ const v = () => getActiveVariant(useEditor.getState().project);
 
 beforeEach(() => {
   loadProject(createProject());
-  commitVariant('Комната', addPolyline(v(), rectangleCorners({ x: 0, y: 0 }, { x: 3600, y: 2800 }).map((point) => ({ point })), true, props));
+  commitVariant(
+    'Комната',
+    addPolyline(
+      v(),
+      rectangleCorners({ x: 0, y: 0 }, { x: 3600, y: 2800 }).map((point) => ({ point })),
+      true,
+      props,
+    ),
+  );
 });
 
 function propose(needs: Partial<KitchenNeeds>) {
@@ -58,6 +67,12 @@ describe('газ', () => {
     const res = propose({ shape: 'straight', hobHeat: 'gas' });
     expect(res.every((c) => c.cons.some((x) => x.includes('нет вывода газа')))).toBe(true);
     applyVariant(0);
+    // собранной кухне вывод газа предлагается (23.12.2026); приняли — ⚠ нет, убрали — ⚠
+    acceptOffer();
+    const gas = Object.values(v().points).filter((p) => p.type === 'gasOutlet');
+    expect(gas).toHaveLength(1);
+    expect(kitchenChecks(v()).some((i) => i.code === 'GAS_NO_POINT')).toBe(false);
+    commitVariant('Без газа', deletePoints(v(), [gas[0].id]));
     expect(kitchenChecks(v()).some((i) => i.code === 'GAS_NO_POINT')).toBe(true);
     const hob = hobOf(v());
     commitVariant('Газ', addPoints(v(), [{ id: 'g1', type: 'gasOutlet', x: hob.x, y: hob.y - 300, rotation: 0, host: null, height: 600 }]));
@@ -81,7 +96,7 @@ describe('выбранные стены', () => {
   it('две выбранные стены — кухня только на них, другие не добавляются', () => {
     const room = kitchenRooms(v())[0];
     const sides = roomSides(v(), room).sort((x, y) => y.length - x.length);
-    const pick = [sides[0], sides.find((s) => s !== sides[0] && Math.abs(s.a.x - s.b.x) > 1 !== (Math.abs(sides[0].a.x - sides[0].b.x) > 1))!];
+    const pick = [sides[0], sides.find((s) => s !== sides[0] && Math.abs(s.a.x - s.b.x) > 1 !== Math.abs(sides[0].a.x - sides[0].b.x) > 1)!];
     const walls = new Set(pick.flatMap((s) => s.walls.map((w) => w.wallId)));
     const res = propose({ shape: 'auto', sides: pick.map(sideKey) });
     for (const c of res) for (const w of c.spec.walls) expect(walls.has(w.wallId), c.title).toBe(true);

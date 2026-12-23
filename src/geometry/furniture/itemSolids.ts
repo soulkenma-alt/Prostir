@@ -4,6 +4,7 @@
 // Без React и Konva.
 import type { FurnitureItem, Point } from '../../model/types';
 import { catalogEntry } from '../../model/catalog';
+import { openMicrowave, openStoveOven, porthole } from './applianceDoors';
 import { applianceBase } from '../../model/appliance';
 import { defaultSinkObject, hobZoneSpots, hobZonesOf, sinkBowls, sinkOutline, sinkWingRect } from '../../model/kitchenAppliance';
 
@@ -186,13 +187,17 @@ export function itemSolid(f: FurnitureItem, opts: { open?: boolean } = {}): Item
       b.box('front', xL, xR, yF - 10, yF, 0, H - 125, C.white);
       const r = Math.min(W * 0.34, (H - 125) * 0.4, 230);
       const cz = (H - 125) / 2 + 10;
-      b.discFront('door', 0, cz, r, yF, yF + 25, C.chrome);
-      b.discFront('glass', 0, cz, r * (sym === 'dryer' ? 0.62 : 0.72), yF + 25, yF + 30, '#3c4652');
-      b.circleFront(0, cz, r, yF + 25.5, C.steelDark);
+      porthole(b, r, cz, yF, sym === 'dryer' ? 0.62 : 0.72, !!opts.open);
       return b;
     }
     case 'dishwasher': {
       if (base?.installation === 'built-in') return builtInDishwasher(b, W, D, H, !!opts.open);
+      if (opts.open) {
+        // та же машина, но корпус и дверца — белые
+        builtInDishwasher(b, W, D, H, true);
+        for (const p of b.parts) if (p.key === 'body' || p.key === 'top' || p.key === 'door') p.color = C.white;
+        return b;
+      }
       b.box('body', xL, xR, yB, yF - 20, 80, H, C.white);
       b.box('plinth', xL, xR, yB, yF - 60, 0, 80, C.plinth);
       b.box('door', xL, xR, yF - 20, yF, 80, H - 90, C.enamel);
@@ -203,11 +208,16 @@ export function itemSolid(f: FurnitureItem, opts: { open?: boolean } = {}): Item
     case 'stove': {
       // плита: цоколь, духовка со стеклом и ручкой, панель с ручками, стеклокерамика с конфорками
       b.box('plinth', xL, xR, yB, yF - 40, 0, 80, C.plinth);
-      b.box('body', xL, xR, yB, yF - 20, 80, H - 30, C.white);
-      b.box('oven', xL + 25, xR - 25, yF - 20, yF, 120, H - 200, C.glass);
-      b.box('frame', xL, xR, yF - 20, yF - 2, 80, H - 200, C.white);
+      if (opts.open) {
+        openStoveOven(b, xL, xR, yB, yF - 20, 80, H - 200);
+        b.box('body', xL, xR, yB, yF - 20, H - 200, H - 30, C.white);
+      } else {
+        b.box('body', xL, xR, yB, yF - 20, 80, H - 30, C.white);
+        b.box('oven', xL + 25, xR - 25, yF - 20, yF, 120, H - 200, C.glass);
+        b.box('frame', xL, xR, yF - 20, yF - 2, 80, H - 200, C.white);
+        b.box('handle', xL + 70, xR - 70, yF, yF + 30, H - 235, H - 220, C.steel);
+      }
       b.box('panel', xL, xR, yF - 20, yF, H - 190, H - 30, C.white);
-      b.box('handle', xL + 70, xR - 70, yF, yF + 30, H - 235, H - 220, C.steel);
       for (let k = 0; k < 4; k++) b.box('handle', xL + W * (0.2 + 0.2 * k) - 18, xL + W * (0.2 + 0.2 * k) + 18, yF, yF + 18, H - 128, H - 92, C.dark);
       b.box('top', xL, xR, yB, yF, H - 30, H, C.glass);
       burners(b, 0, 0, W, D, H + 0.5, '#7a4a3e', hobZonesOf(f));
@@ -222,6 +232,10 @@ export function itemSolid(f: FurnitureItem, opts: { open?: boolean } = {}): Item
     }
     case 'microwave': {
       if (base?.installation === 'built-in') return null; // встроенная — отдельно (лицевая панель + корпус по нише)
+      if (opts.open) {
+        openMicrowave(b, W, H, yB, yF);
+        return b;
+      }
       b.box('body', xL, xR, yB, yF - 10, 0, H, C.white);
       b.box('window', xL + 25, xL + W * 0.7, yF - 10, yF, 35, H - 35, C.glass);
       b.box('frame', xL, xR, yF - 10, yF - 1, 0, H, C.white);

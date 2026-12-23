@@ -396,7 +396,7 @@ export function kitchenArms(v: Variant, spec: Pick<KitchenBuildSpec, 'shape' | '
   // П: оба поворота — прямые, иначе предпросмотр не строится
   if (spec.shape === 'U') {
     const bad = corners.find((c) => !c.right);
-    if (bad) return { error: `П-образная кухня: угол ${bad.index + 1} — ${bad.angle.toFixed(1)}°, нужен 90° — поправьте направляющую (KITCHEN_GUIDE_INVALID_U)` };
+    if (bad) return { error: `П-образная кухня: угол ${bad.index + 1} — ${bad.angle.toFixed(1).replace('.', ',')}°, нужен 90° — поправьте направляющую (KITCHEN_GUIDE_INVALID_U)` };
   }
   return { arms, corners };
 }
@@ -942,11 +942,11 @@ function planFixed(v: Variant, spec: KitchenBuildSpec, profile?: ResolvedProfile
         const bandOf = (arm: KitchenArm) => [arm.S, arm.E, add(arm.E, scale(arm.out, td.depth)), add(arm.S, scale(arm.out, td.depth))];
         const ia = project(A, td.depth, bandOf(B));
         const ib = project(B, td.depth, bandOf(A));
-        endEx.set(c.index, { len: ia ? A.length - ia[0] : 0, note: `угол ${c.angle.toFixed(1)}° — свободен` });
-        startEx.set(c.index + 1, { len: ib ? ib[1] : 0, note: `угол ${c.angle.toFixed(1)}° — свободен` });
+        endEx.set(c.index, { len: ia ? A.length - ia[0] : 0, note: `угол ${c.angle.toFixed(1).replace('.', ',')}° — свободен` });
+        startEx.set(c.index + 1, { len: ib ? ib[1] : 0, note: `угол ${c.angle.toFixed(1).replace('.', ',')}° — свободен` });
         if (tier === tiers[0])
           problems.push(
-            `Угол ${c.index + 1}: ${c.angle.toFixed(1)}°, не 90° — угловой шкаф 90° сюда не подходит и не поставлен; угол оставлен свободным: добор, нестандартный корпус или модуль вручную`,
+            `Угол ${c.index + 1}: ${c.angle.toFixed(1).replace('.', ',')}°, не 90° — угловой шкаф 90° сюда не подходит и не поставлен; угол оставлен свободным: добор, нестандартный корпус или модуль вручную`,
           );
       }
     }

@@ -1009,7 +1009,8 @@ function buildCandidate(
       else list.push(h);
       continue;
     }
-    const plain = (e?: Elem) => !!e && !e.itemId && !e.surround && (e.kind === 'door' || e.kind === 'drawers' || e.kind === 'cargo') && e.width >= 300 && (e.role === '' || e.role === ROLE.work || e.role === ROLE.land);
+    const plain = (e?: Elem) =>
+      !!e && !e.itemId && !e.surround && (e.kind === 'door' || e.kind === 'drawers' || e.kind === 'cargo') && e.width >= 300 && (e.role === '' || e.role === ROLE.work || e.role === ROLE.land);
     const bad = (k: number) => (k < 0 ? !cornerStart : k >= list.length ? !cornerEnd : !!list[k].tall);
     if (bad(i + 1) && plain(list[i - 1]) && !bad(i - 2) && list[i - 2]?.role !== ROLE.sink) [list[i - 1], list[i]] = [list[i], list[i - 1]];
     else if (bad(i - 1) && plain(list[i + 1]) && !bad(i + 2) && list[i + 2]?.role !== ROLE.sink) [list[i + 1], list[i]] = [list[i], list[i + 1]];
@@ -1302,7 +1303,16 @@ function analyze(
     const doors = plan.obstacles.filter((o) => o.arm === H.arm && /^(lower|upper):(o|way|swing):/.test(o.key));
     const near = Math.min(...doors.map((o) => Math.max(0, o.t0 - H.t1, H.t0 - o.t1)));
     if (Number.isFinite(near) && near < buf) issues.push({ what: 'дверь / проход', distance: Math.round(near) });
-    if (H.item && room) for (const x of hotZoneIssues(v, H.item, room.contour, buf, new Set(plan.items.map((f) => f.id)), [...plan.items, ...plan.cornerItems].filter((f) => f.elevation < 300).map((f) => footprint(f)))) if (!issues.some((y) => y.what === x.what)) issues.push(x);
+    if (H.item && room)
+      for (const x of hotZoneIssues(
+        v,
+        H.item,
+        room.contour,
+        buf,
+        new Set(plan.items.map((f) => f.id)),
+        [...plan.items, ...plan.cornerItems].filter((f) => f.elevation < 300).map((f) => footprint(f)),
+      ))
+        if (!issues.some((y) => y.what === x.what)) issues.push(x);
     issues.sort((a, b) => a.distance - b.distance);
     if (issues.length) hotGap = issues[0].distance;
     if (issues.length) {
@@ -1349,7 +1359,7 @@ function analyze(
     const far = S?.item ? dist(H.item, S.item) : 0;
     pros.push('Посудомойка под варочной — у мойки больше места под шкафы');
     if (far > 1500) {
-      cons.push(`Посудомойка в ${(far / 1000).toFixed(1)} м от мойки — длинный слив (обычно шланг до 1,5 м, дальше — удлинитель и уклон)`);
+      cons.push(`Посудомойка в ${(far / 1000).toFixed(1).replace('.', ',')} м от мойки — длинный слив (обычно шланг до 1,5 м, дальше — удлинитель и уклон)`);
       score -= 2;
     }
     if (n.oven !== 'no') cons.push('Духовка не под варочной, а в пенале — нужен высокий шкаф');
@@ -1362,10 +1372,10 @@ function analyze(
   if (sc && drains.length) {
     const d = Math.min(...drains.map((p) => dist(p, sc)));
     if (d < 1500) {
-      pros.push(`Мойка у канализации (${(d / 1000).toFixed(1)} м)`);
+      pros.push(`Мойка у канализации (${(d / 1000).toFixed(1).replace('.', ',')} м)`);
       score += 2;
     } else if (d > 3000) {
-      cons.push(`До канализации от мойки ${(d / 1000).toFixed(1)} м — длинный слив с уклоном`);
+      cons.push(`До канализации от мойки ${(d / 1000).toFixed(1).replace('.', ',')} м — длинный слив с уклоном`);
       score -= 2;
     }
   }
@@ -1379,10 +1389,10 @@ function analyze(
     } else if (hc) {
       const d = Math.min(...gas.map((p) => dist(p, hc)));
       if (d <= 1200) {
-        pros.push(`Газовая варочная у вывода газа (${(d / 1000).toFixed(1)} м)`);
+        pros.push(`Газовая варочная у вывода газа (${(d / 1000).toFixed(1).replace('.', ',')} м)`);
         score += 2;
       } else {
-        cons.push(`До вывода газа от варочной ${(d / 1000).toFixed(1)} м — подводку придётся переносить (длину и способ — по местным правилам и с газовой службой)`);
+        cons.push(`До вывода газа от варочной ${(d / 1000).toFixed(1).replace('.', ',')} м — подводку придётся переносить (длину и способ — по местным правилам и с газовой службой)`);
         score -= d > 2500 ? 4 : 2;
       }
     }
@@ -1392,7 +1402,7 @@ function analyze(
   if (fc && sc && hc) {
     const tri = dist(fc, sc) + dist(sc, hc) + dist(hc, fc);
     if (tri > 7900) {
-      cons.push(`Холодильник, мойка и варочная далеко друг от друга (${(tri / 1000).toFixed(1)} м по кругу) — много шагов`);
+      cons.push(`Холодильник, мойка и варочная далеко друг от друга (${(tri / 1000).toFixed(1).replace('.', ',')} м по кругу) — много шагов`);
       score -= 2;
     } else if (tri >= 3600) score += 1;
   }
@@ -1452,7 +1462,7 @@ function analyze(
       score -= 1;
     }
   }
-  if (freeTop > 0) pros.push(`Свободной столешницы ~${(freeTop / 1000).toFixed(1)} м${n.small && freeTop < 1200 ? ' (мелкой технике тесновато)' : ''}`);
+  if (freeTop > 0) pros.push(`Свободной столешницы ~${(freeTop / 1000).toFixed(1).replace('.', ',')} м${n.small && freeTop < 1200 ? ' (мелкой технике тесновато)' : ''}`);
   // мелкая техника (чайник, кофемашина, тостер) постоянно стоит на столешнице — ей нужен свой участок помимо места для работы
   if (n.small && surface.zones < 2) {
     cons.push(`Мелкой технике нет своего места: свободных участков от 60 см — ${surface.zones} (нужно 2: для работы и для техники)`);

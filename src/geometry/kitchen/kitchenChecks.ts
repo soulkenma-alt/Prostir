@@ -544,7 +544,7 @@ export function kitchenChecks(v: Variant): KitchenIssue[] {
   // ── розетка у работающей техники (согласовано): только если в проекте уже есть электрика
   const points = Object.values(v.points ?? {});
   if (points.length) {
-    const sockets = points.filter((p) => p.type.startsWith('socket')).map((p) => pointPos(v, p));
+    const sockets = points.filter((p) => p.type.startsWith('socket') || (p.type.startsWith('out') && pointType(p.type)?.system === 'power')).map((p) => pointPos(v, p));
     for (const f of items) {
       const base = applianceBase(f);
       if (!base || f.storageOnly) continue;
