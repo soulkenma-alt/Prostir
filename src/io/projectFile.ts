@@ -2,12 +2,22 @@ import { del, get, set } from 'idb-keyval';
 import { KITCHEN_SCHEMA_VERSION, migrateProfileSettings } from '../model/sizeProfiles';
 import { emptyFinishes } from '../model/finish';
 import { DEFAULT_SETTINGS, FORMAT_VERSION, LAYER_IDS, defaultLayers, uid } from '../model/factory';
+import { catalogEntry } from '../model/catalog';
+import { pointType } from '../model/engCatalog';
+import { DEFAULT_ROOM_NAME, ROOM_TYPES } from '../model/roomTypes';
+import { changedNames, relabel } from '../i18n/relabel';
+import { lang, type Lang } from '../i18n/runtime';
 import type { LayerId, LayerState, Project, Underlay, Variant } from '../model/types';
 import { migrate, ProjectFormatError } from './migrations';
-import { refreshEng } from '../geometry/eng/refreshEng';
+import { syncSideExit } from '../geometry/eng/sideWall';
+import { offOpenings } from '../geometry/eng/openingClash';
+import { refreshCookers, refreshWashers, refreshEng } from '../geometry/eng/refreshEng';
 import { loadPrefs } from '../store/uiPrefs';
 import { devicesIntoNiches } from '../model/pointNiche';
 import { withoutPurchases } from '../model/ownership';
+
+// при одинаковых переводах вернее эти: типы комнат и буквы приборов в местах кухни
+const PREFER = [...ROOM_TYPES.flatMap((t) => [t.name, ...t.name.split(' / ')]), DEFAULT_ROOM_NAME, 'Х', 'Д', 'М', 'П', 'В'];
 
 type Raw = Record<string, unknown>;
 
@@ -70,6 +80,18 @@ function normalizeRoutes(routes: Variant['routes']): Variant['routes'] {
   return out;
 }
 
+/** Названия, данные программой, — на языке интерфейса (план мог быть сохранён на другом языке). */
+function inUiLanguage(p: Project, from: Lang): Project {
+  if (from === lang) return lang === 'ru' ? p : { ...p, lang };
+  const { lang: _, langBack, ...rest } = p;
+  const next = relabel<Project>(rest, from, lang, {
+    typeName: (o) => (typeof o.type === 'string' ? (catalogEntry(o.type) ?? pointType(o.type))?.name : undefined),
+    prefer: PREFER,
+    before: langBack?.lang === lang ? langBack.names : undefined,
+  });
+  return { ...next, ...(lang === 'ru' ? {} : { lang }), langBack: { lang: from, names: changedNames(rest, next) } };
+}
+
 export function normalizeProject(input: unknown): Project {
   if (!isObj(input)) throw new ProjectFormatError('Это не файл проекта планировки');
   const raw = migrate(input);
@@ -89,6 +111,7 @@ export function normalizeProject(input: unknown): Project {
       countertops: isObj(v.countertops) ? (v.countertops as Variant['countertops']) : {},
       points: isObj(v.points) ? (v.points as Variant['points']) : {},
       routes: isObj(v.routes) ? normalizeRoutes(v.routes as Variant['routes']) : {},
+      ...(isObj(v.pipeSetup) ? { pipeSetup: Object.fromEntries(Object.entries(v.pipeSetup).filter(([, x]) => isObj(x))) as Variant['pipeSetup'] } : {}),
       groups: isObj(v.groups) ? (v.groups as Variant['groups']) : {},
       groupOrder: Array.isArray(v.groupOrder) ? v.groupOrder.filter((x): x is string => typeof x === 'string') : [],
       // зоны внутри комнат и тёплый пол — необязательные поля (раньше названия зон при открытии файла терялись)
@@ -111,7 +134,12 @@ export function normalizeProject(input: unknown): Project {
     // радиатор и другие приборы, стоявшие поверх ниши, — внутрь (22.12.2026)
     .map(devicesIntoNiches)
     // поставленное по старым правилам: шкафы счётчиков, вода ванны, полотенцесушители (22.12.2026) — один раз
-    .map((v) => (Number(input.formatVersion) < 8 ? refreshEng(v, loadPrefs().autoFixtures !== false) : v));
+    .map((v) => (Number(input.formatVersion) < 8 ? refreshEng(v, loadPrefs().autoFixtures !== false) : v))
+    .map((v) => (Number(input.formatVersion) < 9 ? refreshCookers(v) : v))
+    .map((v) => (Number(input.formatVersion) < 10 ? offOpenings(v) : v))
+    .map((v) => (Number(input.formatVersion) < 11 ? refreshWashers(v) : v))
+    // трубы радиаторов в нишах — в бок ниши (23.12.2026)
+    .map(syncSideExit);
 
   const settingsRaw = isObj(raw.settings) ? raw.settings : {};
   const settings = {
@@ -147,7 +175,7 @@ export function normalizeProject(input: unknown): Project {
 
   const activeVariantId = typeof raw.activeVariantId === 'string' && variants.some((v) => v.id === raw.activeVariantId) ? raw.activeVariantId : variants[0].id;
 
-  return {
+  const project: Project = {
     formatVersion: FORMAT_VERSION,
     id: typeof raw.id === 'string' ? raw.id : uid(),
     name: typeof raw.name === 'string' ? raw.name : 'Моя квартира',
@@ -162,7 +190,9 @@ export function normalizeProject(input: unknown): Project {
       : {},
     // исходная планировка — только если такой вариант есть (поле необязательное: старые файлы без него)
     ...(typeof raw.baselineVariantId === 'string' && variants.some((v) => v.id === raw.baselineVariantId) ? { baselineVariantId: raw.baselineVariantId } : {}),
+    ...(isObj(raw.langBack) && isObj(raw.langBack.names) ? { langBack: raw.langBack as unknown as Project['langBack'] } : {}),
   };
+  return inUiLanguage(project, raw.lang === 'uk' || raw.lang === 'en' ? raw.lang : 'ru');
 }
 
 function normalizeFinishes(f: unknown): Variant['finishes'] {

@@ -63,6 +63,12 @@ MIGRATIONS[6] = (raw) => ({
 
 // 7 → 8: приборы инженерии по нынешним правилам — нужна геометрия плана, поэтому в normalizeProject (geometry/eng/refreshEng.ts)
 MIGRATIONS[7] = (raw) => raw;
+// 8 → 9: розетка плиты — не за плитой (там же, refreshCookers)
+MIGRATIONS[8] = (raw) => raw;
+// 9 → 10: светильники и приборы, стоявшие поверх окна или двери, — рядом (там же, offOpenings)
+MIGRATIONS[9] = (raw) => raw;
+// 10 → 11: вода и слив стиральной машины — не за ней, вплотную к стене (там же, refreshWashers)
+MIGRATIONS[10] = (raw) => raw;
 
 export class ProjectFormatError extends Error {}
 
