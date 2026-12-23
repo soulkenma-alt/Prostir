@@ -1,8 +1,9 @@
 import type { Id, LayerId, LayerState, Opening, OpeningKind, Project, ProjectSettings, Variant } from './types';
 import { NICHE_SIZE, openingSize } from './standardSizes';
 import { emptyFinishes } from './finish';
+import { lang } from '../i18n/runtime';
 
-export const FORMAT_VERSION = 8;
+export const FORMAT_VERSION = 11;
 
 let counter = 0;
 
@@ -41,7 +42,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   kitchenSchemaVersion: 1,
 };
 
-export const LAYER_IDS: LayerId[] = ['underlay', 'walls', 'rooms', 'finish', 'furniture', 'electric', 'plumbing', 'heating', 'radiators', 'dimensions'];
+export const LAYER_IDS: LayerId[] = ['underlay', 'walls', 'rooms', 'finish', 'furniture', 'electric', 'plumbing', 'heating', 'radiators', 'vent', 'dimensions'];
 
 export const LAYER_NAMES: Record<LayerId, string> = {
   underlay: 'Подложка',
@@ -53,6 +54,7 @@ export const LAYER_NAMES: Record<LayerId, string> = {
   plumbing: 'Сантехника',
   heating: 'Тёплый пол',
   radiators: 'Отопление',
+  vent: 'Вентиляция, кондиционер',
   dimensions: 'Размеры',
 };
 
@@ -67,12 +69,29 @@ export function defaultLayers(): Record<LayerId, LayerState> {
     plumbing: { visible: true, locked: false },
     heating: { visible: true, locked: false },
     radiators: { visible: true, locked: false },
+    vent: { visible: true, locked: false },
     dimensions: { visible: true, locked: false },
   };
 }
 
 export function createVariant(name = 'Вариант 1'): Variant {
-  return { id: uid(), name, nodes: {}, walls: {}, roomLabels: {}, openings: {}, furniture: {}, boxes: {}, countertops: {}, points: {}, routes: {}, groups: {}, groupOrder: [], roomOrder: [], finishes: emptyFinishes() };
+  return {
+    id: uid(),
+    name,
+    nodes: {},
+    walls: {},
+    roomLabels: {},
+    openings: {},
+    furniture: {},
+    boxes: {},
+    countertops: {},
+    points: {},
+    routes: {},
+    groups: {},
+    groupOrder: [],
+    roomOrder: [],
+    finishes: emptyFinishes(),
+  };
 }
 
 /** Проём по умолчанию (без стены и положения): типовые для Украины размеры (`model/standardSizes`). */
@@ -96,6 +115,7 @@ export function createProject(name = 'Моя квартира'): Project {
     formatVersion: FORMAT_VERSION,
     id: uid(),
     name,
+    ...(lang === 'ru' ? {} : { lang }),
     settings: { ...DEFAULT_SETTINGS, defaultThickness: { ...DEFAULT_SETTINGS.defaultThickness } },
     layers: defaultLayers(),
     userLayers: [],

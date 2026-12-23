@@ -1,4 +1,5 @@
 // Инженерия: точки, трассы, группы. Чистые функции: Variant → Variant.
+import { exitOf, pipeGap, routePort } from '../geometry/eng/devicePorts';
 import { wallOffsets } from '../geometry/walls/joints';
 import { projectOnSegment } from '../geometry/segment';
 import { samplePath, segmentSamples } from '../geometry/spline';
@@ -55,10 +56,23 @@ export function routePoints(v: Variant, r: EngRoute): Point[] {
     const id = r.attach[i];
     const p = id ? v.points[id] : undefined;
     if (!p) return q;
-    const pp = pointPlace(v, p);
-    return { x: pp.x, y: pp.y };
+    return routeEnd(v, p, r, i === 0);
   });
 }
+
+/** Где труба трассы подходит к точке: у прибора с выводами — к нужному выводу (подача, обратка, холодная…). */
+export function routeEnd(v: Variant, p: EngPoint, r: Pick<EngRoute, 'system' | 'line'>, first: boolean): Point {
+  const pp = pointPlace(v, p);
+  const q = routePort(p, r, first);
+  if (!q) return { x: pp.x, y: pp.y };
+  const a = (pointPos(v, p).rotation * Math.PI) / 180;
+  // в пол, в боковую стену, открыто — перед стеной, где идут трубы прибора
+  const out = p.host && exitOf(p) ? pipeGap(p) : 0;
+  return { x: pp.x + Math.cos(a) * q.x - Math.sin(a) * out, y: pp.y + Math.sin(a) * q.x + Math.cos(a) * out };
+}
+/** Высота, на которой труба подходит к точке, мм от пола; стояк идёт от пола до потолка — труба врезается в него на своей высоте z. */
+export const routeEndZ = (p: EngPoint, r: Pick<EngRoute, 'system' | 'line'>, first: boolean, z = 0): number =>
+  pointType(p.type)?.symbol === 'riser' ? z : p.height + (routePort(p, r, first)?.z ?? 0);
 
 /** Ломаная для отрисовки, длины и 3D: у кривой — с промежуточными точками. */
 export function routePath(v: Variant, r: EngRoute): Point[] {

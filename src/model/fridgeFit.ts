@@ -74,9 +74,9 @@ export function fridgeGaps(fit: FridgeFitSpec | undefined, fridge: Parameters<ty
 }
 
 /** Петли двери холодильника: заданные у обрамления, из данных модели, иначе справа. */
-export function fridgeHinge(fit: FridgeFitSpec | undefined, fridge: Parameters<typeof fridgeSpec>[0] | null): 'left' | 'right' {
+export function fridgeHinge(fit: FridgeFitSpec | undefined, fridge: (Parameters<typeof fridgeSpec>[0] & Pick<FurnitureItem, 'doorHinge'>) | null): 'left' | 'right' {
   if (fit?.hinge) return fit.hinge;
-  const h = fridge ? fridgeSpec(fridge)?.door?.hinge : undefined;
+  const h = fridge ? (fridge.doorHinge ?? fridgeSpec(fridge)?.door?.hinge) : undefined;
   return h === 'left' ? 'left' : 'right';
 }
 

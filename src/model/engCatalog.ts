@@ -25,6 +25,7 @@ export type PointSymbol =
   | 'lvPanel'
   | 'thermostat'
   | 'ac'
+  | 'acOut'
   | 'fan'
   | 'water'
   | 'riser'
@@ -120,26 +121,34 @@ export const POINT_CATALOG: PointType[] = [
   P('intercom', 'Домофон', 'Слаботочные', 'lowvoltage', 'lowSocket', 'wall', 1500, { tag: 'Д' }),
   P('lvPanel', 'Слаботочный щит', 'Слаботочные', 'lowvoltage', 'lvPanel', 'wall', 1700, { source: true }),
   // ── Климат и вентиляция
-  P('ac', 'Вывод под кондиционер', 'Климат и вентиляция', 'climate', 'ac', 'wall', 2300, { power: 1500 }),
+  P('ac', 'Кондиционер, внутренний блок', 'Климат и вентиляция', 'climate', 'ac', 'wall', 2300, { power: 1500 }),
   P('fan', 'Вытяжной вентилятор', 'Климат и вентиляция', 'climate', 'fan', 'wall', 2200, { power: 50 }),
-  P('ventDuct', 'Вентиляционный канал', 'Климат и вентиляция', 'climate', 'vent', 'wall', 2300, { tag: 'ВК' }),
+  P('acOutdoor', 'Кондиционер, наружный блок', 'Климат и вентиляция', 'freon', 'acOut', 'wall', 2000, { source: true }),
+  P('ventHood', 'Воздуховод вытяжки', 'Климат и вентиляция', 'vent', 'water', 'wall', 2150, { tag: 'ВВ', diameter: 125 }),
+  P('ventDuct', 'Вентиляционный канал', 'Климат и вентиляция', 'vent', 'vent', 'wall', 2300, { tag: 'ВК', source: true }),
   // ── Отопление (свой слой «Отопление»)
   P('radiator', 'Радиатор', 'Отопление', 'heat', 'radiator', 'wall', 150, { size: { width: 800, height: 500 } }),
   P('convector', 'Конвектор', 'Отопление', 'heat', 'convector', 'floor', 0, { size: { width: 1200, height: 100 } }),
+  P('heatSupply', 'Подача отопления', 'Отопление', 'heat', 'water', 'wall', 600, { tag: 'Т1', diameter: 20 }),
+  P('heatReturn', 'Обратка отопления', 'Отопление', 'heat', 'water', 'wall', 200, { tag: 'Т2', diameter: 20 }),
+  P('heatBoiler', 'Котёл отопления', 'Отопление', 'heat', 'boiler', 'wall', 1400, { source: true }),
+  P('riserHeat', 'Стояк отопления (подача)', 'Отопление', 'heat', 'riser', 'floor', 0, { tag: 'Т1', source: true }),
+  P('riserHeatBack', 'Стояк отопления (обратка)', 'Отопление', 'heat', 'riser', 'floor', 0, { tag: 'Т2', source: true }),
+  P('heatManifold', 'Коллектор отопления', 'Отопление', 'heat', 'manifold', 'wall', 500, { source: true }),
   P('thermostatRad', 'Терморегулятор отопления', 'Отопление', 'heat', 'thermostat', 'wall', 'switch'),
   // ── Тёплый пол (зона — инструмент «Тёплый пол»)
   P('thermostat', 'Терморегулятор тёплого пола', 'Тёплый пол', 'climate', 'thermostat', 'wall', 'switch', { power: 0 }),
   // ── Водоснабжение
-  P('cold', 'Вывод холодной воды (ХВС)', 'Водоснабжение', 'cold', 'water', 'wall', 500, { tag: 'В1', diameter: 20 }),
-  P('hot', 'Вывод горячей воды (ГВС)', 'Водоснабжение', 'hot', 'water', 'wall', 500, { tag: 'Т3', diameter: 20 }),
-  P('mixer', 'Смеситель (ХВС + ГВС)', 'Водоснабжение', 'cold', 'mixer', 'wall', 1000, { tag: 'СМ', diameter: 15 }),
-  P('coldToilet', 'ХВС под унитаз', 'Водоснабжение', 'cold', 'water', 'wall', 200, { tag: 'В1', diameter: 15 }),
-  P('coldWasher', 'ХВС под стиральную', 'Водоснабжение', 'cold', 'water', 'wall', 800, { tag: 'В1', diameter: 20 }),
-  P('coldDishwasher', 'ХВС под посудомойку', 'Водоснабжение', 'cold', 'water', 'wall', 500, { tag: 'В1', diameter: 20 }),
-  P('coldBath', 'ХВС смеситель ванны', 'Водоснабжение', 'cold', 'water', 'wall', 800, { tag: 'В1', diameter: 20 }),
-  P('hotBath', 'ГВС смеситель ванны', 'Водоснабжение', 'hot', 'water', 'wall', 800, { tag: 'Т3', diameter: 20 }),
-  P('coldShower', 'ХВС душ', 'Водоснабжение', 'cold', 'water', 'wall', 1100, { tag: 'В1', diameter: 20 }),
-  P('hotShower', 'ГВС душ', 'Водоснабжение', 'hot', 'water', 'wall', 1100, { tag: 'Т3', diameter: 20 }),
+  P('cold', 'Вывод холодной воды', 'Водоснабжение', 'cold', 'water', 'wall', 500, { tag: 'В1', diameter: 20 }),
+  P('hot', 'Вывод горячей воды', 'Водоснабжение', 'hot', 'water', 'wall', 500, { tag: 'Т3', diameter: 20 }),
+  P('mixer', 'Смеситель (холодная и горячая)', 'Водоснабжение', 'cold', 'mixer', 'wall', 1000, { tag: 'СМ', diameter: 15 }),
+  P('coldToilet', 'Холодная под унитаз', 'Водоснабжение', 'cold', 'water', 'wall', 200, { tag: 'В1', diameter: 15 }),
+  P('coldWasher', 'Холодная под стиральную', 'Водоснабжение', 'cold', 'water', 'wall', 800, { tag: 'В1', diameter: 20 }),
+  P('coldDishwasher', 'Холодная под посудомойку', 'Водоснабжение', 'cold', 'water', 'wall', 500, { tag: 'В1', diameter: 20 }),
+  P('coldBath', 'Холодная, смеситель ванны', 'Водоснабжение', 'cold', 'water', 'wall', 800, { tag: 'В1', diameter: 20 }),
+  P('hotBath', 'Горячая, смеситель ванны', 'Водоснабжение', 'hot', 'water', 'wall', 800, { tag: 'Т3', diameter: 20 }),
+  P('coldShower', 'Холодная для душа', 'Водоснабжение', 'cold', 'water', 'wall', 1100, { tag: 'В1', diameter: 20 }),
+  P('hotShower', 'Горячая для душа', 'Водоснабжение', 'hot', 'water', 'wall', 1100, { tag: 'Т3', diameter: 20 }),
   P('towelRail', 'Полотенцесушитель', 'Водоснабжение', 'hot', 'towelRail', 'wall', 900),
   // ── Канализация
   P('drain50', 'Канализация Ø50 (мойка, раковина)', 'Канализация', 'drain', 'water', 'wall', 500, { tag: 'К1', diameter: 50 }),
@@ -148,13 +157,14 @@ export const POINT_CATALOG: PointType[] = [
   P('drainBath', 'Слив ванны / душа', 'Канализация', 'drain', 'water', 'floor', 0, { tag: 'К1', diameter: 50 }),
   P('floorDrain', 'Трап', 'Канализация', 'drain', 'floorDrain', 'floor', 0),
   // ── Узлы и стояки
-  P('riserCold', 'Стояк ХВС', 'Узлы и стояки', 'cold', 'riser', 'floor', 0, { tag: 'В1', source: true }),
-  P('riserHot', 'Стояк ГВС', 'Узлы и стояки', 'hot', 'riser', 'floor', 0, { tag: 'Т3', source: true }),
+  P('riserCold', 'Стояк холодной воды', 'Узлы и стояки', 'cold', 'riser', 'floor', 0, { tag: 'В1', source: true }),
+  P('riserHot', 'Стояк горячей воды', 'Узлы и стояки', 'hot', 'riser', 'floor', 0, { tag: 'Т3', source: true }),
   P('riserDrain', 'Стояк канализации Ø110', 'Узлы и стояки', 'drain', 'riser', 'floor', 0, { tag: 'К1', source: true }),
-  P('meterCold', 'Счётчик ХВС', 'Узлы и стояки', 'cold', 'meter', 'wall', 600),
-  P('meterHot', 'Счётчик ГВС', 'Узлы и стояки', 'hot', 'meter', 'wall', 600),
+  P('meterCold', 'Счётчик холодной воды', 'Узлы и стояки', 'cold', 'meter', 'wall', 600),
+  P('meterHot', 'Счётчик горячей воды', 'Узлы и стояки', 'hot', 'meter', 'wall', 600),
   P('waterBox', 'Шкаф для счётчиков воды', 'Узлы и стояки', 'cold', 'cabinet', 'wall', 300),
-  P('manifold', 'Коллектор', 'Узлы и стояки', 'cold', 'manifold', 'wall', 600, { source: true }),
+  P('hatch', 'Люк ревизионный', 'Узлы и стояки', 'cold', 'cabinet', 'wall', 300),
+  P('manifold', 'Коллектор воды', 'Узлы и стояки', 'cold', 'manifold', 'wall', 600, { source: true }),
   P('boiler', 'Бойлер', 'Узлы и стояки', 'hot', 'boiler', 'wall', 1700, { source: true }),
   P('filter', 'Фильтр', 'Узлы и стояки', 'cold', 'filter', 'wall', 600),
   P('valve', 'Кран', 'Узлы и стояки', 'cold', 'valve', 'wall', 600),
@@ -172,15 +182,17 @@ export function pointType(type: string): PointType | undefined {
 }
 
 export const SYSTEM_NAMES: Record<EngSystem, string> = {
-  power: 'Силовая (розетки)',
+  power: 'Розетки и техника',
   light: 'Освещение',
-  lowvoltage: 'Слаботочка',
-  climate: 'Климат, вентиляция, тёплый пол',
+  lowvoltage: 'Интернет, ТВ, домофон',
+  climate: 'Кабель к кондиционеру и вентилятору',
   cold: 'Холодная вода',
   hot: 'Горячая вода',
   drain: 'Канализация',
   gas: 'Газ',
   heat: 'Отопление',
+  vent: 'Вентиляция',
+  freon: 'Трасса кондиционера',
 };
 
 export const SYSTEM_COLORS: Record<EngSystem, string> = {
@@ -193,11 +205,20 @@ export const SYSTEM_COLORS: Record<EngSystem, string> = {
   drain: '#7a5c3a',
   gas: '#c9a100',
   heat: '#b8327a',
+  vent: '#0b7f8a',
+  freon: '#2e8b57',
 };
+
+/** Цвет трассы. Обратка — цветом своей системы с синими кольцами (на плане — с синим пунктиром): с холодной водой не спутать. */
+export const routeColor = (r: { system: EngSystem }): string => SYSTEM_COLORS[r.system];
+export const RETURN_RING = SYSTEM_COLORS.cold;
+/** Точки обратки отопления. */
+export const isReturnPoint = (type: string): boolean => type === 'heatReturn' || type === 'riserHeatBack';
 
 /** Слой, к которому относится система. */
 export function systemLayer(s: EngSystem): LayerId {
   if (s === 'heat') return 'radiators';
+  if (s === 'vent' || s === 'freon') return 'vent';
   return s === 'cold' || s === 'hot' || s === 'drain' || s === 'gas' ? 'plumbing' : 'electric';
 }
 

@@ -2,6 +2,7 @@
 // старых типов предметов. Предметы в проекте хранят прежний `type` — по нему строятся символ, конструкция по умолчанию
 // и пресеты; moduleTypeId вычисляется по алиасу (размеры и вид старых кухонь не меняются). Неизвестный кухонный тип —
 // «legacy.custom»: объект остаётся как есть (S03). Без React и стора.
+import { sourceText } from '../i18n/runtime';
 import type { FurnitureItem } from './types';
 
 export type CabinetGroup = 'base' | 'wall' | 'tall';
@@ -126,7 +127,7 @@ export function entryKind(moduleTypeId: string | null): 'Прибор' | 'Меб
 /** Поиск по названию, синонимам, группе (без учёта регистра и ё): все слова запроса должны найтись. */
 export function matchesQuery(q: string, fields: (string | undefined)[]): boolean {
   const norm = (x: string) => x.toLowerCase().replace(/ё/g, 'е');
-  const hay = norm(fields.filter(Boolean).join(' '));
+  const hay = norm([...fields, ...fields.map(sourceText)].filter(Boolean).join(' '));
   return norm(q)
     .split(/\s+/)
     .filter(Boolean)

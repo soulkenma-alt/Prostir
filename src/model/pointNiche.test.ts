@@ -95,8 +95,8 @@ describe('высота до края прибора', () => {
       const hi = Math.max(...parts.map((q) => q.z1));
       // крышка, подводки снизу и розетка вокруг трубы — не в счёт
       const extra = ['boiler', 'water', 'mixer'].includes(t.symbol) ? 75 : pointBody({ type: t.type }) ? 21 : 1.5;
-      // выводы полотенцесушителя — под прибором: 50 мм и накладка
-      expect(Math.abs(b.lo - lo), `${t.type} низ`).toBeLessThanOrEqual(t.type === 'towelRail' ? 80 : extra);
+      // выводы полотенцесушителя, бойлера и котла — под прибором: 50 мм и накладка
+      expect(Math.abs(b.lo - lo), `${t.type} низ`).toBeLessThanOrEqual(['towelRail', 'boiler', 'heatBoiler'].includes(t.type) ? 80 : extra);
       expect(Math.abs(b.hi - hi), `${t.type} верх`).toBeLessThanOrEqual(extra);
       expect(b.w, t.type).toBeGreaterThan(0);
     }

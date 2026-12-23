@@ -6,7 +6,7 @@ import { pointFrame, type FramedPoint } from './socketBlock';
 import type { EngPoint, ProjectSettings } from './types';
 
 export type HeightFrom = NonNullable<ProjectSettings['heightFrom']>;
-export type SizedPoint = FramedPoint & Partial<Pick<EngPoint, 'size' | 'diameter'>>;
+export type SizedPoint = FramedPoint & Partial<Pick<EngPoint, 'size' | 'diameter' | 'form'>>;
 
 /** Ширина вдоль стены, низ и верх относительно высоты точки, мм. */
 export interface PointBox {

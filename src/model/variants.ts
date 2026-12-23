@@ -188,7 +188,7 @@ export function newVariant(p: Project, name: string, copyOf?: Variant, keep?: Va
     id: uid(),
     name,
     ...furniture,
-    ...(k.eng ? {} : { points: {}, routes: {}, groups: {}, groupOrder: [] }),
+    ...(k.eng ? {} : { points: {}, routes: {}, pipeSetup: undefined, groups: {}, groupOrder: [] }),
     heating,
     ...(k.finish ? {} : { finishes: { floors: {}, walls: {}, ceilings: {} } }),
     finishOptions,

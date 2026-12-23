@@ -268,6 +268,8 @@ export interface FurnitureItem {
   install?: ApplianceInstallSpec;
   /** Техника «только хранение» (не включается): не нужны розетка, вентиляция и воздушные зазоры — проверяется только габарит. */
   storageOnly?: boolean;
+  /** Показать в 3D шнур питания от прибора до его розетки (нет — не рисуется). Только рисунок. */
+  cord?: boolean;
   /** Тёплый пол под предметом: true — можно (на ножках), false — нельзя; нет — по типу (`heatObstacle`). */
   overHeat?: boolean;
   /** Кухонный модуль: из какого профиля созданы размеры (снимок; legacy — до профилей). */
@@ -297,6 +299,10 @@ export interface FurnitureItem {
   hobAbove?: boolean;
   /** Обрамление холодильника / шкаф встроенного: подгонка под холодильник (зазоры, закрепления, петли); нет — автоматически. */
   fridgeFit?: import('./fridgeFit').FridgeFitSpec;
+  /** Холодильник: петли двери, если смотреть на него спереди; нет — из данных модели, иначе справа. */
+  doorHinge?: 'left' | 'right';
+  /** Форма зеркально: левое — справа (geometry/furniture/mirror.ts); у шкафов отражается сама конструкция. */
+  mirror?: true;
   /** Уже куплен (нет — планируется к покупке). */
   bought?: boolean;
   /**
@@ -412,7 +418,7 @@ export interface CountertopSeam {
 }
 
 /** Системы инженерии: силовая электрика, слаботочка, климат/тёплый пол, вода и канализация. */
-export type EngSystem = 'power' | 'light' | 'lowvoltage' | 'climate' | 'cold' | 'hot' | 'drain' | 'gas' | 'heat';
+export type EngSystem = 'power' | 'light' | 'lowvoltage' | 'climate' | 'cold' | 'hot' | 'drain' | 'gas' | 'heat' | 'vent' | 'freon';
 
 /** Точка на стене: привязка как у проёма — стена, сторона (грань) и положение вдоль опорной линии. */
 export interface WallHost {
@@ -466,9 +472,21 @@ export interface EngPoint {
   /** Щит или шкаф утоплен в стену: на сколько, мм (model/recess.ts); нет — висит на стене. */
   recess?: number;
   /** Радиатор, полотенцесушитель: подключение (боковое, нижнее, диагональное; электрический). */
-  connection?: 'side' | 'bottom' | 'diagonal' | 'electric';
+  connection?: 'side' | 'bottom' | 'diagonal' | 'electric' | 'center' | 'saddle' | 'top' | 'updown' | 'downup' | 'through';
+  /** Вид прибора или шкафа (geometry/eng/deviceForms.ts); нет — обычный. */
+  form?: string;
+  /** Свои места выводов (geometry/eng/devicePorts.ts): x — от середины прибора вдоль стены, z — от высоты точки. */
+  ports?: Record<string, { x: number; z: number }>;
+  /** Радиатор, полотенцесушитель: куда уходят трубы — в пол, в боковую стену, открыто к стояку (нет — назад в стену). */
+  exit?: 'floor' | 'side' | 'open';
+  /** До боковых стен от середины прибора, мм: считается при каждой правке (geometry/eng/sideWall.ts), только при exit 'side'. */
+  sideAt?: { left: number; right: number; /** Прибор в нише: на каком расстоянии от её дна идут трубы, мм. */ gap?: number };
   /** С какой стороны выводы, если стоять лицом к стене; нет — справа (geometry/eng/devicePorts.ts). */
   portSide?: 'left' | 'right';
+  /** Дверца щита, шкафа счётчиков, люка (geometry/eng/boxDoor.ts); нет — одна, с ручкой. */
+  door?: { leaves?: 1 | 2; kind?: 'handle' | 'push' | 'hidden'; hinge?: 'left' | 'right' };
+  /** Люк на коробе (geometry/eng/boxHost.ts): сторона короба и расстояние вдоль неё до середины люка, мм — едет за коробом. */
+  onBox?: { id: Id; edge: number; at: number };
   /** Вода, канализация: диаметр трубы, мм. */
   diameter?: number;
   /** Прибор, к которому идёт вывод (подпись: «мойка», «ПММ»). */
@@ -511,6 +529,19 @@ export type RouteLevel = 'ceiling' | 'floor' | 'custom';
 /** Как рисуется трасса между вершинами: прямыми участками или плавной кривой. */
 export type RouteShape = 'line' | 'curve';
 
+/** Как вести трубы системы (23.12.2026, geometry/eng/pipes.ts); нет поля — обычное значение. */
+export interface PipeSetup {
+  /** Путь: вдоль стен (нет поля), углом, углом в другую сторону, напрямик. */
+  path?: 'corner' | 'flip' | 'direct';
+  /** Каждому прибору — своя труба; нет — одна от прибора к прибору. */
+  scheme?: 'star';
+  /** Высота: в полу, под потолком, на высоте выводов, своя; нет поля — обычная для системы (`usualLevel` в geometry/eng/pipes). */
+  level?: 'floor' | 'ceiling' | 'port' | 'custom';
+  height?: number;
+  /** Общий стояк, котёл или бойлер для всех приборов; нет — ближайший к каждому. */
+  sourceId?: Id;
+}
+
 export interface EngRoute {
   id: Id;
   /** Смета (12.12.2026): цена за метр (длина с запасом), ₴ — пусто = не задана (не 0); ссылка на товар. */
@@ -529,6 +560,8 @@ export interface EngRoute {
   zone?: boolean;
   /** Проложена автоматически (по группе / от стояка). */
   auto?: boolean;
+  /** Отопление, полотенцесушитель: обратная труба; нет — подача. */
+  line?: 'return';
   /** Форма: ломаная через вершины (по умолчанию) или плавная кривая. */
   shape?: RouteShape;
   label?: string;
@@ -549,12 +582,13 @@ export interface HeatZone {
   at: Point;
   /** Свой контур; нет — вся свободная площадь комнаты. */
   contour?: Point[];
-  kind: 'cable' | 'mat';
-  /** Удельная мощность, Вт/м². */
+  /** Кабель, маты или вода (трубы от коллектора отопления, 23.12.2026). */
+  kind: 'cable' | 'mat' | 'water';
+  /** Удельная мощность, Вт/м²; у водяного — теплоотдача. */
   power: number;
   /** Кабель: погонная мощность, Вт/м. */
   cablePower: number;
-  /** Кабель: шаг укладки, мм; нет — по мощности (погонная / удельная). */
+  /** Кабель и труба: шаг укладки, мм; нет — по мощности (погонная / удельная), у воды — 150. */
   step?: number;
   /** Мат: ширина, мм. */
   matWidth: number;
@@ -565,6 +599,12 @@ export interface HeatZone {
   angle?: number;
   /** Терморегулятор (инженерная точка). */
   thermostatId?: Id;
+  /** Вода: коллектор или котёл, от которого идут трубы; нет — ближайший. */
+  manifoldId?: Id;
+  /** Смета: цена за метр кабеля или трубы, за м² матов. */
+  price?: number;
+  url?: string;
+  paid?: boolean;
   /** Датчик температуры пола; нет — между витками у начала укладки. */
   sensor?: Point;
   /** Группа щитка: мощность пола входит в неё. */
@@ -624,6 +664,8 @@ export interface Variant {
   countertops: Record<Id, Countertop>;
   points: Record<Id, EngPoint>;
   routes: Record<Id, EngRoute>;
+  /** Как вести трубы каждой системы. */
+  pipeSetup?: Partial<Record<EngSystem, PipeSetup>>;
   groups: Record<Id, CircuitGroup>;
   /** Порядок групп на щитке. */
   groupOrder: Id[];
@@ -655,7 +697,7 @@ export interface Underlay {
 }
 
 /** Слои плана. Двери и окна — часть слоя стен. Позже добавятся electric, plumbing. */
-export type LayerId = 'underlay' | 'walls' | 'rooms' | 'finish' | 'furniture' | 'electric' | 'plumbing' | 'heating' | 'radiators' | 'dimensions';
+export type LayerId = 'underlay' | 'walls' | 'rooms' | 'finish' | 'furniture' | 'electric' | 'plumbing' | 'heating' | 'radiators' | 'vent' | 'dimensions';
 
 /** Свой слой пользователя: группа мебели, столешниц, точек и трасс. */
 export interface UserLayer {
@@ -737,6 +779,10 @@ export interface ProjectSettings {
 }
 
 export interface Project {
+  /** Язык, на котором программа дала названия (нет — русский); при открытии на другом языке они переводятся (i18n/relabel.ts). */
+  lang?: 'uk' | 'en';
+  /** Названия до смены языка: новое → прежнее, язык прежних. */
+  langBack?: { lang: 'ru' | 'uk' | 'en'; names: Record<string, string> };
   formatVersion: number;
   id: Id;
   name: string;

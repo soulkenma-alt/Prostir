@@ -23,22 +23,30 @@ const BODIES: Record<string, PointBody> = {
   waterBox: mid(450, 120, 650),
   gasBox: mid(230, 200, 290),
   ac: mid(800, 210, 290),
+  // наружный блок на кронштейнах
+  acOutdoor: mid(800, 300, 550, { gap: 80 }),
   boiler: mid(450, 450, 800, { gap: 20, round: true }),
   manifold: mid(400, 90, 300),
+  heatManifold: mid(450, 100, 450),
+  heatBoiler: mid(420, 320, 720, { gap: 20 }),
+  // люк для доступа к трубам и кранам
+  hatch: mid(300, 100, 400),
   towelRail: mid(500, 80, 800, { gap: 20 }),
 };
 
 /** Габарит прибора; null — мелочь или вывод, на плане условным значком. */
-export function pointBody(p: Pick<EngPoint, 'type' | 'size' | 'recess'>): PointBody | null {
+export function pointBody(p: Pick<EngPoint, 'type' | 'size' | 'recess' | 'form'> & Partial<Pick<EngPoint, 'serves'>>): PointBody | null {
+  // кондиционер уже стоит предметом — точка у него только вывод, второго корпуса нет
+  if (p.type === 'ac' && p.serves) return null;
   const t = pointType(p.type);
   if (t?.size) {
     const s = p.size ?? t.size;
     // радиатор и конвектор: высота точки — до низа прибора
-    return t.symbol === 'convector' ? { w: s.width, d: 200, h: s.height, gap: 40, z0: 0 } : { w: s.width, d: 100, h: s.height, gap: 40, z0: 0 };
+    return t.symbol === 'convector' ? { w: s.width, d: 200, h: s.height, gap: 40, z0: 0 } : { w: s.width, d: (p.size?.depth ?? 0) || 100, h: s.height, gap: 40, z0: 0 };
   }
   const b = BODIES[p.type];
-  if (!b || !(isBox(p.type) || p.type === 'towelRail')) return b ?? null;
-  const own = p.size ? { ...b, w: p.size.width, h: p.size.height, z0: -p.size.height / 2, d: p.size.depth ?? b.d } : b;
+  if (!b || p.type === 'ac') return b ?? null;
+  const own = p.size ? { ...b, w: p.size.width, h: p.size.height, z0: -p.size.height / 2, d: p.size.depth ?? b.d, ...(b.round && p.form && p.form !== 'round' ? { round: false } : {}) } : b;
   // утоплен: корпус за гранью стены, снаружи — рамка с дверцей и то, что не вошло
   return p.recess ? { ...own, gap: -p.recess, d: Math.max(own.d, p.recess + FRAME_LIP) } : own;
 }
@@ -47,7 +55,10 @@ export function pointBody(p: Pick<EngPoint, 'type' | 'size' | 'recess'>): PointB
 const FRAME_LIP = 10;
 
 /** Щиты и шкафы: размер бывает разный — задаётся в свойствах. */
-export const isBox = (type: string): boolean => ['panel', 'lvPanel', 'meterBox', 'waterBox', 'gasBox'].includes(type);
+export const isBox = (type: string): boolean => ['panel', 'lvPanel', 'meterBox', 'waterBox', 'gasBox', 'hatch'].includes(type);
+
+/** Прибор закреплён на стене или на коробе, а не стоит сам по себе. */
+export const isHosted = (p: { host?: unknown; onBox?: unknown }): boolean => !!(p.host || p.onBox);
 
 /** Ближний к стене край габарита в осях точки: у стены — за зазором, свободный прибор — серединой на точке. */
 export const bodyFrom = (b: PointBody, hosted: boolean): number => (hosted ? b.gap : -b.d / 2);
@@ -71,10 +82,17 @@ const SHORT: Record<string, string> = {
   intercom: 'Домофон',
   lvPanel: 'Слаботочный щит',
   ac: 'Кондиционер',
+  acOutdoor: 'Наружный блок',
   fan: 'Вентилятор',
   ventDuct: 'Вентканал',
   radiator: 'Радиатор',
   convector: 'Конвектор',
+  heatSupply: 'Подача',
+  heatReturn: 'Обратка',
+  heatBoiler: 'Котёл',
+  riserHeat: 'Стояк отопления',
+  riserHeatBack: 'Обратка отопления',
+  heatManifold: 'Коллектор',
   thermostatRad: 'Терморегулятор',
   thermostat: 'Терморегулятор',
   cold: 'Холодная',
@@ -103,12 +121,14 @@ const SHORT: Record<string, string> = {
   gasRiser: 'Стояк газа',
   gasMeter: 'Счётчик газа',
   gasBox: 'Шкаф счётчика газа',
+  hatch: 'Люк',
 };
 
 /** Короткое имя: своя подпись, иначе что это (слив — с диаметром); пусто — значок говорит сам. */
 export function pointShort(p: Pick<EngPoint, 'type' | 'label' | 'diameter'>): string {
   if (p.label) return p.label;
   const t = pointType(p.type);
+  if (p.type === 'ventHood') return `Воздуховод Ø${p.diameter ?? t?.diameter ?? 125}`;
   if (t?.system === 'drain' && t.symbol === 'water') return `Слив Ø${p.diameter ?? t.diameter ?? 50}`;
   return SHORT[p.type] ?? '';
 }
